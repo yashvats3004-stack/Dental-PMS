@@ -1,11 +1,13 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
+import { AppAccessChoiceModal } from './components/AppAccessChoiceModal';
 import { AppShell } from './components/AppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginScreen } from './components/LoginScreen';
 import { ApiError, pmsApi, type ClinicSetupInput } from './lib/apiClient';
 import {
   clearAccessToken,
+  formatFirebaseAuthError,
   googleSignIn,
   initAuth,
   logoutGoogle,
@@ -233,13 +235,10 @@ export default function App() {
       setUser(profile);
       await loadClinicAfterAuth(profile);
     } catch (err: any) {
-      if (err?.code === 'auth/popup-closed-by-user') {
-        setAuthError(
-          'Google sign-in popup was closed before completing authorization. Please try again.'
-        );
-      } else {
-        setAuthError(err?.message || 'Google authentication failed. Please try again.');
+      if (err?.code === 'MISSING_SCOPES') {
+        setNeedsDriveRetry(true);
       }
+      setAuthError(formatFirebaseAuthError(err));
       setStage('login');
     } finally {
       setIsSigningIn(false);
@@ -930,6 +929,12 @@ export default function App() {
         )}
         </Suspense>
       </AppShell>
+
+      {/* Post-login Browser vs Install App (Android/Desktop/iOS) choice */}
+      <AppAccessChoiceModal
+        clinicName={dataset.settings.clinicName}
+        logoDataUrl={dataset.settings.logoDataUrl}
+      />
 
       {/* Unified Appointment Booking Modal (shared across Header, Dashboard, Appointments, Patients) */}
       {bookingModalOpen && (

@@ -30,6 +30,7 @@ export default defineConfig(() => {
           orientation: 'any',
           scope: '/',
           start_url: '/',
+          prefer_related_applications: false,
           categories: ['medical', 'productivity'],
           icons: [
             {

@@ -82,10 +82,11 @@ async function executeApiFetch<T>(
   }
 
   let data: any = null;
+  let parseFailed = false;
   try {
     data = await res.json();
   } catch {
-    // Non-JSON response
+    parseFailed = true;
   }
 
   if (!res.ok) {
@@ -93,6 +94,14 @@ async function executeApiFetch<T>(
       data?.error || `Request failed with status ${res.status}`,
       res.status,
       data?.code
+    );
+  }
+
+  if (parseFailed || data === null || typeof data !== 'object') {
+    throw new ApiError(
+      'Backend API returned an unexpected non-JSON response. Please make sure the latest Netlify Functions / server deployment is live.',
+      502,
+      'INVALID_API_RESPONSE'
     );
   }
 

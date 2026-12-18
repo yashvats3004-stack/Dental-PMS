@@ -14,6 +14,17 @@ export type InstallPlatformGuide =
 
 const DISMISS_STORAGE_KEY = 'dentflow_pwa_install_dismissed_v1';
 
+// Global capture so beforeinstallprompt is never missed while user is on LoginScreen
+let globalDeferredPrompt: BeforeInstallPromptEvent | null = null;
+let globalInstalled = false;
+const listeners = new Set<() => void>();
+
+function notifyListeners() {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
 function detectStandalone(): boolean {
   if (typeof window === 'undefined') return false;
   return (
@@ -22,6 +33,22 @@ function detectStandalone(): boolean {
     window.matchMedia('(display-mode: window-controls-overlay)').matches ||
     (window.navigator as Navigator & { standalone?: boolean }).standalone === true
   );
+}
+
+if (typeof window !== 'undefined') {
+  globalInstalled = detectStandalone();
+
+  window.addEventListener('beforeinstallprompt', (e: Event) => {
+    e.preventDefault();
+    globalDeferredPrompt = e as BeforeInstallPromptEvent;
+    notifyListeners();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    globalInstalled = true;
+    globalDeferredPrompt = null;
+    notifyListeners();
+  });
 }
 
 function detectIOS(): boolean {
@@ -56,8 +83,12 @@ function detectPlatformGuide(): InstallPlatformGuide {
 }
 
 export function usePWAInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState<boolean>(detectStandalone);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
+    () => globalDeferredPrompt
+  );
+  const [isInstalled, setIsInstalled] = useState<boolean>(
+    () => globalInstalled || detectStandalone()
+  );
   const [isIOS, setIsIOS] = useState<boolean>(detectIOS);
   const [platformGuide, setPlatformGuide] = useState<InstallPlatformGuide>(detectPlatformGuide);
   const [dismissed, setDismissed] = useState<boolean>(() => {
@@ -72,11 +103,16 @@ export function usePWAInstall() {
   });
 
   useEffect(() => {
-    setIsInstalled(detectStandalone());
+    const syncGlobal = () => {
+      setDeferredPrompt(globalDeferredPrompt);
+      setIsInstalled(globalInstalled || detectStandalone());
+    };
+
+    syncGlobal();
     setIsIOS(detectIOS());
     setPlatformGuide(detectPlatformGuide());
+    listeners.add(syncGlobal);
 
-    // Check installed related apps on supported browsers
     const nav = window.navigator as Navigator & {
       getInstalledRelatedApps?: () => Promise<Array<{ id?: string; platform?: string }>>;
     };
@@ -85,7 +121,8 @@ export function usePWAInstall() {
         .getInstalledRelatedApps()
         .then((apps) => {
           if (Array.isArray(apps) && apps.length > 0) {
-            setIsInstalled(true);
+            globalInstalled = true;
+            notifyListeners();
           }
         })
         .catch(() => {
@@ -97,41 +134,31 @@ export function usePWAInstall() {
     const mediaMinimal = window.matchMedia('(display-mode: minimal-ui)');
     const onDisplayChange = () => {
       if (detectStandalone()) {
-        setIsInstalled(true);
-        setDeferredPrompt(null);
+        globalInstalled = true;
+        globalDeferredPrompt = null;
+        notifyListeners();
       }
     };
 
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-
-    const onAppInstalled = () => {
-      setIsInstalled(true);
-      setDeferredPrompt(null);
-    };
-
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    window.addEventListener('appinstalled', onAppInstalled);
     mediaStandalone.addEventListener?.('change', onDisplayChange);
     mediaMinimal.addEventListener?.('change', onDisplayChange);
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onAppInstalled);
+      listeners.delete(syncGlobal);
       mediaStandalone.removeEventListener?.('change', onDisplayChange);
       mediaMinimal.removeEventListener?.('change', onDisplayChange);
     };
   }, []);
 
   const promptToInstall = useCallback(async () => {
-    if (!deferredPrompt) return 'unavailable' as const;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
+    const promptEvt = deferredPrompt || globalDeferredPrompt;
+    if (!promptEvt) return 'unavailable' as const;
+    await promptEvt.prompt();
+    const { outcome } = await promptEvt.userChoice;
     if (outcome === 'accepted') {
-      setIsInstalled(true);
-      setDeferredPrompt(null);
+      globalInstalled = true;
+      globalDeferredPrompt = null;
+      notifyListeners();
       return 'accepted' as const;
     }
     return 'dismissed' as const;
