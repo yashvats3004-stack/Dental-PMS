@@ -1,0 +1,6 @@
+{
+  "name": "DentFlow PMS",
+  "description": "Free, Google Drive and Google Sheets-powered multi-clinic Dental Practice Management Software with interactive FDI dental charting, appointments, follow-ups, billing, and financial reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

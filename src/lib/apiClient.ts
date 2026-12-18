@@ -1,0 +1,289 @@
+import { getAccessToken } from './googleAuth';
+import type {
+  AiDentalSuggestionsResponse,
+  AiOrganizedNotesResponse,
+  AiPostOpPersonalizeResponse,
+  AiStatusResponse,
+  ClinicDataset,
+  ClinicSettings,
+  DriveBackupFile,
+  PaymentMode,
+  SheetTabName,
+} from '../types/pms';
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getAccessToken();
+  if (!token) {
+    throw new ApiError('Your Google session has expired. Please sign in again.', 401, 'NO_TOKEN');
+  }
+
+  const headers = new Headers(options.headers || {});
+  headers.set('Authorization', `Bearer ${token}`);
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(path, { ...options, headers });
+  } catch {
+    throw new ApiError(
+      'Network error while contacting the server. Your unsaved form inputs have been preserved — please retry.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  let data: any = null;
+  try {
+    data = await res.json();
+  } catch {
+    // Non-JSON response
+  }
+
+  if (!res.ok) {
+    throw new ApiError(
+      data?.error || `Request failed with status ${res.status}`,
+      res.status,
+      data?.code
+    );
+  }
+
+  return data as T;
+}
+
+export interface VerifyAuthResponse {
+  email: string;
+  name: string;
+  picture: string;
+  hasDriveAccess: boolean;
+  hasSheetsAccess: boolean;
+  scopes: string[];
+}
+
+export interface DiscoverClinicResponse {
+  needsSetup: boolean;
+  spreadsheetId?: string;
+  clinicFolderId?: string;
+  settings?: ClinicSettings;
+}
+
+export interface ClinicSetupInput {
+  clinicName: string;
+  address: string;
+  clinicPhone?: string;
+  clinicEmail?: string;
+  mapsLink: string;
+  openingTime?: string;
+  closingTime?: string;
+  workingDays?: string;
+  ownerName: string;
+  qualifications?: string;
+  mrn?: string;
+  registrationAuthority?: string;
+  doctorSignatureDataUrl?: string;
+  whatsappNumber: string;
+  logoDataUrl?: string;
+  currencySymbol?: string;
+  gstEnabled?: boolean;
+  gstNumber?: string;
+  defaultTaxRate?: number;
+  invoicePrefix?: string;
+  enabledPaymentMethods?: PaymentMode[];
+  invoiceFooterText?: string;
+  defaultDurationMinutes?: number;
+  timeSlots?: string[];
+  requestId: string;
+}
+
+export const pmsApi = {
+  verifyAuth(): Promise<VerifyAuthResponse> {
+    return apiFetch('/api/auth/verify');
+  },
+
+  discoverClinic(): Promise<DiscoverClinicResponse> {
+    return apiFetch('/api/clinic/discover');
+  },
+
+  setupClinic(input: ClinicSetupInput): Promise<{ dataset: ClinicDataset }> {
+    return apiFetch('/api/clinic/setup', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  loadDataset(spreadsheetId: string): Promise<{ dataset: ClinicDataset }> {
+    return apiFetch(`/api/clinic/data?spreadsheetId=${encodeURIComponent(spreadsheetId)}`);
+  },
+
+  appendRecords(payload: {
+    spreadsheetId: string;
+    requestId: string;
+    operations: Array<{
+      tab: SheetTabName;
+      record: Record<string, unknown>;
+    }>;
+    audit?: {
+      action: string;
+      entityType: string;
+      entityId: string;
+      summary: string;
+    };
+  }): Promise<{ ok: true; duplicateSkipped?: boolean }> {
+    return apiFetch('/api/clinic/append', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateRecord(payload: {
+    spreadsheetId: string;
+    tab: SheetTabName;
+    recordId: string;
+    updatedRecord: Record<string, unknown>;
+    auditSummary: string;
+    previousSnapshot: Record<string, unknown>;
+  }): Promise<{ ok: true }> {
+    return apiFetch('/api/clinic/update', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteCatalogEntry(payload: {
+    spreadsheetId: string;
+    recordId: string;
+    auditSummary: string;
+    previousSnapshot: Record<string, unknown>;
+  }): Promise<{ ok: true }> {
+    return apiFetch('/api/clinic/delete-catalog', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateSettings(payload: {
+    spreadsheetId: string;
+    settings: ClinicSettings;
+    previousSummary: string;
+  }): Promise<{ ok: true; settings: ClinicSettings }> {
+    return apiFetch('/api/clinic/settings', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listBackups(spreadsheetId: string, backupsFolderId: string): Promise<{ backups: DriveBackupFile[] }> {
+    return apiFetch(
+      `/api/clinic/backups?spreadsheetId=${encodeURIComponent(spreadsheetId)}&backupsFolderId=${encodeURIComponent(backupsFolderId)}`
+    );
+  },
+
+  createBackup(spreadsheetId: string, backupsFolderId: string): Promise<{ backup: DriveBackupFile }> {
+    return apiFetch('/api/clinic/backup', {
+      method: 'POST',
+      body: JSON.stringify({ spreadsheetId, backupsFolderId }),
+    });
+  },
+
+  restoreBackup(
+    spreadsheetId: string,
+    backupsFolderId: string,
+    backupFileId: string
+  ): Promise<{ ok: true; safetyBackupName: string; restoredBackupName: string }> {
+    return apiFetch('/api/clinic/restore', {
+      method: 'POST',
+      body: JSON.stringify({ spreadsheetId, backupsFolderId, backupFileId }),
+    });
+  },
+
+  getAiStatus(): Promise<AiStatusResponse> {
+    return apiFetch('/api/ai/status');
+  },
+
+  getAiClinicalSuggestions(payload: {
+    privacyConsentConfirmed: boolean;
+    aiEnabled: boolean;
+    aiProvider?: string;
+    preferredModel?: string;
+    age?: string;
+    gender?: string;
+    medicalHistory?: string;
+    knownAllergies?: string;
+    chiefComplaint?: string;
+    clinicalFindings?: string;
+    diagnosis?: string;
+    plannedTreatment?: string;
+    currentMedicines?: string[];
+  }): Promise<AiDentalSuggestionsResponse> {
+    return apiFetch('/api/ai/dental-assist', {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'clinical_suggestions', ...payload }),
+    });
+  },
+
+  organizeClinicalNotes(payload: {
+    privacyConsentConfirmed: boolean;
+    aiEnabled: boolean;
+    aiProvider?: string;
+    preferredModel?: string;
+    naturalLanguageNotes: string;
+    age?: string;
+    gender?: string;
+    medicalHistory?: string;
+    knownAllergies?: string;
+  }): Promise<AiOrganizedNotesResponse> {
+    return apiFetch('/api/ai/dental-assist', {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'organize_notes', ...payload }),
+    });
+  },
+
+  personalizePostOpInstructions(payload: {
+    privacyConsentConfirmed: boolean;
+    aiEnabled: boolean;
+    aiProvider?: string;
+    preferredModel?: string;
+    treatments: Array<{
+      treatmentName: string;
+      toothNumbers: string[];
+      status: 'Advised' | 'Done';
+      category: string;
+      baselineInstructions: string[];
+    }>;
+    age?: string;
+    gender?: string;
+    medicalHistory?: string;
+    knownAllergies?: string;
+    diagnosis?: string;
+  }): Promise<AiPostOpPersonalizeResponse> {
+    return apiFetch('/api/ai/dental-assist', {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'post_op_instructions', ...payload }),
+    });
+  },
+
+  logAudit(payload: {
+    spreadsheetId: string;
+    action: string;
+    entityType: string;
+    entityId: string;
+    summary: string;
+  }): Promise<{ ok: true }> {
+    return apiFetch('/api/clinic/audit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+};
