@@ -13,17 +13,15 @@ import {
   X,
 } from 'lucide-react';
 import { ClinicLogo } from './ClinicLogo';
+import { LoadMoreBar } from './LoadMoreBar';
 import { CallNowAction, WhatsAppAction } from './WhatsAppAction';
 import { WhatsAppIcon, WhatsAppPdfShareModal } from './WhatsAppPdfShareModal';
-import {
-  buildInvoicePdfFile,
-  downloadInvoicePdf,
-  downloadPaymentReceiptPdf,
-} from '../lib/pdfGenerator';
 import {
   buildInvoiceWhatsAppMessage,
   validatePatientWhatsAppPhone,
 } from '../lib/whatsappShare';
+
+const loadPdfGenerator = () => import('../lib/pdfGenerator');
 import {
   buildPaymentReminderMessage,
   formatCurrency,
@@ -68,6 +66,7 @@ export function BillingView({
   const [expandedInvoiceId, setExpandedInvoiceId] = useState<string | null>(null);
   const [activePayInvoiceId, setActivePayInvoiceId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'partial' | 'paid'>('all');
+  const [visibleCount, setVisibleCount] = useState(35);
 
   // Preview & Share modals
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
@@ -331,6 +330,10 @@ export function BillingView({
     };
   }, [dataset.billing, dataset.payments, dataset.patients, todayISO, monthPrefix]);
 
+  useEffect(() => {
+    setVisibleCount(35);
+  }, [filterStatus]);
+
   const visibleInvoices = useMemo(() => {
     return ledger.enriched.filter((i) => {
       if (filterStatus === 'pending') return i.status === 'Pending';
@@ -339,6 +342,11 @@ export function BillingView({
       return true;
     });
   }, [ledger.enriched, filterStatus]);
+
+  const paginatedInvoices = useMemo(
+    () => visibleInvoices.slice(0, visibleCount),
+    [visibleInvoices, visibleCount]
+  );
 
   const previewInvoice = useMemo(
     () => ledger.enriched.find((inv) => inv.id === previewInvoiceId) || null,
@@ -475,7 +483,8 @@ export function BillingView({
       const txns = initialPayment ? [initialPayment] : [];
       setPreviewInvoiceId(invoice.id);
       if (postAction === 'pdf') {
-        downloadInvoicePdf(invoice, txns, settings);
+        const pdfMod = await loadPdfGenerator();
+        await pdfMod.downloadInvoicePdf(invoice, txns, settings);
       } else if (postAction === 'print') {
         setPendingPrintInvoiceId(invoice.id);
       } else if (postAction === 'whatsapp') {
@@ -1036,7 +1045,7 @@ export function BillingView({
             </p>
           </div>
         ) : (
-          visibleInvoices.map((inv) => {
+          paginatedInvoices.map((inv) => {
             const expanded = expandedInvoiceId === inv.id;
             const paying = activePayInvoiceId === inv.id;
             const statusTone =
@@ -1049,7 +1058,7 @@ export function BillingView({
             return (
               <div
                 key={inv.id}
-                className="rounded-xl border border-slate-200 bg-white overflow-hidden"
+                className="cv-auto rounded-xl border border-slate-200 bg-white overflow-hidden"
               >
                 <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="min-w-0 space-y-1">
@@ -1133,7 +1142,11 @@ export function BillingView({
                     })()}
                     <button
                       type="button"
-                      onClick={() => downloadInvoicePdf(inv, inv.txns, settings)}
+                      onClick={() => {
+                        void loadPdfGenerator().then((m) =>
+                          m.downloadInvoicePdf(inv, inv.txns, settings)
+                        );
+                      }}
                       className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
                     >
                       <Download className="h-3.5 w-3.5" />
@@ -1324,14 +1337,16 @@ export function BillingView({
                               </button>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  downloadPaymentReceiptPdf(
-                                    txn,
-                                    inv,
-                                    inv.totalReceived,
-                                    settings
-                                  )
-                                }
+                                onClick={() => {
+                                  void loadPdfGenerator().then((m) =>
+                                    m.downloadPaymentReceiptPdf(
+                                      txn,
+                                      inv,
+                                      inv.totalReceived,
+                                      settings
+                                    )
+                                  );
+                                }}
                                 className="inline-flex items-center gap-1 rounded border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
                               >
                                 <Download className="h-3 w-3" />
@@ -1348,6 +1363,14 @@ export function BillingView({
             );
           })
         )}
+        <LoadMoreBar
+          shownCount={paginatedInvoices.length}
+          totalCount={visibleInvoices.length}
+          pageSize={35}
+          itemLabel="invoices"
+          onShowMore={() => setVisibleCount((c) => c + 35)}
+          onShowAll={() => setVisibleCount(visibleInvoices.length)}
+        />
       </div>
 
       {/* A4 Invoice Print & PDF Preview Modal */}
@@ -1398,9 +1421,11 @@ export function BillingView({
                 })()}
                 <button
                   type="button"
-                  onClick={() =>
-                    downloadInvoicePdf(previewInvoice, previewInvoice.txns, settings)
-                  }
+                  onClick={() => {
+                    void loadPdfGenerator().then((m) =>
+                      m.downloadInvoicePdf(previewInvoice, previewInvoice.txns, settings)
+                    );
+                  }}
                   className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -1620,14 +1645,16 @@ export function BillingView({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    downloadPaymentReceiptPdf(
-                      previewReceipt.payment,
-                      previewReceipt.invoice,
-                      previewReceipt.totalPaidOnInvoice,
-                      settings
-                    )
-                  }
+                  onClick={() => {
+                    void loadPdfGenerator().then((m) =>
+                      m.downloadPaymentReceiptPdf(
+                        previewReceipt.payment,
+                        previewReceipt.invoice,
+                        previewReceipt.totalPaidOnInvoice,
+                        settings
+                      )
+                    );
+                  }}
                   className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -1772,7 +1799,9 @@ export function BillingView({
           })}
           spreadsheetId={settings.spreadsheetId}
           generatePdfFile={() =>
-            buildInvoicePdfFile(shareInvoice.invoice, shareInvoice.txns, settings)
+            loadPdfGenerator().then((m) =>
+              m.buildInvoicePdfFile(shareInvoice.invoice, shareInvoice.txns, settings)
+            )
           }
         />
       )}

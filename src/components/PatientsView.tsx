@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Edit3,
@@ -12,7 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
+import { LoadMoreBar } from './LoadMoreBar';
 import { CallNowAction, WhatsAppAction } from './WhatsAppAction';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   buildAppointmentConfirmationMessage,
   formatCurrency,
@@ -54,7 +56,9 @@ export function PatientsView({
   onGenerateInvoice,
 }: PatientsViewProps) {
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 180);
   const [typeFilter, setTypeFilter] = useState<'All' | PatientType>('All');
+  const [visibleCount, setVisibleCount] = useState(35);
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
 
@@ -97,8 +101,12 @@ export function PatientsView({
     );
   }, [dataset.patients, name, phone]);
 
+  useEffect(() => {
+    setVisibleCount(35);
+  }, [debouncedSearch, typeFilter]);
+
   const filteredPatients = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return [...dataset.patients]
       .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
       .filter((p) => {
@@ -112,7 +120,12 @@ export function PatientsView({
           p.email.toLowerCase().includes(q)
         );
       });
-  }, [dataset.patients, search, typeFilter]);
+  }, [dataset.patients, debouncedSearch, typeFilter]);
+
+  const visiblePatients = useMemo(
+    () => filteredPatients.slice(0, visibleCount),
+    [filteredPatients, visibleCount]
+  );
 
   const selectedPatient = useMemo(
     () => dataset.patients.find((p) => p.id === selectedPatientId) || null,
@@ -578,13 +591,13 @@ export function PatientsView({
             <>
               {/* Mobile Patient Cards (< md) */}
               <div className="md:hidden divide-y divide-slate-100">
-                {filteredPatients.map((p) => {
+                {visiblePatients.map((p) => {
                   const isSelected = selectedPatientId === p.id;
                   return (
                     <div
                       key={p.id}
                       onClick={() => setSelectedPatientId(p.id)}
-                      className={`p-4 space-y-3 transition-colors ${
+                      className={`cv-auto p-4 space-y-3 transition-colors ${
                         isSelected ? 'bg-teal-50/50' : ''
                       }`}
                     >
@@ -664,7 +677,7 @@ export function PatientsView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredPatients.map((p) => {
+                    {visiblePatients.map((p) => {
                       const isSelected = selectedPatientId === p.id;
                       return (
                         <tr
@@ -726,6 +739,16 @@ export function PatientsView({
                     })}
                   </tbody>
                 </table>
+              </div>
+              <div className="p-3 border-t border-slate-100">
+                <LoadMoreBar
+                  shownCount={visiblePatients.length}
+                  totalCount={filteredPatients.length}
+                  pageSize={35}
+                  itemLabel="patients"
+                  onShowMore={() => setVisibleCount((c) => c + 35)}
+                  onShowAll={() => setVisibleCount(filteredPatients.length)}
+                />
               </div>
             </>
           )}

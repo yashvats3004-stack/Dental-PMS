@@ -49,6 +49,46 @@ function getLastNMonthKeys(count: number): Array<{ key: string; label: string }>
   return out;
 }
 
+const LiveClockHeader = React.memo(function LiveClockHeader({
+  ownerName,
+  clinicName,
+}: {
+  ownerName: string;
+  clinicName: string;
+}) {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  const formattedDate = now.toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const formattedTime = now.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  return (
+    <div className="min-w-0">
+      <p className="text-xs font-medium text-teal-700">
+        {getGreeting()}, {ownerName}
+      </p>
+      <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 truncate">
+        {clinicName}
+      </h2>
+      <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+        {formattedDate} · {formattedTime}
+      </p>
+    </div>
+  );
+});
+
 export function DashboardView({
   dataset,
   onNavigate,
@@ -57,13 +97,6 @@ export function DashboardView({
   onGeneratePrescription,
   onGenerateInvoice,
 }: DashboardViewProps) {
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(id);
-  }, []);
-
   const todayISO = getTodayISO();
   const currentMonthPrefix = todayISO.slice(0, 7);
   const currency = dataset.settings.currencySymbol || '₹';
@@ -221,17 +254,6 @@ export function DashboardView({
     };
   }, [dataset, todayISO, currentMonthPrefix]);
 
-  const formattedDate = now.toLocaleDateString('en-IN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-  const formattedTime = now.toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
   const maxRev = Math.max(1, ...metrics.monthlyRevSeries.map((d) => d.value));
   const maxAppt = Math.max(1, ...metrics.apptTrendSeries.map((d) => d.count));
   const maxTreatment = Math.max(1, ...metrics.treatmentDist.map((d) => d.count));
@@ -252,17 +274,10 @@ export function DashboardView({
               clinicName={dataset.settings.clinicName}
               size="lg"
             />
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-teal-700">
-                {getGreeting()}, {dataset.settings.ownerName}
-              </p>
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 truncate">
-                {dataset.settings.clinicName}
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                {formattedDate} · {formattedTime}
-              </p>
-            </div>
+            <LiveClockHeader
+              ownerName={dataset.settings.ownerName}
+              clinicName={dataset.settings.clinicName}
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">

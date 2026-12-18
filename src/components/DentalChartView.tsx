@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, FilePlus2, History, User } from 'lucide-react';
+import { LoadMoreBar } from './LoadMoreBar';
 import { ToothSvg } from './ToothSvg';
 import {
   ALL_TEETH_MAP,
@@ -46,7 +47,16 @@ export function DentalChartView({
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [visibleHistoryCount, setVisibleHistoryCount] = useState(30);
   const reqIdRef = useRef<string>(generateRequestId());
+
+  const handleSelectTooth = useCallback((fdi: string) => {
+    setSelectedFdi(fdi);
+  }, []);
+
+  useEffect(() => {
+    setVisibleHistoryCount(30);
+  }, [selectedPatientId]);
 
   useEffect(() => {
     if (initialPatientId) {
@@ -68,6 +78,11 @@ export function DentalChartView({
       .filter((entry) => entry.patientId === selectedPatientId)
       .sort((a, b) => (b.recordedAt || '').localeCompare(a.recordedAt || ''));
   }, [dataset.dentalChart, selectedPatientId]);
+
+  const visibleEntries = useMemo(
+    () => patientEntries.slice(0, visibleHistoryCount),
+    [patientEntries, visibleHistoryCount]
+  );
 
   // Latest condition & total entry count per FDI tooth
   const toothStatusMap = useMemo(() => {
@@ -161,7 +176,7 @@ export function DentalChartView({
                 selected={selectedToothMeta.fdi === tooth.fdi}
                 condition={toothStatusMap.latest.get(tooth.fdi)?.condition || 'Healthy'}
                 historyCount={toothStatusMap.counts.get(tooth.fdi) || 0}
-                onClick={() => setSelectedFdi(tooth.fdi)}
+                onSelect={handleSelectTooth}
               />
             ))}
           </div>
@@ -174,7 +189,7 @@ export function DentalChartView({
                 selected={selectedToothMeta.fdi === tooth.fdi}
                 condition={toothStatusMap.latest.get(tooth.fdi)?.condition || 'Healthy'}
                 historyCount={toothStatusMap.counts.get(tooth.fdi) || 0}
-                onClick={() => setSelectedFdi(tooth.fdi)}
+                onSelect={handleSelectTooth}
               />
             ))}
           </div>
@@ -545,7 +560,7 @@ export function DentalChartView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {patientEntries.map((entry) => {
+                {visibleEntries.map((entry) => {
                   const meta = ALL_TEETH_MAP[entry.toothNumber];
                   const condStyle = TOOTH_CONDITIONS[entry.condition] || TOOTH_CONDITIONS.Other;
                   return (
@@ -581,6 +596,16 @@ export function DentalChartView({
             </table>
           </div>
         )}
+        <div className="p-3 border-t border-slate-100">
+          <LoadMoreBar
+            shownCount={visibleEntries.length}
+            totalCount={patientEntries.length}
+            pageSize={30}
+            itemLabel="chart entries"
+            onShowMore={() => setVisibleHistoryCount((c) => c + 30)}
+            onShowAll={() => setVisibleHistoryCount(patientEntries.length)}
+          />
+        </div>
       </section>
     </div>
   );

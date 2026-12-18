@@ -8,21 +8,70 @@ interface ToothSvgProps {
   selected?: boolean;
   historyCount?: number;
   compact?: boolean;
-  onClick: () => void;
+  onClick?: () => void;
+  onSelect?: (fdi: string) => void;
 }
+
+interface MorphologyPathData {
+  root: string;
+  crown: string;
+  cuspDetail: string;
+  rctLines: string[];
+  crownCenter: { x: number; y: number };
+}
+
+const MORPHOLOGY_PATHS: Record<ToothMeta['morphology'], MorphologyPathData> = {
+  molar: {
+    root: 'M12 42 C10 29 8 16 11 9 C13 5 17 7 18 15 L20 31 C21 24 23 13 24 10 C25 13 27 24 28 31 L30 15 C31 7 35 5 37 9 C40 16 38 29 36 42 Z',
+    crown:
+      'M9 44 C7 52 7 65 11 71 C14 75 19 74 24 71 C29 74 34 75 37 71 C41 65 41 52 39 44 C35 41 29 41 24 42 C19 41 13 41 9 44 Z',
+    cuspDetail: 'M14 57 Q19 61 24 57 Q29 61 34 57',
+    rctLines: [
+      'M13 13 L16 42 L18 53',
+      'M24 14 L24 42 L24 53',
+      'M35 13 L32 42 L30 53',
+    ],
+    crownCenter: { x: 24, y: 58 },
+  },
+  premolar: {
+    root: 'M15 42 C14 29 14 16 18 9 C20 6 22 7 23 14 L24 26 L25 14 C26 7 28 6 30 9 C34 16 34 29 33 42 Z',
+    crown:
+      'M11 45 C9 54 10 66 15 71 C18 74 22 73 24 70 C26 73 30 74 33 71 C38 66 39 54 37 45 C33 41 15 41 11 45 Z',
+    cuspDetail: 'M16 58 Q24 62 32 58',
+    rctLines: ['M20 12 L22 42 L22 53', 'M28 12 L26 42 L26 53'],
+    crownCenter: { x: 24, y: 58 },
+  },
+  canine: {
+    root: 'M16 43 C15 29 18 13 22 6 C23.5 4 24.5 4 26 6 C30 13 33 29 32 43 Z',
+    crown:
+      'M12 45 C10 54 12 63 17 69 L24 75 L31 69 C36 63 38 54 36 45 C32 41 16 41 12 45 Z',
+    cuspDetail: 'M18 57 Q24 62 30 57',
+    rctLines: ['M24 9 L24 54'],
+    crownCenter: { x: 24, y: 58 },
+  },
+  incisor: {
+    root: 'M16 43 C16 30 18 15 22 8 C23.3 5.5 24.7 5.5 26 8 C30 15 32 30 32 43 Z',
+    crown:
+      'M12 45 C10.5 54 11 66 14 72 C17 74 31 74 34 72 C37 66 37.5 54 36 45 C32 41.5 16 41.5 12 45 Z',
+    cuspDetail: 'M15 68 L33 68',
+    rctLines: ['M24 10 L24 54'],
+    crownCenter: { x: 24, y: 58 },
+  },
+};
 
 /**
  * Renders realistic anatomical tooth-shaped SVG paths (distinct Molar, Premolar, Canine,
  * and Incisor silhouettes with true roots, cervical neck, and multi-cusp crowns),
  * properly oriented for upper vs lower arch and overlaid with clinical markers.
  */
-export function ToothSvg({
+export const ToothSvg = React.memo(function ToothSvg({
   tooth,
   condition = 'Healthy',
   selected = false,
   historyCount = 0,
   compact = false,
   onClick,
+  onSelect,
 }: ToothSvgProps) {
   const style = TOOTH_CONDITIONS[condition] || TOOTH_CONDITIONS.Healthy;
   const isUpper = tooth.arch === 'upper';
@@ -40,64 +89,23 @@ export function ToothSvg({
     : 38;
   const svgHeight = compact ? (isPrimary ? 54 : 62) : isPrimary ? 62 : 74;
 
-  // All paths defined in standard Upper-arch coordinate space (viewBox 0 0 48 80):
-  // Roots occupy y: 6..42, Cervical neck y: 40..46, Crown occupies y: 44..74
-  // For lower arch, we vertically flip around y=40 so crowns face the occlusal plane!
-  const getPaths = () => {
-    switch (tooth.morphology) {
-      case 'molar':
-        return {
-          root: 'M12 42 C10 29 8 16 11 9 C13 5 17 7 18 15 L20 31 C21 24 23 13 24 10 C25 13 27 24 28 31 L30 15 C31 7 35 5 37 9 C40 16 38 29 36 42 Z',
-          crown:
-            'M9 44 C7 52 7 65 11 71 C14 75 19 74 24 71 C29 74 34 75 37 71 C41 65 41 52 39 44 C35 41 29 41 24 42 C19 41 13 41 9 44 Z',
-          cuspDetail: 'M14 57 Q19 61 24 57 Q29 61 34 57',
-          rctLines: [
-            'M13 13 L16 42 L18 53',
-            'M24 14 L24 42 L24 53',
-            'M35 13 L32 42 L30 53',
-          ],
-          crownCenter: { x: 24, y: 58 },
-        };
-      case 'premolar':
-        return {
-          root: 'M15 42 C14 29 14 16 18 9 C20 6 22 7 23 14 L24 26 L25 14 C26 7 28 6 30 9 C34 16 34 29 33 42 Z',
-          crown:
-            'M11 45 C9 54 10 66 15 71 C18 74 22 73 24 70 C26 73 30 74 33 71 C38 66 39 54 37 45 C33 41 15 41 11 45 Z',
-          cuspDetail: 'M16 58 Q24 62 32 58',
-          rctLines: ['M20 12 L22 42 L22 53', 'M28 12 L26 42 L26 53'],
-          crownCenter: { x: 24, y: 58 },
-        };
-      case 'canine':
-        return {
-          root: 'M16 43 C15 29 18 13 22 6 C23.5 4 24.5 4 26 6 C30 13 33 29 32 43 Z',
-          crown:
-            'M12 45 C10 54 12 63 17 69 L24 75 L31 69 C36 63 38 54 36 45 C32 41 16 41 12 45 Z',
-          cuspDetail: 'M18 57 Q24 62 30 57',
-          rctLines: ['M24 9 L24 54'],
-          crownCenter: { x: 24, y: 58 },
-        };
-      case 'incisor':
-      default:
-        return {
-          root: 'M16 43 C16 30 18 15 22 8 C23.3 5.5 24.7 5.5 26 8 C30 15 32 30 32 43 Z',
-          crown:
-            'M12 45 C10.5 54 11 66 14 72 C17 74 31 74 34 72 C37 66 37.5 54 36 45 C32 41.5 16 41.5 12 45 Z',
-          cuspDetail: 'M15 68 L33 68',
-          rctLines: ['M24 10 L24 54'],
-          crownCenter: { x: 24, y: 58 },
-        };
-    }
-  };
-
-  const paths = getPaths();
+  const paths = MORPHOLOGY_PATHS[tooth.morphology] || MORPHOLOGY_PATHS.incisor;
   const rootFill = condition === 'Implant' ? '#CBD5E1' : '#F8EFE3';
   const crownFill = style.crownFill;
   const strokeColor = selected ? '#0D9488' : style.strokeColor;
 
+  const handlePress = () => {
+    if (onSelect) {
+      onSelect(tooth.fdi);
+    } else {
+      onClick?.();
+    }
+  };
+
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={handlePress}
       aria-label={`FDI tooth ${tooth.fdi}, ${tooth.name}, status ${style.label}`}
       aria-pressed={selected}
       className={`group flex flex-col items-center rounded-lg px-0.5 py-1 transition-all focus-visible:outline-2 focus-visible:outline-teal-600 ${
@@ -300,4 +308,4 @@ export function ToothSvg({
       </span>
     </button>
   );
-}
+});

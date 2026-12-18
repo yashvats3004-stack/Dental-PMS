@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
 import { AppShell } from './components/AppShell';
-import { AppointmentBookingModal } from './components/AppointmentBookingModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginScreen } from './components/LoginScreen';
 import { ApiError, pmsApi, type ClinicSetupInput } from './lib/apiClient';
@@ -12,6 +11,11 @@ import {
   logoutGoogle,
 } from './lib/googleAuth';
 
+const AppointmentBookingModal = lazy(() =>
+  import('./components/AppointmentBookingModal').then((m) => ({
+    default: m.AppointmentBookingModal,
+  }))
+);
 const AiAssistantView = lazy(() =>
   import('./components/AiAssistantView').then((m) => ({ default: m.AiAssistantView }))
 );
@@ -928,20 +932,24 @@ export default function App() {
       </AppShell>
 
       {/* Unified Appointment Booking Modal (shared across Header, Dashboard, Appointments, Patients) */}
-      <AppointmentBookingModal
-        open={bookingModalOpen}
-        dataset={dataset}
-        initialPatientId={bookForPatientId}
-        onClose={() => {
-          setBookingModalOpen(false);
-          setBookForPatientId(null);
-        }}
-        onBooked={(apt) => {
-          setRecentlyBookedAppt(apt);
-          setActiveSection('appointments');
-        }}
-        onCreateAppointment={handleCreateAppointment}
-      />
+      {bookingModalOpen && (
+        <Suspense fallback={null}>
+          <AppointmentBookingModal
+            open={bookingModalOpen}
+            dataset={dataset}
+            initialPatientId={bookForPatientId}
+            onClose={() => {
+              setBookingModalOpen(false);
+              setBookForPatientId(null);
+            }}
+            onBooked={(apt) => {
+              setRecentlyBookedAppt(apt);
+              setActiveSection('appointments');
+            }}
+            onCreateAppointment={handleCreateAppointment}
+          />
+        </Suspense>
+      )}
 
       {/* Confirmed Save / Error Toast */}
       {toast && (

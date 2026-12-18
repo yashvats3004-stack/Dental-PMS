@@ -66,6 +66,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Progressive off-screen layout/paint skipping for large lists; safely ignored on legacy engines */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
 /* Official Google Sign-In Material Button styling (unchanged) */
 .gsi-material-button {
   user-select: none;

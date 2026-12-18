@@ -22,27 +22,63 @@ export class ApiError extends Error {
   }
 }
 
-async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getAccessToken();
-  if (!token) {
-    throw new ApiError('Your Google session has expired. Please sign in again.', 401, 'NO_TOKEN');
-  }
+const inFlightGets = new Map<string, Promise<unknown>>();
 
+async function executeApiFetch<T>(
+  path: string,
+  token: string,
+  options: RequestInit
+): Promise<T> {
   const headers = new Headers(options.headers || {});
   headers.set('Authorization', `Bearer ${token}`);
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
+  const timeoutMs = path.startsWith('/api/ai/') ? 45000 : 25000;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const externalSignal = options.signal;
+  let timedOut = false;
+
+  const onExternalAbort = () => controller?.abort();
+  if (externalSignal && controller) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  const timer =
+    controller !== null
+      ? window.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
   let res: Response;
   try {
-    res = await fetch(path, { ...options, headers });
-  } catch {
+    res = await fetch(path, {
+      ...options,
+      headers,
+      signal: controller ? controller.signal : externalSignal,
+    });
+  } catch (err: any) {
+    if (timedOut || err?.name === 'AbortError') {
+      throw new ApiError(
+        'Request timed out while contacting the server. Your unsaved form inputs have been preserved — please retry.',
+        408,
+        'TIMEOUT'
+      );
+    }
     throw new ApiError(
       'Network error while contacting the server. Your unsaved form inputs have been preserved — please retry.',
       0,
       'NETWORK_ERROR'
     );
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
+    if (externalSignal && controller) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 
   let data: any = null;
@@ -61,6 +97,29 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
   }
 
   return data as T;
+}
+
+async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getAccessToken();
+  if (!token) {
+    throw new ApiError('Your Google session has expired. Please sign in again.', 401, 'NO_TOKEN');
+  }
+
+  const method = (options.method || 'GET').toUpperCase();
+  if (method === 'GET' && !options.signal) {
+    const dedupeKey = `${path}::${token.slice(-16)}`;
+    const existing = inFlightGets.get(dedupeKey);
+    if (existing) {
+      return existing as Promise<T>;
+    }
+    const promise = executeApiFetch<T>(path, token, options).finally(() => {
+      inFlightGets.delete(dedupeKey);
+    });
+    inFlightGets.set(dedupeKey, promise);
+    return promise;
+  }
+
+  return executeApiFetch<T>(path, token, options);
 }
 
 export interface VerifyAuthResponse {

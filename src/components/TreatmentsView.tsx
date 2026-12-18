@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Edit3,
   FileText,
@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
+import { LoadMoreBar } from './LoadMoreBar';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   formatCurrency,
   formatDisplayDate,
@@ -59,6 +61,8 @@ export function TreatmentsView({
   const [showAdd, setShowAdd] = useState(false);
   const [patientFilter, setPatientFilter] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 180);
+  const [visibleCount, setVisibleCount] = useState(35);
 
   const [patientId, setPatientId] = useState('');
   const [appointmentId, setAppointmentId] = useState('');
@@ -99,8 +103,12 @@ export function TreatmentsView({
     [dataset.appointments, patientId]
   );
 
+  useEffect(() => {
+    setVisibleCount(35);
+  }, [debouncedSearch, patientFilter]);
+
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return [...dataset.treatments]
       .sort((a, b) => (b.treatmentDate || '').localeCompare(a.treatmentDate || ''))
       .filter((t) => {
@@ -113,7 +121,12 @@ export function TreatmentsView({
           t.details.toLowerCase().includes(q)
         );
       });
-  }, [dataset.treatments, patientFilter, search]);
+  }, [dataset.treatments, patientFilter, debouncedSearch]);
+
+  const visibleTreatments = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  );
 
   const handleSelectCatalogForRecord = (catalogId: string) => {
     setSelectedCatalogId(catalogId);
@@ -638,8 +651,8 @@ export function TreatmentsView({
               <>
                 {/* Mobile Treatment Record Cards (< md) */}
                 <div className="md:hidden divide-y divide-slate-100">
-                  {filtered.map((t) => (
-                    <div key={t.id} className="p-4 space-y-2.5">
+                  {visibleTreatments.map((t) => (
+                    <div key={t.id} className="cv-auto p-4 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-sm font-bold text-slate-900 truncate">
@@ -704,7 +717,7 @@ export function TreatmentsView({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {filtered.map((t) => (
+                      {visibleTreatments.map((t) => (
                         <tr key={t.id} className="hover:bg-slate-50/70">
                           <td className="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">
                             {formatDisplayDate(t.treatmentDate)}
@@ -758,6 +771,16 @@ export function TreatmentsView({
                       ))}
                     </tbody>
                   </table>
+                </div>
+                <div className="p-3 border-t border-slate-100">
+                  <LoadMoreBar
+                    shownCount={visibleTreatments.length}
+                    totalCount={filtered.length}
+                    pageSize={35}
+                    itemLabel="treatments"
+                    onShowMore={() => setVisibleCount((c) => c + 35)}
+                    onShowAll={() => setVisibleCount(filtered.length)}
+                  />
                 </div>
               </>
             )}

@@ -1,4 +1,4 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF as JsPDFClass } from 'jspdf';
 import { formatDisplayDate } from './utils';
 import type {
   BillingRecord,
@@ -6,6 +6,40 @@ import type {
   PaymentRecord,
   PrescriptionRecord,
 } from '../types/pms';
+
+type JsPDFDoc = InstanceType<typeof JsPDFClass>;
+
+let jsPdfCtorPromise: Promise<typeof JsPDFClass> | null = null;
+
+async function getJsPDF(): Promise<typeof JsPDFClass> {
+  if (!jsPdfCtorPromise) {
+    jsPdfCtorPromise = import('jspdf').then((mod) => mod.jsPDF);
+  }
+  return jsPdfCtorPromise;
+}
+
+const MAX_PDF_CACHE_ENTRIES = 6;
+const pdfBlobCache = new Map<string, { blob: Blob; filename: string }>();
+
+function readCachedPdf(key: string): { file: File; filename: string } | null {
+  const entry = pdfBlobCache.get(key);
+  if (!entry) return null;
+  pdfBlobCache.delete(key);
+  pdfBlobCache.set(key, entry);
+  return {
+    file: new File([entry.blob], entry.filename, { type: 'application/pdf' }),
+    filename: entry.filename,
+  };
+}
+
+function writeCachedPdf(key: string, blob: Blob, filename: string): void {
+  if (pdfBlobCache.has(key)) pdfBlobCache.delete(key);
+  pdfBlobCache.set(key, { blob, filename });
+  if (pdfBlobCache.size > MAX_PDF_CACHE_ENTRIES) {
+    const oldestKey = pdfBlobCache.keys().next().value;
+    if (oldestKey) pdfBlobCache.delete(oldestKey);
+  }
+}
 
 const PAGE_W = 210;
 const PAGE_H = 297;
@@ -36,7 +70,7 @@ function detectImageFormat(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
 }
 
 function addImageSafely(
-  doc: jsPDF,
+  doc: JsPDFDoc,
   dataUrl: string | undefined,
   x: number,
   y: number,
@@ -52,7 +86,7 @@ function addImageSafely(
   }
 }
 
-function ensureSpace(doc: jsPDF, y: number, needed: number): number {
+function ensureSpace(doc: JsPDFDoc, y: number, needed: number): number {
   if (y + needed > BOTTOM_LIMIT) {
     doc.addPage();
     return MARGIN + 4;
@@ -61,7 +95,7 @@ function ensureSpace(doc: jsPDF, y: number, needed: number): number {
 }
 
 function drawClinicHeader(
-  doc: jsPDF,
+  doc: JsPDFDoc,
   settings: ClinicSettings,
   documentBadge: string,
   metaRight: string[]
@@ -146,7 +180,7 @@ function drawClinicHeader(
 }
 
 function drawDoctorSignatureFooter(
-  doc: jsPDF,
+  doc: JsPDFDoc,
   yStart: number,
   info: {
     doctorName: string;
@@ -201,17 +235,12 @@ function drawDoctorSignatureFooter(
   }
 }
 
-function buildPdfFileFromDoc(doc: jsPDF, filename: string): { file: File; filename: string } {
-  const blob = doc.output('blob');
-  const file = new File([blob], filename, { type: 'application/pdf' });
-  return { file, filename };
-}
-
-function createPrescriptionPdfDocument(
+async function createPrescriptionPdfDocument(
   rx: PrescriptionRecord,
   settings: ClinicSettings
-): { doc: jsPDF; filename: string } {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+): Promise<{ doc: JsPDFDoc; filename: string }> {
+  const JsPDF = await getJsPDF();
+  const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
   const metaRight = [
     `Rx ID: ${rx.id}`,
@@ -578,25 +607,34 @@ function createPrescriptionPdfDocument(
   return { doc, filename };
 }
 
-export function buildPrescriptionPdfFile(
+export async function buildPrescriptionPdfFile(
   rx: PrescriptionRecord,
   settings: ClinicSettings
-): { file: File; filename: string } {
-  const { doc, filename } = createPrescriptionPdfDocument(rx, settings);
-  return buildPdfFileFromDoc(doc, filename);
+): Promise<{ file: File; filename: string }> {
+  const cacheKey = `rx:${rx.id}:${rx.version || 1}:${rx.updatedAt || ''}:${settings.clinicName}:${settings.ownerName}`;
+  const cached = readCachedPdf(cacheKey);
+  if (cached) return cached;
+  const { doc, filename } = await createPrescriptionPdfDocument(rx, settings);
+  const blob = doc.output('blob');
+  writeCachedPdf(cacheKey, blob, filename);
+  return { file: new File([blob], filename, { type: 'application/pdf' }), filename };
 }
 
-export function downloadPrescriptionPdf(rx: PrescriptionRecord, settings: ClinicSettings): void {
-  const { doc, filename } = createPrescriptionPdfDocument(rx, settings);
+export async function downloadPrescriptionPdf(
+  rx: PrescriptionRecord,
+  settings: ClinicSettings
+): Promise<void> {
+  const { doc, filename } = await createPrescriptionPdfDocument(rx, settings);
   doc.save(filename);
 }
 
-function createInvoicePdfDocument(
+async function createInvoicePdfDocument(
   invoice: BillingRecord,
   payments: PaymentRecord[],
   settings: ClinicSettings
-): { doc: jsPDF; filename: string } {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+): Promise<{ doc: JsPDFDoc; filename: string }> {
+  const JsPDF = await getJsPDF();
+  const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const sym = settings.currencySymbol;
   const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
   const balance = Math.max(0, invoice.totalAmount - totalPaid);
@@ -793,31 +831,38 @@ function createInvoicePdfDocument(
   return { doc, filename };
 }
 
-export function buildInvoicePdfFile(
+export async function buildInvoicePdfFile(
   invoice: BillingRecord,
   payments: PaymentRecord[],
   settings: ClinicSettings
-): { file: File; filename: string } {
-  const { doc, filename } = createInvoicePdfDocument(invoice, payments, settings);
-  return buildPdfFileFromDoc(doc, filename);
+): Promise<{ file: File; filename: string }> {
+  const paySig = payments.map((p) => `${p.id}:${p.amount}`).join(',');
+  const cacheKey = `inv:${invoice.id}:${invoice.updatedAt || ''}:${paySig}:${settings.clinicName}`;
+  const cached = readCachedPdf(cacheKey);
+  if (cached) return cached;
+  const { doc, filename } = await createInvoicePdfDocument(invoice, payments, settings);
+  const blob = doc.output('blob');
+  writeCachedPdf(cacheKey, blob, filename);
+  return { file: new File([blob], filename, { type: 'application/pdf' }), filename };
 }
 
-export function downloadInvoicePdf(
+export async function downloadInvoicePdf(
   invoice: BillingRecord,
   payments: PaymentRecord[],
   settings: ClinicSettings
-): void {
-  const { doc, filename } = createInvoicePdfDocument(invoice, payments, settings);
+): Promise<void> {
+  const { doc, filename } = await createInvoicePdfDocument(invoice, payments, settings);
   doc.save(filename);
 }
 
-export function downloadPaymentReceiptPdf(
+export async function downloadPaymentReceiptPdf(
   payment: PaymentRecord,
   invoice: BillingRecord,
   totalPaidOnInvoice: number,
   settings: ClinicSettings
-): void {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+): Promise<void> {
+  const JsPDF = await getJsPDF();
+  const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const sym = settings.currencySymbol;
   const remainingBalance = Math.max(0, invoice.totalAmount - totalPaidOnInvoice);
 

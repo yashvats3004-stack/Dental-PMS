@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, CheckCircle2, FileText, Pill, Plus, Search, Smile, X } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
+import { LoadMoreBar } from './LoadMoreBar';
 import { CallNowAction, WhatsAppAction } from './WhatsAppAction';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   buildAppointmentConfirmationMessage,
   buildBookViaWhatsAppMessage,
@@ -68,6 +70,8 @@ export function AppointmentsView({
   const [dateFilter, setDateFilter] = useState<'today' | 'upcoming' | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<'All' | AppointmentStatus>('All');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 180);
+  const [visibleCount, setVisibleCount] = useState(35);
   const [saving, setSaving] = useState(false);
 
   const [pendingStatusChange, setPendingStatusChange] = useState<{
@@ -78,8 +82,12 @@ export function AppointmentsView({
   const todayISO = getTodayISO();
   const currency = dataset.settings.currencySymbol || '₹';
 
+  useEffect(() => {
+    setVisibleCount(35);
+  }, [dateFilter, statusFilter, debouncedSearch]);
+
   const filteredAppointments = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return [...dataset.appointments]
       .sort((a, b) => {
         const dateCmp = b.date.localeCompare(a.date);
@@ -100,7 +108,12 @@ export function AppointmentsView({
           a.patientId.toLowerCase().includes(q)
         );
       });
-  }, [dataset.appointments, dateFilter, statusFilter, search, todayISO]);
+  }, [dataset.appointments, dateFilter, statusFilter, debouncedSearch, todayISO]);
+
+  const visibleAppointments = useMemo(
+    () => filteredAppointments.slice(0, visibleCount),
+    [filteredAppointments, visibleCount]
+  );
 
   const confirmStatusUpdate = async () => {
     if (!pendingStatusChange) return;
@@ -268,8 +281,8 @@ export function AppointmentsView({
           <>
             {/* Mobile Appointment Cards (< md) */}
             <div className="md:hidden divide-y divide-slate-100">
-              {filteredAppointments.map((apt) => (
-                <div key={apt.id} className="p-4 space-y-3">
+              {visibleAppointments.map((apt) => (
+                <div key={apt.id} className="cv-auto p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-900 truncate">
@@ -366,7 +379,7 @@ export function AppointmentsView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredAppointments.map((apt) => (
+                  {visibleAppointments.map((apt) => (
                     <tr key={apt.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3 whitespace-nowrap">
                         <p className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
@@ -452,6 +465,16 @@ export function AppointmentsView({
                   ))}
                 </tbody>
               </table>
+            </div>
+            <div className="p-3 border-t border-slate-100">
+              <LoadMoreBar
+                shownCount={visibleAppointments.length}
+                totalCount={filteredAppointments.length}
+                pageSize={35}
+                itemLabel="appointments"
+                onShowMore={() => setVisibleCount((c) => c + 35)}
+                onShowAll={() => setVisibleCount(filteredAppointments.length)}
+              />
             </div>
           </>
         )}

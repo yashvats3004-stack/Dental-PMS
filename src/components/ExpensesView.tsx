@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Receipt, X } from 'lucide-react';
+import { LoadMoreBar } from './LoadMoreBar';
 import {
   formatCurrency,
   formatDisplayDate,
@@ -25,6 +26,7 @@ const EXPENSE_CATEGORIES: ExpenseCategory[] = [
 export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
   const [showAdd, setShowAdd] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<'All' | ExpenseCategory>('All');
+  const [visibleCount, setVisibleCount] = useState(40);
 
   const [expenseDate, setExpenseDate] = useState(getTodayISO());
   const [category, setCategory] = useState<ExpenseCategory>('Lab Payment');
@@ -49,11 +51,20 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
     return { dailyTotal, monthlyTotal, allTimeTotal };
   }, [dataset.expenses, todayISO, monthPrefix]);
 
+  useEffect(() => {
+    setVisibleCount(40);
+  }, [categoryFilter]);
+
   const filtered = useMemo(() => {
     return [...dataset.expenses]
       .sort((a, b) => (b.expenseDate || '').localeCompare(a.expenseDate || ''))
       .filter((e) => (categoryFilter === 'All' ? true : e.category === categoryFilter));
   }, [dataset.expenses, categoryFilter]);
+
+  const visibleExpenses = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -262,8 +273,8 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
           <>
             {/* Mobile Expense Cards (< md) */}
             <div className="md:hidden divide-y divide-slate-100">
-              {filtered.map((exp) => (
-                <div key={exp.id} className="p-4 space-y-1.5">
+              {visibleExpenses.map((exp) => (
+                <div key={exp.id} className="cv-auto p-4 space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-900 truncate">{exp.category}</p>
@@ -293,7 +304,7 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filtered.map((exp) => (
+                  {visibleExpenses.map((exp) => (
                     <tr key={exp.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">
                         {formatDisplayDate(exp.expenseDate)}
@@ -315,6 +326,16 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
             </div>
           </>
         )}
+        <div className="p-3 border-t border-slate-100">
+          <LoadMoreBar
+            shownCount={visibleExpenses.length}
+            totalCount={filtered.length}
+            pageSize={40}
+            itemLabel="expenses"
+            onShowMore={() => setVisibleCount((c) => c + 40)}
+            onShowAll={() => setVisibleCount(filtered.length)}
+          />
+        </div>
       </div>
     </div>
   );

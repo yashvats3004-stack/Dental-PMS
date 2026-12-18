@@ -19,10 +19,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { AiAssistantPanel } from './AiAssistantPanel';
 import { ClinicLogo } from './ClinicLogo';
 import { FdiToothSelector } from './FdiToothSelector';
+import { LoadMoreBar } from './LoadMoreBar';
 import { WhatsAppIcon, WhatsAppPdfShareModal } from './WhatsAppPdfShareModal';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { pmsApi } from '../lib/apiClient';
 import {
   CLINICALLY_REVIEWED_POST_OP_TEMPLATES,
@@ -35,11 +36,15 @@ import {
   DENTAL_MANUAL_FORMULARY,
   runLocalMedicationSafetyChecks,
 } from '../lib/medicationSafety';
-import { buildPrescriptionPdfFile, downloadPrescriptionPdf } from '../lib/pdfGenerator';
 import {
   buildPrescriptionWhatsAppMessage,
   validatePatientWhatsAppPhone,
 } from '../lib/whatsappShare';
+
+const AiAssistantPanel = React.lazy(() =>
+  import('./AiAssistantPanel').then((m) => ({ default: m.AiAssistantPanel }))
+);
+const loadPdfGenerator = () => import('../lib/pdfGenerator');
 import {
   formatCurrency,
   formatDisplayDate,
@@ -108,6 +113,8 @@ export function PrescriptionsView({
   const [previewRx, setPreviewRx] = useState<PrescriptionRecord | null>(null);
   const [shareRx, setShareRx] = useState<PrescriptionRecord | null>(null);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 180);
+  const [visibleCount, setVisibleCount] = useState(35);
 
   // Form fields
   const [patientId, setPatientId] = useState('');
@@ -793,7 +800,8 @@ export function PrescriptionsView({
       setShowEditor(false);
       setPreviewRx(savedRecord);
       if (postAction === 'pdf') {
-        downloadPrescriptionPdf(savedRecord, dataset.settings);
+        const pdfMod = await loadPdfGenerator();
+        await pdfMod.downloadPrescriptionPdf(savedRecord, dataset.settings);
       } else if (postAction === 'whatsapp') {
         setShareRx(savedRecord);
       }
@@ -809,8 +817,12 @@ export function PrescriptionsView({
     await savePrescriptionAndRun('preview');
   };
 
+  useEffect(() => {
+    setVisibleCount(35);
+  }, [debouncedSearch]);
+
   const filteredPrescriptions = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return [...dataset.prescriptions]
       .filter((rx) => {
         if (!q) return true;
@@ -825,7 +837,12 @@ export function PrescriptionsView({
       .sort((a, b) =>
         `${b.prescriptionDate} ${b.createdAt}`.localeCompare(`${a.prescriptionDate} ${a.createdAt}`)
       );
-  }, [dataset.prescriptions, search]);
+  }, [dataset.prescriptions, debouncedSearch]);
+
+  const visiblePrescriptions = useMemo(
+    () => filteredPrescriptions.slice(0, visibleCount),
+    [filteredPrescriptions, visibleCount]
+  );
 
   return (
     <div className="space-y-5">
@@ -1304,22 +1321,30 @@ export function PrescriptionsView({
             </div>
 
             {showAiAssistant && (
-              <AiAssistantPanel
-                settings={dataset.settings}
-                patientAge={selectedPatient?.age || ''}
-                patientGender={selectedPatient?.gender || ''}
-                medicalHistory={medicalHistory || selectedPatient?.medicalHistory || ''}
-                knownAllergies={knownAllergies}
-                chiefComplaint={chiefComplaint}
-                clinicalFindings={clinicalFindings}
-                diagnosis={diagnosis}
-                treatmentPlan={combinedTreatmentPlanSummary}
-                currentMedicines={medicines}
-                onAddMedicine={handleAddApprovedMedicine}
-                onApplyClinicalField={handleApplyClinicalField}
-                onConfirmPrivacyConsent={onConfirmPrivacyConsent}
-                onOpenAiSettings={onOpenAiSettings}
-              />
+              <React.Suspense
+                fallback={
+                  <div className="rounded-xl border border-teal-200 bg-white p-4 text-xs text-slate-600">
+                    Loading AI Dental Assistant...
+                  </div>
+                }
+              >
+                <AiAssistantPanel
+                  settings={dataset.settings}
+                  patientAge={selectedPatient?.age || ''}
+                  patientGender={selectedPatient?.gender || ''}
+                  medicalHistory={medicalHistory || selectedPatient?.medicalHistory || ''}
+                  knownAllergies={knownAllergies}
+                  chiefComplaint={chiefComplaint}
+                  clinicalFindings={clinicalFindings}
+                  diagnosis={diagnosis}
+                  treatmentPlan={combinedTreatmentPlanSummary}
+                  currentMedicines={medicines}
+                  onAddMedicine={handleAddApprovedMedicine}
+                  onApplyClinicalField={handleApplyClinicalField}
+                  onConfirmPrivacyConsent={onConfirmPrivacyConsent}
+                  onOpenAiSettings={onOpenAiSettings}
+                />
+              </React.Suspense>
             )}
           </div>
 
@@ -1983,10 +2008,10 @@ export function PrescriptionsView({
             </p>
           </div>
         ) : (
-          filteredPrescriptions.map((rx) => (
+          visiblePrescriptions.map((rx) => (
             <div
               key={rx.id}
-              className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              className="cv-auto rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -2088,7 +2113,11 @@ export function PrescriptionsView({
                 })()}
                 <button
                   type="button"
-                  onClick={() => downloadPrescriptionPdf(rx, dataset.settings)}
+                  onClick={() => {
+                    void loadPdfGenerator().then((m) =>
+                      m.downloadPrescriptionPdf(rx, dataset.settings)
+                    );
+                  }}
                   className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -2115,6 +2144,14 @@ export function PrescriptionsView({
             </div>
           ))
         )}
+        <LoadMoreBar
+          shownCount={visiblePrescriptions.length}
+          totalCount={filteredPrescriptions.length}
+          pageSize={35}
+          itemLabel="prescriptions"
+          onShowMore={() => setVisibleCount((c) => c + 35)}
+          onShowAll={() => setVisibleCount(filteredPrescriptions.length)}
+        />
       </div>
 
       {/* A4 Prescription Print & PDF Preview Modal */}
@@ -2192,7 +2229,11 @@ export function PrescriptionsView({
                 })()}
                 <button
                   type="button"
-                  onClick={() => downloadPrescriptionPdf(previewRx, dataset.settings)}
+                  onClick={() => {
+                    void loadPdfGenerator().then((m) =>
+                      m.downloadPrescriptionPdf(previewRx, dataset.settings)
+                    );
+                  }}
                   className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -2556,7 +2597,9 @@ export function PrescriptionsView({
             doctorName: shareRx.doctorName || dataset.settings.ownerName,
           })}
           spreadsheetId={dataset.settings.spreadsheetId}
-          generatePdfFile={() => buildPrescriptionPdfFile(shareRx, dataset.settings)}
+          generatePdfFile={() =>
+            loadPdfGenerator().then((m) => m.buildPrescriptionPdfFile(shareRx, dataset.settings))
+          }
         />
       )}
     </div>

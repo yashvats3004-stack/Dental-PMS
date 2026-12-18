@@ -3,6 +3,7 @@
   "appId": "1:667562675996:web:0defaa0fa8d43aa2a234d9",
   "apiKey": "AIzaSyBD-sMJXDwHnsmV9Cs-8qtifP19Mq_CrMg",
   "authDomain": "luminous-slice-388304.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-dentflowpms-69b43a48-3a22-41dc-81ea-348a112bab12",
   "storageBucket": "luminous-slice-388304.firebasestorage.app",
   "messagingSenderId": "667562675996",
   "measurementId": "",

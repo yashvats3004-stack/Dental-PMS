@@ -46,7 +46,7 @@ interface WhatsAppPdfShareModalProps {
   patientPhone: string;
   defaultMessage: string;
   spreadsheetId: string;
-  generatePdfFile: () => { file: File; filename: string };
+  generatePdfFile: () => Promise<{ file: File; filename: string }> | { file: File; filename: string };
   onAuditRecorded?: () => void;
 }
 
@@ -100,13 +100,37 @@ export function WhatsAppPdfShareModal({
     [patientPhone]
   );
 
-  const pdfAsset = useMemo(() => {
-    if (!open) return null;
-    try {
-      return generatePdfFile();
-    } catch {
-      return null;
+  const [pdfAsset, setPdfAsset] = useState<{ file: File; filename: string } | null>(null);
+  const [pdfGenerating, setPdfGenerating] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setPdfAsset(null);
+      setPdfGenerating(false);
+      setPdfError(null);
+      return;
     }
+    let cancelled = false;
+    setPdfGenerating(true);
+    setPdfError(null);
+    Promise.resolve()
+      .then(() => generatePdfFile())
+      .then((res) => {
+        if (!cancelled) {
+          setPdfAsset(res);
+          setPdfGenerating(false);
+        }
+      })
+      .catch((err: any) => {
+        if (!cancelled) {
+          setPdfError(err?.message || 'Unable to generate PDF document.');
+          setPdfGenerating(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, documentId]);
 
@@ -242,12 +266,20 @@ export function WhatsAppPdfShareModal({
                 <ShieldCheck className="h-4 w-4 text-teal-700" />
                 Patient Recipient Verification
               </span>
-              {pdfAsset && (
+              {pdfGenerating ? (
+                <span className="inline-flex items-center gap-1 rounded bg-white border border-slate-200 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                  Preparing PDF...
+                </span>
+              ) : pdfAsset ? (
                 <span className="inline-flex items-center gap-1 rounded bg-white border border-slate-200 px-2 py-0.5 font-mono text-[11px] text-slate-700">
                   <FileText className="h-3 w-3 text-teal-700" />
                   {pdfAsset.filename}
                 </span>
-              )}
+              ) : pdfError ? (
+                <span className="inline-flex items-center gap-1 rounded bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] text-rose-700">
+                  {pdfError}
+                </span>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-0.5">
@@ -405,9 +437,11 @@ export function WhatsAppPdfShareModal({
               >
                 <WhatsAppIcon className="h-4 w-4" />
                 <span>
-                  {!phoneValidation.valid
-                    ? 'Patient Phone Number Required'
-                    : 'Confirm Patient Verification Above to Share'}
+                  {pdfGenerating
+                    ? 'Preparing PDF Document...'
+                    : !phoneValidation.valid
+                      ? 'Patient Phone Number Required'
+                      : 'Confirm Patient Verification Above to Share'}
                 </span>
               </button>
             )}

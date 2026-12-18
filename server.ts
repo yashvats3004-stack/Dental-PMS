@@ -1,7 +1,9 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import zlib from 'zlib';
 import {
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_TIME_SLOTS,
@@ -59,7 +61,12 @@ async function googleFetch(
 ): Promise<any> {
   const headers = new Headers(init.headers || {});
   headers.set('Authorization', `Bearer ${accessToken}`);
-  const res = await fetch(url, { ...init, headers });
+  const signal =
+    init.signal ??
+    (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(25000)
+      : undefined);
+  const res = await fetch(url, { ...init, headers, signal });
   const text = await res.text();
   let json: any = null;
   try {
@@ -88,7 +95,13 @@ async function verifyBearerToken(accessToken: string): Promise<VerifiedUser> {
   }
 
   const tokenInfoRes = await fetch(
-    `https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
+    `https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
+    {
+      signal:
+        typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+          ? AbortSignal.timeout(15000)
+          : undefined,
+    }
   );
   if (!tokenInfoRes.ok) {
     const err = new Error('Google access token is invalid or expired. Please sign in again.') as Error & {
@@ -477,9 +490,44 @@ function columnIndexToLetter(colCount: number): string {
 
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
   const PORT = 3000;
 
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '6mb' }));
+
+  // Compress API JSON responses >= 512 bytes using built-in Node zlib when client supports gzip
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    if (!/\bgzip\b/i.test(acceptEncoding)) {
+      next();
+      return;
+    }
+
+    const origJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      if (res.headersSent) return res;
+      const serialized = Buffer.from(JSON.stringify(body), 'utf8');
+      if (serialized.length < 512) {
+        return origJson(body);
+      }
+      zlib.gzip(serialized, { level: 6 }, (err, compressed) => {
+        if (err || res.headersSent) {
+          if (!res.headersSent) origJson(body);
+          return;
+        }
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Content-Length', String(compressed.length));
+        res.end(compressed);
+      });
+      return res;
+    }) as typeof res.json;
+
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
@@ -1424,25 +1472,122 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    const vitePromise = import('vite').then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: {
+          middlewareMode: true,
+          allowedHosts: true,
+          ws: { server: httpServer },
+          hmr: process.env.DISABLE_HMR !== 'true',
+        },
+        appType: 'spa',
+      })
+    );
+
+    vitePromise.catch((err) => {
+      console.error('Failed to initialize Vite dev middleware:', err);
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    const gzipStaticCache = new Map<string, { raw: Buffer; gz: Buffer; mime: string }>();
+    const MIME_BY_EXT: Record<string, string> = {
+      '.js': 'application/javascript; charset=utf-8',
+      '.mjs': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.html': 'text/html; charset=utf-8',
+      '.svg': 'image/svg+xml; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+      '.webmanifest': 'application/manifest+json; charset=utf-8',
+    };
+
+    // Serve gzipped text/JS/CSS assets in production with appropriate cache lifetimes
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        next();
+        return;
+      }
+      const reqPath = decodeURIComponent(req.path || '/');
+      if (reqPath.startsWith('/api/')) {
+        next();
+        return;
+      }
+      const ext = path.extname(reqPath).toLowerCase();
+      const mime = MIME_BY_EXT[ext];
+      if (!mime) {
+        next();
+        return;
+      }
+      const fullPath = path.resolve(distDir, `.${reqPath}`);
+      if (!fullPath.startsWith(distDir) || !fs.existsSync(fullPath)) {
+        next();
+        return;
+      }
+      const stat = fs.statSync(fullPath);
+      if (!stat.isFile() || stat.size > 4 * 1024 * 1024) {
+        next();
+        return;
+      }
+
+      let cached = gzipStaticCache.get(fullPath);
+      if (!cached) {
+        const raw = fs.readFileSync(fullPath);
+        const gz = zlib.gzipSync(raw, { level: 6 });
+        cached = { raw, gz, mime };
+        gzipStaticCache.set(fullPath, cached);
+      }
+
+      const isHashedAsset = reqPath.startsWith('/assets/');
+      res.setHeader(
+        'Cache-Control',
+        isHashedAsset ? 'public, max-age=31536000, immutable' : 'no-cache, must-revalidate'
+      );
+      res.setHeader('Content-Type', cached.mime);
+      res.setHeader('Vary', 'Accept-Encoding');
+
+      const acceptEncoding = String(req.headers['accept-encoding'] || '');
+      if (/\bgzip\b/i.test(acceptEncoding) && cached.gz.length < cached.raw.length) {
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Content-Length', String(cached.gz.length));
+        res.end(req.method === 'HEAD' ? undefined : cached.gz);
+        return;
+      }
+
+      res.setHeader('Content-Length', String(cached.raw.length));
+      res.end(req.method === 'HEAD' ? undefined : cached.raw);
+    });
+
+    app.use(
+      express.static(distDir, {
+        setHeaders(res, filePath) {
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else {
+            res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
-      if (fs.existsSync(path.join(distDir, 'index.html'))) {
-        res.sendFile(path.join(distDir, 'index.html'));
+      const indexPath = path.join(distDir, 'index.html');
+      if (fs.existsSync(indexPath)) {
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        res.sendFile(indexPath);
       } else {
         res.status(404).send('Build output not found.');
       }
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`DentFlow PMS server running on http://0.0.0.0:${PORT}`);
   });
 }
