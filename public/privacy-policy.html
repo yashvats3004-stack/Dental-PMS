@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Privacy Policy — DentFlow PMS</title>
+    <meta
+      name="description"
+      content="Read the DentFlow PMS Privacy Policy explaining Google Sign-In, Firebase Authentication, Google Drive and Google Sheets access, patient data storage, optional AI processing, retention, and permission revocation."
+    />
+    <meta name="theme-color" content="#0D9488" />
+    <link rel="canonical" href="https://dentpms.in/privacy-policy" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DentFlow PMS" />
+    <meta property="og:title" content="Privacy Policy — DentFlow PMS" />
+    <meta
+      property="og:description"
+      content="How DentFlow PMS accesses, uses, stores, and protects Google account data and clinic patient records."
+    />
+    <meta property="og:url" content="https://dentpms.in/privacy-policy" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #ffffff;
+        --surface: #f8fafc;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #475569;
+        --subtle: #64748b;
+        --accent: #0d9488;
+        --accent-dark: #0f766e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--text);
+        background: var(--bg);
+        scroll-behavior: smooth;
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        line-height: 1.65;
+        font-size: 15.5px;
+      }
+      a {
+        color: var(--accent-dark);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-inner {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+      }
+      .brand {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .brand:hover {
+        text-decoration: none;
+      }
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        flex-wrap: wrap;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      nav a {
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      nav a:hover,
+      nav a[aria-current="page"] {
+        color: var(--text);
+      }
+      .nav-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 9px 18px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .nav-cta:hover {
+        background: var(--accent-dark);
+        text-decoration: none;
+      }
+      main {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 56px 24px 80px;
+      }
+      .doc-meta {
+        font-size: 13px;
+        color: var(--subtle);
+        margin-bottom: 12px;
+      }
+      h1 {
+        font-size: clamp(2rem, 3.6vw, 2.75rem);
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        margin: 0 0 16px;
+        text-wrap: balance;
+      }
+      .lead {
+        font-size: 17px;
+        color: var(--muted);
+        margin: 0 0 36px;
+        max-width: 66ch;
+      }
+      .toc {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px 24px;
+        margin-bottom: 44px;
+      }
+      .toc-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text);
+        margin: 0 0 10px;
+      }
+      .toc ol {
+        margin: 0;
+        padding-left: 20px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 6px 20px;
+        font-size: 13.5px;
+      }
+      section {
+        padding-top: 28px;
+        margin-top: 28px;
+        border-top: 1px solid var(--border);
+      }
+      h2 {
+        font-size: 21px;
+        line-height: 1.3;
+        letter-spacing: -0.015em;
+        margin: 0 0 12px;
+      }
+      h3 {
+        font-size: 16px;
+        font-weight: 600;
+        margin: 20px 0 8px;
+      }
+      p {
+        margin: 0 0 14px;
+        color: #1e293b;
+        max-width: 72ch;
+      }
+      ul,
+      ol.body-list {
+        margin: 0 0 16px;
+        padding-left: 22px;
+        color: #1e293b;
+      }
+      li {
+        margin-bottom: 8px;
+      }
+      code {
+        font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.87em;
+        background: #f1f5f9;
+        color: #0f172a;
+        padding: 2px 6px;
+        border-radius: 5px;
+        word-break: break-word;
+      }
+      .callout {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin: 18px 0;
+      }
+      .callout p:last-child {
+        margin-bottom: 0;
+      }
+      .table-wrap {
+        overflow-x: auto;
+        margin: 16px 0 20px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        text-align: left;
+      }
+      th,
+      td {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th {
+        background: var(--surface);
+        font-weight: 600;
+        color: var(--text);
+        white-space: nowrap;
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      footer {
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+      }
+      .footer-inner {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 32px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        font-size: 13px;
+        color: var(--subtle);
+      }
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+      }
+      @media (max-width: 680px) {
+        .nav-inner {
+          padding: 12px 16px;
+          gap: 12px;
+        }
+        nav {
+          display: none;
+        }
+        main {
+          padding: 36px 16px 60px;
+        }
+        .footer-inner {
+          padding: 24px 16px;
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="nav-inner">
+        <a href="/" class="brand">DentFlow PMS</a>
+        <nav aria-label="Primary navigation">
+          <a href="/">Home</a>
+          <a href="/#features">Features</a>
+          <a href="/privacy-policy" aria-current="page">Privacy Policy</a>
+          <a href="/terms">Terms</a>
+        </nav>
+        <a href="/login" class="nav-cta">Login</a>
+      </div>
+    </header>
+
+    <main>
+      <p class="doc-meta">DentFlow PMS · Effective Date: December 21, 2026 · dentpms.in</p>
+      <h1>Privacy Policy</h1>
+      <p class="lead">
+        This Privacy Policy explains how <strong>DentFlow PMS</strong> (<a href="https://dentpms.in">https://dentpms.in</a>)
+        handles Google account information, clinic details, and patient records entered by dental
+        clinics. It reflects the actual implementation of the DentFlow PMS web application.
+      </p>
+
+      <div class="toc" aria-label="Table of contents">
+        <p class="toc-title">Contents</p>
+        <ol>
+          <li><a href="#personal-info">Personal Information Collected</a></li>
+          <li><a href="#patient-info">Patient Information Entered by Clinics</a></li>
+          <li><a href="#google-auth">Google Authentication &amp; Permissions</a></li>
+          <li><a href="#drive-sheets">How Google Drive &amp; Sheets Are Used</a></li>
+          <li><a href="#services">Services That Process Data</a></li>
+          <li><a href="#storage-access">Storage &amp; Access Control</a></li>
+          <li><a href="#third-parties">Third-Party Sharing</a></li>
+          <li><a href="#retention">Retention, Deletion &amp; Closure</a></li>
+          <li><a href="#revoke">Revoking Google Permissions</a></li>
+          <li><a href="#security">Security Practices</a></li>
+          <li><a href="#limited-use">Google Limited Use Compliance</a></li>
+          <li><a href="#contact">Privacy Contact</a></li>
+        </ol>
+      </div>
+
+      <section id="personal-info">
+        <h2>1. Personal Information Collected</h2>
+        <p>When a dentist or clinic user signs in and configures a clinic in DentFlow PMS, the following information is processed:</p>
+        <ul>
+          <li><strong>Google Account Identity:</strong> Email address, display name, profile photo URL, and Firebase user ID (UID) obtained through Firebase Authentication with Google Sign-In.</li>
+          <li><strong>Clinic &amp; Practitioner Profile:</strong> Clinic name, address, clinic phone number, WhatsApp number, clinic email, Google Maps link, opening and closing hours, working days, doctor name, qualifications, dental council registration number (MRN), registration authority, optional clinic logo image, optional doctor signature image, and billing/GST preferences entered during setup or in Settings.</li>
+          <li><strong>Audit Log Metadata:</strong> User email address, timestamp, action type, entity type/ID, and change summary written into the clinic’s own <code>AuditLog</code> sheet tab whenever records are created, updated, restored, or backed up.</li>
+        </ul>
+      </section>
+
+      <section id="patient-info">
+        <h2>2. Patient Information Entered by Clinic Users</h2>
+        <p>Clinic users may enter and manage clinical and administrative patient records inside their own DentFlow PMS workspace, including:</p>
+        <ul>
+          <li><strong>Demographics &amp; Contact:</strong> Patient name, age, gender, phone number, email address, street address, patient type (new/existing), referral source, and general notes.</li>
+          <li><strong>Clinical History &amp; Charting:</strong> Chief complaint, medical history, FDI tooth-chart entries (tooth number, dentition, condition, surfaces, diagnosis, notes, recorder email, and timestamp), and treatment records.</li>
+          <li><strong>Appointments &amp; Follow-Ups:</strong> Visit date, time, purpose, planned treatments, appointment status, follow-up schedule, and reminder status.</li>
+          <li><strong>Prescriptions:</strong> Clinical findings, working diagnosis, investigation advice, treatment plans, tooth-wise procedure descriptions and charges, prescribed medicines (dosage, route, frequency, duration, quantity, instructions), known allergies entered in the prescription context, post-operative advice, and oral hygiene instructions.</li>
+          <li><strong>Billing, Payments &amp; Expenses:</strong> Invoice line items, discounts, optional clinic-configured GST/tax details, payment amounts and modes (Cash, UPI, Card, Bank Transfer, Other), and clinic operational expenses.</li>
+        </ul>
+        <p>
+          Patients do not sign in to DentFlow PMS directly. Clinic operators are responsible for
+          obtaining any required patient consent and complying with local healthcare privacy laws
+          before entering patient data into the software.
+        </p>
+      </section>
+
+      <section id="google-auth">
+        <h2>3. Google Authentication &amp; Requested Permissions</h2>
+        <p>
+          DentFlow PMS uses <strong>Firebase Authentication</strong> with Google Sign-In
+          (<code>GoogleAuthProvider</code>) to authenticate clinic users. During sign-in, DentFlow
+          PMS requests basic Google identity information plus the following Google Workspace OAuth
+          scopes:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Scope / Permission</th>
+                <th>Purpose in DentFlow PMS</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>openid</code>, <code>email</code>, <code>profile</code></td>
+                <td>Identifies the authenticated Google account (verified email, display name, and profile photo) via Firebase Authentication.</td>
+              </tr>
+              <tr>
+                <td><code>https://www.googleapis.com/auth/drive.file</code></td>
+                <td>Creates and manages only the folders, spreadsheet, clinic logo, and JSON backup files created by DentFlow PMS inside the user’s Google Drive. DentFlow PMS does not request broad read access to unrelated files in your Google Drive.</td>
+              </tr>
+              <tr>
+                <td><code>https://www.googleapis.com/auth/spreadsheets</code></td>
+                <td>Creates, reads, appends, and updates the clinic’s DentFlow PMS spreadsheet containing the 12 clinical and administrative tabs.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          In the browser, the Google OAuth access token returned by Google Sign-In is stored
+          <strong>only in active JavaScript memory</strong> and is not saved by DentFlow PMS into
+          <code>localStorage</code> or <code>sessionStorage</code>. Because it is kept in memory,
+          reloading the browser requires re-authenticating to obtain a fresh access token.
+        </p>
+      </section>
+
+      <section id="drive-sheets">
+        <h2>4. How Google Drive &amp; Google Sheets Are Used</h2>
+        <p>During first-time clinic setup, DentFlow PMS uses your granted Google permissions to create the following structure inside your own Google Drive:</p>
+        <ul>
+          <li>A root folder named <code>Dental PMS</code> containing a subfolder named after your clinic.</li>
+          <li>Subfolders inside your clinic folder: <code>Patient Documents</code>, <code>Dental Images</code>, <code>Invoices</code>, and <code>Backups</code>.</li>
+          <li>An optional uploaded <code>clinic-logo.png</code> image inside the clinic folder.</li>
+          <li>A Google Spreadsheet named <code>[Clinic Name] - Dental PMS</code> tagged with internal <code>appProperties</code> metadata (<code>dentalPmsRole: clinic_spreadsheet</code>) containing 12 tabs: <code>Patients</code>, <code>Appointments</code>, <code>FollowUps</code>, <code>DentalChart</code>, <code>Treatments</code>, <code>Billing</code>, <code>Payments</code>, <code>Expenses</code>, <code>Settings</code>, <code>AuditLog</code>, <code>TreatmentCatalog</code>, and <code>Prescriptions</code>.</li>
+          <li>JSON backup snapshots saved into your <code>Backups</code> folder when you trigger a manual backup or restore (a pre-restore safety snapshot is created automatically before any restore overwrites spreadsheet tabs).</li>
+        </ul>
+        <p>DentFlow PMS does not automatically create public sharing links for your Google Drive folders or spreadsheets.</p>
+      </section>
+
+      <section id="services">
+        <h2>5. Firebase Authentication &amp; Other Services That Process Data</h2>
+        <p>DentFlow PMS relies on the following services in its actual architecture:</p>
+        <ul>
+          <li><strong>Firebase Authentication (Google):</strong> Manages Google Sign-In authentication, identity tokens, and sign-in session persistence in your browser.</li>
+          <li><strong>Google Drive &amp; Google Sheets APIs:</strong> Store and serve your clinic’s folders, spreadsheet tabs, and JSON backup files inside your Google account.</li>
+          <li><strong>Application Backend Proxy (Express Server / Netlify Functions):</strong> Receives authenticated API requests over HTTPS from the browser with your Google OAuth Bearer token and forwards Drive/Sheets operations to Google APIs in transit. The backend holds short-lived, in-memory runtime caches (token verification results up to 4 minutes, spreadsheet ownership verification up to 5 minutes, and idempotency request IDs up to 15 minutes) to prevent duplicate writes and reduce redundant Google API calls. No central patient database is operated on the backend server.</li>
+          <li><strong>Google Gemini API (Optional AI Dental Assistant):</strong> DentFlow PMS includes an optional AI Dental Assistant feature. Requests to the Gemini API are <strong>only sent if the clinic explicitly enables AI and confirms privacy consent</strong>. Before sending a request to the backend endpoint (<code>/api/ai/dental-assist</code>), the app strips patient identifiers (patient name, patient ID, phone number, email, and street address) and sends only de-identified clinical fields (age, gender, medical history, known allergies, chief complaint, clinical findings, diagnosis, planned treatment, current medicine names, or dentist-entered notes). DentFlow PMS functions fully without AI enabled.</li>
+          <li><strong>PDF Generation &amp; Optional WhatsApp Sharing:</strong> Prescription and invoice A4 PDFs are generated locally in your browser using <code>jsPDF</code> / <code>html2canvas</code>. When you click WhatsApp share actions, your device opens WhatsApp or WhatsApp Web (<code>wa.me</code>) or your operating system’s native share dialog with the patient’s phone number and message/PDF prepared locally. DentFlow PMS does not run automated background WhatsApp messaging.</li>
+          <li><strong>Google Fonts:</strong> The browser fetches the <code>Plus Jakarta Sans</code> and <code>IBM Plex Mono</code> font families from <code>fonts.googleapis.com</code> and <code>fonts.gstatic.com</code>.</li>
+          <li><strong>Browser Storage &amp; Service Worker:</strong> Aside from standard Firebase Authentication session storage managed by the Firebase SDK, DentFlow PMS uses <code>sessionStorage</code> solely to remember whether the “Install App” dialog was dismissed during the current browser session (<code>dentflow_pwa_install_dismissed_v1</code>). The PWA service worker caches static application assets (HTML/CSS/JS/icons/fonts) and is configured as <code>NetworkOnly</code> for <code>/api/*</code>, <code>googleapis.com</code>, Firebase Auth, and Google account endpoints.</li>
+        </ul>
+      </section>
+
+      <section id="storage-access">
+        <h2>6. Where Information Is Stored &amp; Who Can Access It</h2>
+        <ul>
+          <li><strong>Primary Storage:</strong> Your clinic and patient records are stored in your own Google Drive and Google Spreadsheet under your Google account. Anyone with access to your Google account (or anyone with whom you manually share the spreadsheet or folders in Google Drive) can access those records.</li>
+          <li><strong>Server Transit:</strong> When you use the app, data passes through the application backend (hosted via Node.js/Express or Netlify Functions) in order to communicate with Google APIs and, when consented, the Gemini API. The backend checks that the Google access token is valid and verifies that the requested spreadsheet is owned by the signed-in Google account (<code>owners.me === true</code>) and carries the DentFlow PMS spreadsheet marker before performing reads or writes.</li>
+          <li><strong>Local Browser Memory:</strong> Active clinic dataset records fetched during a session are held in React browser memory so the interface can display dashboards, charts, tables, and PDF previews.</li>
+          <li><strong>No Public Exposure:</strong> Public pages (<code>/</code>, <code>/privacy-policy</code>, <code>/terms</code>, and <code>/login</code>) never load or display patient records or private clinic data.</li>
+        </ul>
+      </section>
+
+      <section id="third-parties">
+        <h2>7. Third-Party Data Sharing</h2>
+        <p>
+          DentFlow PMS does <strong>not</strong> sell, rent, trade, or use Google user data or
+          patient information for advertising, profiling, or marketing.
+        </p>
+        <p>Data is transmitted to external service providers strictly to operate the software or fulfill user-initiated actions:</p>
+        <ul>
+          <li><strong>Google / Firebase:</strong> Authentication, Drive file storage, and Sheets data storage initiated by the signed-in user.</li>
+          <li><strong>Hosting Provider (Netlify / Node.js Hosting):</strong> Handles HTTPS traffic and executes backend API proxy functions required to operate the app. Standard hosting infrastructure may generate basic operational/network request logs according to the hosting provider’s policies.</li>
+          <li><strong>Google Gemini API:</strong> Receives de-identified clinical text only when a clinic explicitly enables and consents to the optional AI Dental Assistant feature.</li>
+          <li><strong>WhatsApp (User-Initiated):</strong> When a clinic user chooses to send a prescription, invoice, or reminder via WhatsApp, the user’s browser or device hands off the message or PDF to WhatsApp / WhatsApp Web.</li>
+          <li><strong>Legal Requirements:</strong> Information may be disclosed if required by applicable law, valid legal process, or government request.</li>
+        </ul>
+      </section>
+
+      <section id="retention">
+        <h2>8. Data Retention, Deletion &amp; Account Closure</h2>
+        <ul>
+          <li><strong>Retention:</strong> Clinic and patient data stored in Google Drive and Google Sheets remain in your Google account for as long as you choose to keep them. Short-lived server runtime caches expire automatically within minutes (up to 15 minutes for duplicate-request protection) and are cleared on server restarts.</li>
+          <li><strong>Deleting Clinic Data:</strong> You can delete your clinic spreadsheet, JSON backups, uploaded logo, or the entire <code>Dental PMS</code> folder directly inside your Google Drive at any time.</li>
+          <li><strong>Audit Trail Note:</strong> Within the DentFlow PMS interface, <code>AuditLog</code> and <code>Payments</code> tabs are append-only (and only <code>TreatmentCatalog</code> entries have a delete button) to preserve clinical and billing integrity. Because the spreadsheet belongs to your Google account, you still retain direct control over the file in Google Drive.</li>
+          <li><strong>Account Closure:</strong> To stop using DentFlow PMS, sign out from the app, revoke Google access (see Section 9), and remove any DentFlow PMS files from your Google Drive if desired. If you need assistance regarding your Firebase authentication account or privacy requests, email <a href="mailto:oracledentalunit@gmail.com">oracledentalunit@gmail.com</a>.</li>
+        </ul>
+      </section>
+
+      <section id="revoke">
+        <h2>9. How to Revoke Google Account Permissions</h2>
+        <p>You may revoke DentFlow PMS’s access to your Google account, Google Drive, and Google Sheets at any time:</p>
+        <ol class="body-list">
+          <li>Visit your Google Account permissions page: <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">https://myaccount.google.com/permissions</a>.</li>
+          <li>Find <strong>DentFlow PMS</strong> under third-party apps and services with access to your account.</li>
+          <li>Select <strong>Delete all connections</strong> / <strong>Remove access</strong> and confirm.</li>
+        </ol>
+        <p>
+          Revoking access immediately prevents DentFlow PMS from requesting new access tokens or
+          performing further Google Drive/Sheets operations, while leaving your existing clinic
+          files safely inside your own Google Drive.
+        </p>
+      </section>
+
+      <section id="security">
+        <h2>10. Security Practices &amp; Limitations</h2>
+        <p>DentFlow PMS implements the following technical safeguards present in the application:</p>
+        <ul>
+          <li>All browser-to-server and server-to-Google communications use HTTPS/TLS provided by the hosting platform, Firebase, and Google APIs.</li>
+          <li>Backend API endpoints require a valid Google OAuth Bearer token verified against Google’s <code>tokeninfo</code> endpoint and enforce Google Drive spreadsheet ownership checks before reading or modifying clinic spreadsheets.</li>
+          <li>Google OAuth access tokens are held only in active browser memory and are not persisted in <code>localStorage</code> or <code>sessionStorage</code>.</li>
+          <li>Optional Gemini API keys are stored strictly in server-side environment variables and are never exposed to client-side browser code.</li>
+          <li>No external third-party security certifications (such as SOC 2, ISO 27001, or HIPAA certification) or custom end-to-end encryption layers are claimed by DentFlow PMS. Account security also depends on your Google account protection (such as strong passwords and 2-Step Verification) and clinic device security.</li>
+        </ul>
+      </section>
+
+      <section id="limited-use">
+        <h2>11. Google API Services User Data Policy (Limited Use)</h2>
+        <div class="callout">
+          <p>
+            DentFlow PMS’s use and transfer to any other app of information received from Google APIs
+            will adhere to the
+            <a href="https://developers.google.com/terms/api-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>,
+            including the Limited Use requirements.
+          </p>
+        </div>
+      </section>
+
+      <section id="contact">
+        <h2>12. Privacy Contact &amp; Updates</h2>
+        <p>
+          We may update this Privacy Policy when features or Google API integrations change. Any
+          updates will be posted on this page with an updated effective date.
+        </p>
+        <p>
+          For privacy questions, data access inquiries, or account deletion assistance, please
+          contact:
+        </p>
+        <p>
+          <strong>DentFlow PMS Support</strong><br />
+          Email: <a href="mailto:oracledentalunit@gmail.com">oracledentalunit@gmail.com</a><br />
+          Website: <a href="https://dentpms.in">https://dentpms.in</a>
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="footer-inner">
+        <span>© 2026 DentFlow PMS · Dental Practice Management Software</span>
+        <div class="footer-links">
+          <a href="/">Home</a>
+          <a href="/login">Login</a>
+          <a href="/privacy-policy">Privacy Policy</a>
+          <a href="/terms">Terms &amp; Conditions</a>
+          <a href="mailto:oracledentalunit@gmail.com">oracledentalunit@gmail.com</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

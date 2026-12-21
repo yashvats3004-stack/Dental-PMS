@@ -1,8 +1,9 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
 import { AppAccessChoiceModal } from './components/AppAccessChoiceModal';
 import { AppShell } from './components/AppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { LandingPage } from './components/LandingPage';
 import { LoginScreen } from './components/LoginScreen';
 import { ApiError, pmsApi, type ClinicSetupInput } from './lib/apiClient';
 import {
@@ -76,12 +77,77 @@ import type {
 } from './types/pms';
 
 type AppStage = 'initializing' | 'login' | 'discovering' | 'setup' | 'ready';
+type RoutePath = '/' | '/login' | '/app' | '/privacy-policy' | '/terms';
+
+function normalizeRoutePath(pathname: string): RoutePath {
+  const cleaned = pathname.replace(/\/+$/, '') || '/';
+  if (cleaned === '/login') return '/login';
+  if (cleaned === '/app' || cleaned.startsWith('/app/')) return '/app';
+  if (cleaned === '/privacy-policy' || cleaned === '/privacy-policy.html') {
+    return '/privacy-policy';
+  }
+  if (cleaned === '/terms' || cleaned === '/terms.html') return '/terms';
+  return '/';
+}
 
 export default function App() {
+  const [routePath, setRoutePath] = useState<RoutePath>(() =>
+    typeof window !== 'undefined' ? normalizeRoutePath(window.location.pathname) : '/'
+  );
   const [stage, setStage] = useState<AppStage>('initializing');
   const [user, setUser] = useState<UserProfile | null>(null);
   const [signedInEmailHint, setSignedInEmailHint] = useState<string | null>(null);
   const [dataset, setDataset] = useState<ClinicDataset | null>(null);
+  const authUnsubRef = useRef<(() => void) | null>(null);
+  const authInitializedRef = useRef(false);
+
+  const navigate = useCallback((path: string, options?: { replace?: boolean }) => {
+    if (typeof window === 'undefined') return;
+    if (path === '/privacy-policy' || path === '/terms') {
+      window.location.assign(path);
+      return;
+    }
+    const next = normalizeRoutePath(path);
+    if (window.location.pathname !== next) {
+      if (options?.replace) {
+        window.history.replaceState(null, '', next);
+      } else {
+        window.history.pushState(null, '', next);
+      }
+      window.scrollTo(0, 0);
+    }
+    setRoutePath(next);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      setRoutePath(normalizeRoutePath(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Fallback redirect if SPA shell ever serves legal routes directly
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (routePath === '/privacy-policy') {
+      window.location.replace('/privacy-policy.html');
+    } else if (routePath === '/terms') {
+      window.location.replace('/terms.html');
+    }
+  }, [routePath]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (routePath === '/') {
+      document.title = 'DentFlow PMS — Dental Practice Management Software';
+    } else if (routePath === '/login') {
+      document.title = 'Sign In — DentFlow PMS';
+    } else if (routePath === '/app') {
+      document.title = 'DentFlow PMS';
+    }
+  }, [routePath]);
 
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -144,65 +210,78 @@ export default function App() {
         );
         setNeedsDriveRetry(false);
         setStage('login');
+        navigate('/login', { replace: true });
         return;
       }
       const msg = err instanceof Error ? err.message : fallback;
       notify('error', msg);
     },
-    [notify]
+    [notify, navigate]
   );
 
-  const loadClinicAfterAuth = useCallback(async (profile: UserProfile) => {
-    setStage('discovering');
-    setAuthError(null);
-    setNeedsDriveRetry(false);
+  const loadClinicAfterAuth = useCallback(
+    async (profile: UserProfile) => {
+      setStage('discovering');
+      setAuthError(null);
+      setNeedsDriveRetry(false);
 
-    try {
-      const verified = await pmsApi.verifyAuth();
-      if (!verified.hasDriveAccess || !verified.hasSheetsAccess) {
-        clearAccessToken();
-        setNeedsDriveRetry(true);
+      try {
+        const verified = await pmsApi.verifyAuth();
+        if (!verified.hasDriveAccess || !verified.hasSheetsAccess) {
+          clearAccessToken();
+          setNeedsDriveRetry(true);
+          setAuthError(
+            'Google Drive and Google Sheets permissions were not both granted. Please retry and check both boxes on Google’s consent screen so your clinic can store its spreadsheet and folders.'
+          );
+          setStage('login');
+          navigate('/login', { replace: true });
+          return;
+        }
+
+        const hydratedUser: UserProfile = {
+          uid: profile.uid,
+          email: verified.email || profile.email,
+          displayName: verified.name || profile.displayName,
+          photoURL: verified.picture || profile.photoURL,
+        };
+        setUser(hydratedUser);
+
+        const discovered = await pmsApi.discoverClinic();
+        if (discovered.needsSetup || !discovered.spreadsheetId) {
+          setStage('setup');
+          navigate('/app', { replace: true });
+          return;
+        }
+
+        const { dataset: loaded } = await pmsApi.loadDataset(discovered.spreadsheetId);
+        setDataset(loaded);
+        setStage('ready');
+        navigate('/app', { replace: true });
+      } catch (err: any) {
+        if (err instanceof ApiError && err.code === 'MISSING_SCOPES') {
+          clearAccessToken();
+          setNeedsDriveRetry(true);
+          setAuthError(err.message);
+          setStage('login');
+          navigate('/login', { replace: true });
+          return;
+        }
         setAuthError(
-          'Google Drive and Google Sheets permissions were not both granted. Please retry and check both boxes on Google’s consent screen so your clinic can store its spreadsheet and folders.'
+          err?.message || 'Unable to connect to your Google Drive. Please try signing in again.'
         );
         setStage('login');
-        return;
+        navigate('/login', { replace: true });
       }
-
-      const hydratedUser: UserProfile = {
-        uid: profile.uid,
-        email: verified.email || profile.email,
-        displayName: verified.name || profile.displayName,
-        photoURL: verified.picture || profile.photoURL,
-      };
-      setUser(hydratedUser);
-
-      const discovered = await pmsApi.discoverClinic();
-      if (discovered.needsSetup || !discovered.spreadsheetId) {
-        setStage('setup');
-        return;
-      }
-
-      const { dataset: loaded } = await pmsApi.loadDataset(discovered.spreadsheetId);
-      setDataset(loaded);
-      setStage('ready');
-    } catch (err: any) {
-      if (err instanceof ApiError && err.code === 'MISSING_SCOPES') {
-        clearAccessToken();
-        setNeedsDriveRetry(true);
-        setAuthError(err.message);
-        setStage('login');
-        return;
-      }
-      setAuthError(
-        err?.message || 'Unable to connect to your Google Drive. Please try signing in again.'
-      );
-      setStage('login');
-    }
-  }, []);
+    },
+    [navigate]
+  );
 
   useEffect(() => {
-    const unsubscribe = initAuth(
+    if (routePath !== '/login' && routePath !== '/app') return;
+    if (authInitializedRef.current) return;
+    authInitializedRef.current = true;
+
+    authUnsubRef.current = initAuth(
       (fbUser) => {
         const profile: UserProfile = {
           uid: fbUser.uid,
@@ -216,10 +295,28 @@ export default function App() {
       (fbUser) => {
         setSignedInEmailHint(fbUser?.email || null);
         setStage('login');
+        if (normalizeRoutePath(window.location.pathname) === '/app') {
+          navigate('/login', { replace: true });
+        }
       }
     );
-    return () => unsubscribe();
-  }, [loadClinicAfterAuth]);
+  }, [routePath, loadClinicAfterAuth, navigate]);
+
+  useEffect(() => {
+    return () => {
+      if (authUnsubRef.current) {
+        authUnsubRef.current();
+        authUnsubRef.current = null;
+      }
+    };
+  }, []);
+
+  // Ensure /app always redirects to /login when auth is confirmed missing
+  useEffect(() => {
+    if (routePath === '/app' && stage === 'login') {
+      navigate('/login', { replace: true });
+    }
+  }, [routePath, stage, navigate]);
 
   const handleGoogleSignIn = async (forceConsent = false) => {
     setIsSigningIn(true);
@@ -254,6 +351,7 @@ export default function App() {
     setNeedsDriveRetry(false);
     setActiveSection('dashboard');
     setStage('login');
+    navigate('/login', { replace: true });
   };
 
   const handleSetupComplete = async (input: ClinicSetupInput) => {
@@ -724,7 +822,20 @@ export default function App() {
     );
   };
 
-  // --- Stage Rendering ---
+  // --- Route & Stage Rendering ---
+
+  if (routePath === '/') {
+    return <LandingPage onNavigate={navigate} />;
+  }
+
+  if (routePath === '/privacy-policy' || routePath === '/terms') {
+    return (
+      <div className="min-h-screen bg-[#F4F8FA] flex flex-col items-center justify-center p-6 text-center">
+        <Loader2 className="h-7 w-7 animate-spin text-teal-600" />
+        <p className="mt-3 text-xs font-medium text-slate-600">Opening legal document...</p>
+      </div>
+    );
+  }
 
   if (stage === 'initializing' || stage === 'discovering') {
     return (
@@ -750,6 +861,7 @@ export default function App() {
         errorMessage={authError}
         needsDriveRetry={needsDriveRetry}
         signedInEmail={signedInEmailHint}
+        onNavigate={navigate}
       />
     );
   }

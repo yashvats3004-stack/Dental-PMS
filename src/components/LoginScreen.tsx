@@ -1,5 +1,13 @@
 import React from 'react';
-import { AlertCircle, FolderLock, HardDrive, RefreshCw, ShieldCheck, Table2 } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  FolderLock,
+  HardDrive,
+  RefreshCw,
+  ShieldCheck,
+  Table2,
+} from 'lucide-react';
 import { ClinicLogo } from './ClinicLogo';
 
 interface LoginScreenProps {
@@ -8,6 +16,7 @@ interface LoginScreenProps {
   errorMessage?: string | null;
   needsDriveRetry?: boolean;
   signedInEmail?: string | null;
+  onNavigate?: (path: string) => void;
 }
 
 export function LoginScreen({
@@ -16,16 +25,33 @@ export function LoginScreen({
   errorMessage,
   needsDriveRetry,
   signedInEmail,
+  onNavigate,
 }: LoginScreenProps) {
+  const handleHomeClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate('/');
+  };
+
   return (
     <div className="min-h-screen bg-[#F4F8FA] flex flex-col justify-between">
       <main className="flex-1 flex items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
         <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           {/* Left column: Clear value proposition & Drive privacy explanation */}
           <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
-            <div className="flex items-center gap-3">
-              <ClinicLogo size="md" />
-              <span className="text-lg font-bold tracking-tight text-slate-900">DentFlow PMS</span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <ClinicLogo size="md" />
+                <span className="text-lg font-bold tracking-tight text-slate-900">DentFlow PMS</span>
+              </div>
+              <a
+                href="/"
+                onClick={handleHomeClick}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-teal-700 transition-colors"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to home
+              </a>
             </div>
 
             <div className="space-y-3">
@@ -59,7 +85,7 @@ export function LoginScreen({
                   <span>Why Google Sheets access?</span>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                  Stores your clinic’s 10-tab database directly in your account using append-only
+                  Stores your clinic’s 12-tab database directly in your account using append-only
                   records and an audit log—so no shared database ever holds your patient history.
                 </p>
               </div>
@@ -171,8 +197,31 @@ export function LoginScreen({
         </div>
       </main>
 
-      <footer className="py-5 text-center text-xs text-slate-500">
-        DentFlow PMS · Clinic data stays in your own Google Drive & Google Sheets
+      <footer className="py-5 px-4 text-center text-xs text-slate-500 space-y-1.5">
+        <p>DentFlow PMS · Clinic data stays in your own Google Drive &amp; Google Sheets</p>
+        <nav
+          aria-label="Legal and support links"
+          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1"
+        >
+          <a href="/" onClick={handleHomeClick} className="hover:text-teal-700 hover:underline">
+            Home
+          </a>
+          <span aria-hidden="true">·</span>
+          <a href="/privacy-policy" className="hover:text-teal-700 hover:underline">
+            Privacy Policy
+          </a>
+          <span aria-hidden="true">·</span>
+          <a href="/terms" className="hover:text-teal-700 hover:underline">
+            Terms &amp; Conditions
+          </a>
+          <span aria-hidden="true">·</span>
+          <a
+            href="mailto:oracledentalunit@gmail.com"
+            className="hover:text-teal-700 hover:underline"
+          >
+            oracledentalunit@gmail.com
+          </a>
+        </nav>
       </footer>
     </div>
   );

@@ -29,7 +29,7 @@ export default defineConfig(() => {
           display: 'standalone',
           orientation: 'any',
           scope: '/',
-          start_url: '/',
+          start_url: '/app',
           prefer_related_applications: false,
           categories: ['medical', 'productivity'],
           icons: [
@@ -62,7 +62,15 @@ export default defineConfig(() => {
         workbox: {
           cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          navigateFallbackDenylist: [/^\/api\//, /^\/__/, /^\/manifest\.webmanifest$/],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/__/,
+            /^\/manifest\.webmanifest$/,
+            /^\/privacy-policy(?:\/|$)/,
+            /^\/terms(?:\/|$)/,
+            /^\/privacy-policy\.html$/,
+            /^\/terms\.html$/,
+          ],
           runtimeCaching: [
             {
               urlPattern: /^\/api\/.*/i,

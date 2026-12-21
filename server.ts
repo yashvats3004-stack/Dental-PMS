@@ -14,6 +14,23 @@ async function startServer() {
   const httpServer = http.createServer(app);
   const PORT = 3000;
 
+  const legalBaseDir = path.resolve(
+    __dirname,
+    process.env.NODE_ENV === 'production' ? 'dist' : 'public'
+  );
+  const serveLegalPage = (filename: string) => (_req: express.Request, res: express.Response) => {
+    const filePath = path.join(legalBaseDir, filename);
+    if (fs.existsSync(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.sendFile(filePath);
+    } else {
+      res.status(404).send('Legal document not found.');
+    }
+  };
+  app.get(['/privacy-policy', '/privacy-policy/'], serveLegalPage('privacy-policy.html'));
+  app.get(['/terms', '/terms/'], serveLegalPage('terms.html'));
+
   if (process.env.NODE_ENV !== 'production') {
     const vitePromise = import('vite').then(({ createServer: createViteServer }) =>
       createViteServer({

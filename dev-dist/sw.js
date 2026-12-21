@@ -81,16 +81,13 @@ define(['./workbox-d667eb67'], (function (workbox) { 'use strict';
    * See https://goo.gl/S9QRab
    */
   workbox.precacheAndRoute([{
-    "url": "registerSW.js",
-    "revision": "3ca0b8505b4bec776b69afdba2768812"
-  }, {
     "url": "index.html",
-    "revision": "0.poef0ohf348"
+    "revision": "0.ikfq5v87928"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
     allowlist: [/^\/$/],
-    denylist: [/^\/api\//, /^\/__/, /^\/manifest\.webmanifest$/]
+    denylist: [/^\/api\//, /^\/__/, /^\/manifest\.webmanifest$/, /^\/privacy-policy(?:\/|$)/, /^\/terms(?:\/|$)/, /^\/privacy-policy\.html$/, /^\/terms\.html$/]
   }));
   workbox.registerRoute(/^\/api\/.*/i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^\/api\/.*/i, new workbox.NetworkOnly(), 'POST');
