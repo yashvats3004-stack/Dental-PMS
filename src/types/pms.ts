@@ -3,13 +3,15 @@ export type Gender = 'Male' | 'Female' | 'Other' | '';
 export type AppointmentStatus =
   | 'Scheduled'
   | 'Confirmed'
+  | 'Checked In'
   | 'Waiting'
   | 'In Progress'
   | 'Completed'
   | 'Cancelled'
   | 'No Show';
 export type FollowUpStatus = 'Pending' | 'Reminded' | 'Completed' | 'Cancelled';
-export type PaymentMode = 'Cash' | 'UPI' | 'Card' | 'Bank Transfer' | 'Other';
+export type PaymentMode = 'Cash' | 'UPI' | 'Card' | 'Not Specified' | 'Bank Transfer' | 'Other';
+export type TreatmentStatus = 'Advised' | 'Started' | 'In Progress' | 'Done';
 export type ExpenseCategory = 'Lab Payment' | 'Staff Salary' | 'Rent' | 'Materials' | 'Other Expenses';
 
 export type ToothCondition =
@@ -37,7 +39,9 @@ export type SheetTabName =
   | 'Settings'
   | 'AuditLog'
   | 'TreatmentCatalog'
-  | 'Prescriptions';
+  | 'Prescriptions'
+  | 'Bulk Import History'
+  | 'WhatsAppQuotaLog';
 
 export interface ClinicSettings {
   clinicId: string;
@@ -78,6 +82,7 @@ export interface ClinicSettings {
   aiModel?: 'gemini-4-hydrogen' | 'gemini-3.5-flash-lite';
   aiPrivacyConsentConfirmed?: boolean;
   aiDeidentifyPatientData?: boolean;
+  timeZone?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -147,7 +152,7 @@ export interface PrescriptionMedicine {
   instructions: string;
 }
 
-export type PrescriptionTreatmentStatus = 'Advised' | 'Done';
+export type PrescriptionTreatmentStatus = 'Planned' | 'Advised' | 'Started' | 'In Progress' | 'Done';
 
 export interface PrescriptionTreatmentItem {
   id: string;
@@ -160,6 +165,27 @@ export interface PrescriptionTreatmentItem {
   notes: string;
 }
 
+export interface TreatmentVisit {
+  id: string; // VIS-...
+  date: string; // YYYY-MM-DD
+  procedurePerformed: string;
+  clinicalNotes: string;
+  paymentId?: string;
+  paymentAmount?: number;
+  paymentMode?: PaymentMode;
+  createdAt: string;
+}
+
+export interface PrescriptionPostOpItem {
+  id: string;
+  heading?: string;
+  text: string;
+  selected: boolean;
+  addOnKey?: string;
+  addOnLabel?: string;
+  dedupeTag?: string;
+}
+
 export interface PrescriptionPostOpGroup {
   id: string;
   category: string;
@@ -167,6 +193,10 @@ export interface PrescriptionPostOpGroup {
   instructions: string[];
   approved: boolean;
   source: 'template' | 'ai' | 'custom';
+  templateKey?: string;
+  selectedAddOns?: string[];
+  items?: PrescriptionPostOpItem[];
+  excludedFromPrescription?: boolean;
 }
 
 export interface PrescriptionRecord {
@@ -242,12 +272,17 @@ export interface TreatmentRecord {
   notes: string;
   nextFollowUpDate: string;
   appointmentId?: string;
+  status?: TreatmentStatus;
+  visits?: TreatmentVisit[];
+  prescriptionId?: string;
+  prescriptionItemId?: string;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface InvoiceLineItem {
   name: string;
+  toothNumber?: string;
   quantity: number;
   unitPrice: number;
   discount: number;
@@ -274,6 +309,8 @@ export interface BillingRecord {
   totalAmount: number;
   billingDate: string; // YYYY-MM-DD
   notes: string;
+  treatmentIds?: string[];
+  invoiceType?: 'treatment' | 'consolidated' | 'custom';
   createdAt: string;
   updatedAt: string;
 }
@@ -287,6 +324,9 @@ export interface PaymentRecord {
   paymentDate: string; // YYYY-MM-DD
   paymentMode: PaymentMode;
   notes: string;
+  treatmentId?: string;
+  treatmentName?: string;
+  visitId?: string;
   createdAt: string;
 }
 
@@ -324,6 +364,41 @@ export interface ClinicDataset {
   auditLog: AuditLogRecord[];
   treatmentCatalog: TreatmentCatalogItem[];
   prescriptions: PrescriptionRecord[];
+  bulkImportHistory?: BulkImportHistoryRecord[];
+  whatsappQuotaLog?: WhatsAppQuotaLogRecord[];
+}
+
+export type BulkImportBatchStatus = 'Completed' | 'Partial' | 'Failed';
+
+export interface BulkImportHistoryRecord {
+  batchId: string;
+  importedAt: string;
+  totalRows: number;
+  importedCount: number;
+  skippedDuplicates: number;
+  invalidCount: number;
+  failedCount: number;
+  status: BulkImportBatchStatus;
+}
+
+export type WhatsAppMessageType = 'Greetings' | 'Updates';
+export type WhatsAppSendStatus = 'Initiated' | 'Pending Confirmation' | 'Skipped';
+
+export interface WhatsAppQuotaLogRecord {
+  id: string;
+  clinicId: string;
+  userEmail: string;
+  date: string; // YYYY-MM-DD in clinic timezone
+  dailyLimit: number;
+  usedCountAfter: number;
+  remainingAfter: number;
+  patientId: string;
+  patientName: string;
+  patientPhone: string;
+  messageType: WhatsAppMessageType;
+  status: WhatsAppSendStatus;
+  attemptKey: string;
+  timestamp: string;
 }
 
 export interface DriveBackupFile {
@@ -347,7 +422,6 @@ export type NavSection =
   | 'patients'
   | 'dental-chart'
   | 'prescriptions'
-  | 'ai-assistant'
   | 'follow-ups'
   | 'treatments'
   | 'billing'

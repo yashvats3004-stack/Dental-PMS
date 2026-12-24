@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Receipt, X } from 'lucide-react';
 import { LoadMoreBar } from './LoadMoreBar';
+import { VoiceInputField, VoiceLanguageToggle } from './VoiceInputButton';
 import {
   formatCurrency,
   formatDisplayDate,
@@ -165,13 +166,16 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
               <Receipt className="h-4 w-4 text-teal-600" />
               <h2 className="text-sm font-bold text-slate-900">Record Clinic Expense</h2>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAdd(false)}
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-2">
+              <VoiceLanguageToggle />
+              <button
+                type="button"
+                onClick={() => setShowAdd(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           {error && (
@@ -229,13 +233,22 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
-              <input
-                type="text"
+              <VoiceInputField
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Dental lab bill, composite refill..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+                onChangeValue={setNotes}
+                label="Expense Notes"
+              >
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Dental lab bill, composite refill..."
+                    className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
           </div>
 

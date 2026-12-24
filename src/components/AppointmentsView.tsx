@@ -1,28 +1,34 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, CheckCircle2, FileText, Pill, Plus, Search, Smile, X } from 'lucide-react';
+import { Calendar, CheckCircle2, FileText, Pencil, Pill, Plus, Search, Smile, User, X } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { LoadMoreBar } from './LoadMoreBar';
-import { CallNowAction, WhatsAppAction } from './WhatsAppAction';
+import { PatientCommGroup } from './WhatsAppAction';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { buildAppointmentSmsMessage } from '../lib/communication';
 import {
   buildAppointmentConfirmationMessage,
-  buildBookViaWhatsAppMessage,
   formatCurrency,
   formatDisplayDate,
   formatDisplayTime,
+  getAppointmentPriorityGroup,
   getTodayISO,
+  sortAppointmentsByPriority,
+  type AppointmentPriorityGroup,
 } from '../lib/utils';
 import type { AppointmentRecord, AppointmentStatus, ClinicDataset } from '../types/pms';
 
 const STATUS_LIST: AppointmentStatus[] = [
   'Scheduled',
   'Confirmed',
-  'Waiting',
-  'In Progress',
+  'Checked In',
   'Completed',
   'Cancelled',
   'No Show',
 ];
+
+function getRowStatusOptions(current: AppointmentStatus): AppointmentStatus[] {
+  return STATUS_LIST.includes(current) ? STATUS_LIST : [current, ...STATUS_LIST];
+}
 
 function getStatusClasses(status: AppointmentStatus): string {
   switch (status) {
@@ -30,6 +36,7 @@ function getStatusClasses(status: AppointmentStatus): string {
       return 'border-emerald-200 text-emerald-800';
     case 'Confirmed':
       return 'border-teal-200 text-teal-800';
+    case 'Checked In':
     case 'Waiting':
       return 'border-amber-200 text-amber-800';
     case 'In Progress':
@@ -42,16 +49,44 @@ function getStatusClasses(status: AppointmentStatus): string {
   }
 }
 
+const PRIORITY_BADGE_MAP: Record<
+  AppointmentPriorityGroup,
+  { label: string; className: string }
+> = {
+  today: {
+    label: 'Today',
+    className: 'bg-teal-50 text-teal-800 border-teal-200',
+  },
+  future: {
+    label: 'Upcoming',
+    className: 'bg-sky-50 text-sky-800 border-sky-200',
+  },
+  past: {
+    label: 'Past',
+    className: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  completed: {
+    label: 'Completed',
+    className: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  },
+  cancelled: {
+    label: 'Closed',
+    className: 'bg-slate-100 text-slate-600 border-slate-200',
+  },
+};
+
 interface AppointmentsViewProps {
   dataset: ClinicDataset;
   recentlyBooked: AppointmentRecord | null;
   onDismissRecentlyBooked: () => void;
   onOpenBookingModal: (patientId?: string) => void;
+  onEditAppointment: (appointment: AppointmentRecord) => void;
   onUpdateAppointment: (
     updated: AppointmentRecord,
     previous: AppointmentRecord,
     summary: string
   ) => Promise<void>;
+  onOpenPatientProfile?: (patientId: string) => void;
   onOpenDentalChart: (patientId: string) => void;
   onGeneratePrescription: (patientId: string, appointmentId: string) => void;
   onGenerateInvoice: (patientId: string, appointmentId: string) => void;
@@ -62,7 +97,9 @@ export function AppointmentsView({
   recentlyBooked,
   onDismissRecentlyBooked,
   onOpenBookingModal,
+  onEditAppointment,
   onUpdateAppointment,
+  onOpenPatientProfile,
   onOpenDentalChart,
   onGeneratePrescription,
   onGenerateInvoice,
@@ -82,33 +119,42 @@ export function AppointmentsView({
   const todayISO = getTodayISO();
   const currency = dataset.settings.currencySymbol || '₹';
 
+  // Ensure a newly booked appointment is never hidden by active filters
+  useEffect(() => {
+    if (!recentlyBooked) return;
+    setDateFilter('all');
+    setStatusFilter('All');
+    setSearch('');
+  }, [recentlyBooked?.id]);
+
+  const patientMap = useMemo(
+    () => new Map(dataset.patients.map((p) => [p.id, p])),
+    [dataset.patients]
+  );
+
   useEffect(() => {
     setVisibleCount(35);
   }, [dateFilter, statusFilter, debouncedSearch]);
 
+  const sortedAppointmentsIndex = useMemo(() => {
+    return sortAppointmentsByPriority(dataset.appointments, todayISO).map((a) => ({
+      appointment: a,
+      searchKey: `${a.patientName || ''} ${a.patientPhone || ''} ${a.chiefComplaint || ''} ${a.purpose || ''} ${a.id || ''} ${a.patientId || ''}`.toLowerCase(),
+    }));
+  }, [dataset.appointments, todayISO]);
+
   const filteredAppointments = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
-    return [...dataset.appointments]
-      .sort((a, b) => {
-        const dateCmp = b.date.localeCompare(a.date);
-        if (dateCmp !== 0) return dateCmp;
-        return (b.time || '').localeCompare(a.time || '');
-      })
-      .filter((a) => {
+    return sortedAppointmentsIndex
+      .filter(({ appointment: a, searchKey }) => {
         if (dateFilter === 'today' && a.date !== todayISO) return false;
         if (dateFilter === 'upcoming' && a.date < todayISO) return false;
         if (statusFilter !== 'All' && a.status !== statusFilter) return false;
         if (!q) return true;
-        return (
-          a.patientName.toLowerCase().includes(q) ||
-          a.patientPhone.toLowerCase().includes(q) ||
-          a.chiefComplaint.toLowerCase().includes(q) ||
-          a.purpose.toLowerCase().includes(q) ||
-          a.id.toLowerCase().includes(q) ||
-          a.patientId.toLowerCase().includes(q)
-        );
-      });
-  }, [dataset.appointments, dateFilter, statusFilter, debouncedSearch, todayISO]);
+        return searchKey.includes(q);
+      })
+      .map(({ appointment }) => appointment);
+  }, [sortedAppointmentsIndex, dateFilter, statusFilter, debouncedSearch, todayISO]);
 
   const visibleAppointments = useMemo(
     () => filteredAppointments.slice(0, visibleCount),
@@ -163,8 +209,9 @@ export function AppointmentsView({
               </p>
               <p className="text-xs text-emerald-900 mt-0.5">
                 {recentlyBooked.patientName || 'Patient'} ·{' '}
-                {formatDisplayDate(recentlyBooked.date)} at {formatDisplayTime(recentlyBooked.time)}{' '}
-                · {recentlyBooked.chiefComplaint}
+                {formatDisplayDate(recentlyBooked.date)} at {formatDisplayTime(recentlyBooked.time)}
+                {recentlyBooked.chiefComplaint ? ` · ${recentlyBooked.chiefComplaint}` : ''}
+                {recentlyBooked.status ? ` · ${recentlyBooked.status}` : ''}
                 {recentlyBooked.totalCharges > 0
                   ? ` · Est. ${formatCurrency(recentlyBooked.totalCharges, currency)}`
                   : ''}
@@ -172,20 +219,39 @@ export function AppointmentsView({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <WhatsAppAction
+            {onOpenPatientProfile && (
+              <button
+                type="button"
+                onClick={() => onOpenPatientProfile(recentlyBooked.patientId)}
+                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+              >
+                <User className="h-3.5 w-3.5" />
+                Patient Profile
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onGeneratePrescription(recentlyBooked.patientId, recentlyBooked.id)}
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-900 hover:bg-teal-50"
+            >
+              <Pill className="h-3.5 w-3.5 text-teal-600" />
+              Create Rx
+            </button>
+            <PatientCommGroup
               phone={recentlyBooked.patientPhone}
-              label="WhatsApp"
               size="md"
-              message={buildAppointmentConfirmationMessage(renderMessagePayload(recentlyBooked))}
+              whatsappMessage={buildAppointmentConfirmationMessage(renderMessagePayload(recentlyBooked))}
+              smsMessage={buildAppointmentSmsMessage({
+                clinic: dataset.settings,
+                patientName: recentlyBooked.patientName,
+                date: recentlyBooked.date,
+                time: recentlyBooked.time,
+                doctorName: dataset.settings.ownerName,
+              })}
+              whatsappTooltip="Confirm appointment on WhatsApp"
+              callTooltip="Call patient"
+              smsTooltip="Send appointment confirmation SMS"
             />
-            <WhatsAppAction
-              phone={dataset.settings.whatsappNumber}
-              label="Book via WhatsApp"
-              size="md"
-              variant="teal"
-              message={buildBookViaWhatsAppMessage(renderMessagePayload(recentlyBooked))}
-            />
-            <CallNowAction phone={recentlyBooked.patientPhone} size="md" />
             <button
               type="button"
               onClick={onDismissRecentlyBooked}
@@ -281,13 +347,29 @@ export function AppointmentsView({
           <>
             {/* Mobile Appointment Cards (< md) */}
             <div className="md:hidden divide-y divide-slate-100">
-              {visibleAppointments.map((apt) => (
-                <div key={apt.id} className="cv-auto p-4 space-y-3">
+              {visibleAppointments.map((apt) => {
+                const priorityGroup = getAppointmentPriorityGroup(apt, todayISO);
+                const priorityBadge = PRIORITY_BADGE_MAP[priorityGroup];
+                const linkedPatient = patientMap.get(apt.patientId);
+                return (
+                <div
+                  key={apt.id}
+                  className={`cv-auto p-4 space-y-2.5 ${
+                    recentlyBooked?.id === apt.id ? 'bg-teal-50/40' : ''
+                  }`}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 truncate">
-                        {apt.patientName || 'Unnamed Patient'}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-sm font-bold text-slate-900 truncate">
+                          {apt.patientName || 'Unnamed Patient'}
+                        </p>
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${priorityBadge.className}`}
+                        >
+                          {priorityBadge.label}
+                        </span>
+                      </div>
                       <p className="text-xs font-mono text-slate-500">
                         {formatDisplayDate(apt.date)} · {formatDisplayTime(apt.time)} · {apt.id}
                       </p>
@@ -305,7 +387,7 @@ export function AppointmentsView({
                         apt.status
                       )}`}
                     >
-                      {STATUS_LIST.map((s) => (
+                      {getRowStatusOptions(apt.status).map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>
@@ -314,8 +396,18 @@ export function AppointmentsView({
                   </div>
 
                   <div className="text-xs space-y-1">
-                    <p className="font-medium text-slate-800">{apt.chiefComplaint}</p>
+                    {apt.chiefComplaint ? (
+                      <p className="font-medium text-slate-800">{apt.chiefComplaint}</p>
+                    ) : (
+                      <p className="text-slate-400 italic">No chief complaint recorded</p>
+                    )}
+                    {linkedPatient?.medicalHistory && (
+                      <p className="text-[11px] text-amber-800 bg-amber-50/80 border border-amber-200/70 rounded px-2 py-0.5 inline-block">
+                        History: {linkedPatient.medicalHistory}
+                      </p>
+                    )}
                     {apt.purpose && <p className="text-slate-600">{apt.purpose}</p>}
+                    {apt.notes && <p className="text-slate-500">{apt.notes}</p>}
                     {apt.totalCharges > 0 && (
                       <p className="font-mono font-semibold text-teal-800">
                         Est. Charges: {formatCurrency(apt.totalCharges, currency)}
@@ -323,31 +415,51 @@ export function AppointmentsView({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <WhatsAppAction
-                      phone={apt.patientPhone}
-                      label="WhatsApp"
-                      message={buildAppointmentConfirmationMessage(renderMessagePayload(apt))}
-                    />
-                    <WhatsAppAction
-                      phone={dataset.settings.whatsappNumber}
-                      label="Book via WhatsApp"
-                      variant="teal"
-                      message={buildBookViaWhatsAppMessage(renderMessagePayload(apt))}
-                    />
-                    <CallNowAction phone={apt.patientPhone} label="Call Now" />
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {onOpenPatientProfile && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPatientProfile(apt.patientId)}
+                        className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                      >
+                        <User className="h-3.5 w-3.5 text-slate-600" />
+                        Profile
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => onGeneratePrescription(apt.patientId, apt.id)}
-                      className="min-h-[40px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                      onClick={() => onEditAppointment(apt)}
+                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
                     >
-                      <Pill className="h-3.5 w-3.5 text-teal-600" />
-                      Rx
+                      <Pencil className="h-3.5 w-3.5 text-slate-600" />
+                      Edit
                     </button>
                     <button
                       type="button"
+                      onClick={() => onGeneratePrescription(apt.patientId, apt.id)}
+                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800"
+                    >
+                      <Pill className="h-3.5 w-3.5 text-teal-700" />
+                      Rx
+                    </button>
+                    <PatientCommGroup
+                      phone={apt.patientPhone}
+                      whatsappMessage={buildAppointmentConfirmationMessage(renderMessagePayload(apt))}
+                      smsMessage={buildAppointmentSmsMessage({
+                        clinic: dataset.settings,
+                        patientName: apt.patientName,
+                        date: apt.date,
+                        time: apt.time,
+                        doctorName: dataset.settings.ownerName,
+                      })}
+                      whatsappTooltip="Send appointment confirmation on WhatsApp"
+                      callTooltip="Call patient"
+                      smsTooltip="Send appointment confirmation SMS"
+                    />
+                    <button
+                      type="button"
                       onClick={() => onGenerateInvoice(apt.patientId, apt.id)}
-                      className="min-h-[40px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
                     >
                       <FileText className="h-3.5 w-3.5 text-sky-600" />
                       Invoice
@@ -355,14 +467,14 @@ export function AppointmentsView({
                     <button
                       type="button"
                       onClick={() => onOpenDentalChart(apt.patientId)}
-                      className="min-h-[40px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
                     >
                       <Smile className="h-3.5 w-3.5 text-teal-600" />
                       Chart
                     </button>
                   </div>
                 </div>
-              ))}
+              );})}
             </div>
 
             {/* Desktop Table (md+) */}
@@ -372,35 +484,76 @@ export function AppointmentsView({
                   <tr>
                     <th className="px-4 py-3">Date & Time</th>
                     <th className="px-4 py-3">Patient</th>
-                    <th className="px-4 py-3">Complaint & Treatments</th>
+                    <th className="px-4 py-3">Chief Complaint & Notes</th>
                     <th className="px-4 py-3">Charges</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {visibleAppointments.map((apt) => (
-                    <tr key={apt.id} className="hover:bg-slate-50/70">
+                  {visibleAppointments.map((apt) => {
+                    const priorityGroup = getAppointmentPriorityGroup(apt, todayISO);
+                    const priorityBadge = PRIORITY_BADGE_MAP[priorityGroup];
+                    const linkedPatient = patientMap.get(apt.patientId);
+                    return (
+                    <tr
+                      key={apt.id}
+                      className={`hover:bg-slate-50/70 ${
+                        recentlyBooked?.id === apt.id ? 'bg-teal-50/40' : ''
+                      }`}
+                    >
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <p className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
-                          {formatDisplayDate(apt.date)}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                            {formatDisplayDate(apt.date)}
+                          </p>
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${priorityBadge.className}`}
+                          >
+                            {priorityBadge.label}
+                          </span>
+                        </div>
                         <p className="font-mono text-xs text-teal-700 tabular-nums">
                           {formatDisplayTime(apt.time)}
                         </p>
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900">
-                          {apt.patientName || 'Unnamed Patient'}
-                        </p>
+                        {onOpenPatientProfile ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenPatientProfile(apt.patientId)}
+                            className="font-semibold text-slate-900 hover:text-teal-700 hover:underline text-left"
+                          >
+                            {apt.patientName || 'Unnamed Patient'}
+                          </button>
+                        ) : (
+                          <p className="font-semibold text-slate-900">
+                            {apt.patientName || 'Unnamed Patient'}
+                          </p>
+                        )}
                         <p className="text-xs text-slate-500 font-mono">
                           {apt.id} · {apt.patientPhone || 'No phone'}
                         </p>
+                        {linkedPatient?.medicalHistory && (
+                          <p
+                            className="mt-0.5 text-[10px] text-amber-800 truncate max-w-[200px]"
+                            title={linkedPatient.medicalHistory}
+                          >
+                            History: {linkedPatient.medicalHistory}
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-3 max-w-xs">
-                        <p className="text-xs font-medium text-slate-900">{apt.chiefComplaint}</p>
+                        {apt.chiefComplaint ? (
+                          <p className="text-xs font-medium text-slate-900">{apt.chiefComplaint}</p>
+                        ) : (
+                          <p className="text-xs text-slate-400 italic">—</p>
+                        )}
                         {apt.purpose && (
                           <p className="text-xs text-slate-500 truncate">{apt.purpose}</p>
+                        )}
+                        {apt.notes && (
+                          <p className="text-xs text-slate-500 truncate">{apt.notes}</p>
                         )}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-900 tabular-nums whitespace-nowrap">
@@ -420,7 +573,7 @@ export function AppointmentsView({
                             apt.status
                           )}`}
                         >
-                          {STATUS_LIST.map((s) => (
+                          {getRowStatusOptions(apt.status).map((s) => (
                             <option key={s} value={s}>
                               {s}
                             </option>
@@ -428,41 +581,70 @@ export function AppointmentsView({
                         </select>
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="inline-flex items-center gap-1">
+                          {onOpenPatientProfile && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenPatientProfile(apt.patientId)}
+                              title="Open Patient Profile"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                              <User className="h-3.5 w-3.5 text-slate-500" />
+                              Profile
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onEditAppointment(apt)}
+                            title="Edit Appointment"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-slate-500" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onGeneratePrescription(apt.patientId, apt.id)}
+                            title="Create Prescription"
+                            className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                          >
+                            <Pill className="h-3.5 w-3.5 text-teal-700" />
+                            Rx
+                          </button>
                           <button
                             type="button"
                             onClick={() => onOpenDentalChart(apt.patientId)}
                             title="Open Dental Chart"
-                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             Chart
                           </button>
                           <button
                             type="button"
-                            onClick={() => onGeneratePrescription(apt.patientId, apt.id)}
-                            title="Generate Prescription"
-                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            Rx
-                          </button>
-                          <button
-                            type="button"
                             onClick={() => onGenerateInvoice(apt.patientId, apt.id)}
                             title="Generate Invoice"
-                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             Invoice
                           </button>
-                          <CallNowAction phone={apt.patientPhone} label="Call" />
-                          <WhatsAppAction
+                          <PatientCommGroup
                             phone={apt.patientPhone}
-                            label="WhatsApp"
-                            message={buildAppointmentConfirmationMessage(renderMessagePayload(apt))}
+                            whatsappMessage={buildAppointmentConfirmationMessage(renderMessagePayload(apt))}
+                            smsMessage={buildAppointmentSmsMessage({
+                              clinic: dataset.settings,
+                              patientName: apt.patientName,
+                              date: apt.date,
+                              time: apt.time,
+                              doctorName: dataset.settings.ownerName,
+                            })}
+                            whatsappTooltip="Send appointment confirmation on WhatsApp"
+                            callTooltip="Call patient"
+                            smsTooltip="Send appointment confirmation SMS"
                           />
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  );})}
                 </tbody>
               </table>
             </div>

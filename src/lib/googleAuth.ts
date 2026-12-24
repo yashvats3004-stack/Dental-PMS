@@ -10,7 +10,6 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/drive.file',
-  'https://www.googleapis.com/auth/spreadsheets',
 ] as const;
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
@@ -60,7 +59,7 @@ export const googleSignIn = async (
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       const err = new Error(
-        'Google Sign-In succeeded, but no Google Drive/Sheets access token was returned. Please retry and approve Drive and Sheets permissions.'
+        'Google Sign-In succeeded, but no Google Drive access token was returned. Please retry and approve file access for DentFlow PMS.'
       ) as Error & { code?: string };
       err.code = 'MISSING_SCOPES';
       throw err;

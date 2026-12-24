@@ -17,7 +17,6 @@ import {
   RefreshCw,
   Settings,
   Smile,
-  Sparkles,
   Stethoscope,
   Table2,
   Users,
@@ -50,10 +49,9 @@ const NAV_ITEMS: Array<{
   { id: 'patients', label: 'Patients', icon: Users },
   { id: 'dental-chart', label: 'Dental Chart', icon: Smile },
   { id: 'prescriptions', label: 'Prescriptions', icon: Pill },
-  { id: 'ai-assistant', label: 'AI Assistant', icon: Sparkles },
   { id: 'follow-ups', label: 'Follow-ups', icon: BellRing },
   { id: 'treatments', label: 'Treatments', icon: Stethoscope },
-  { id: 'billing', label: 'Billing & Invoices', icon: CreditCard },
+  { id: 'billing', label: 'Payments', icon: CreditCard },
   { id: 'expenses', label: 'Expenses', icon: Receipt },
   { id: 'reports', label: 'Reports', icon: BarChart3 },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -96,7 +94,7 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#F5F8FA] text-slate-900 flex overflow-x-clip">
+    <div className="min-h-[100dvh] bg-white text-slate-900 flex overflow-x-clip">
       {/* Collapsible Desktop Sidebar */}
       <aside
         className={`no-print hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white z-30 transition-all duration-200 ${
@@ -160,8 +158,8 @@ export function AppShell({
                   sidebarCollapsed ? 'justify-center' : 'gap-3'
                 } ${
                   isActive
-                    ? 'bg-teal-50 text-teal-800 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-teal-50/90 text-teal-900 font-semibold ring-1 ring-inset ring-teal-200/70'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
                 <Icon
@@ -337,7 +335,7 @@ export function AppShell({
         }`}
       >
         {/* Top Header */}
-        <header className="no-print sticky top-0 z-20 flex h-12 sm:h-14 items-center justify-between gap-2 sm:gap-3 border-b border-slate-200 bg-white/95 backdrop-blur-sm px-2.5 sm:px-6 lg:px-8 safe-pt">
+        <header className="no-print sticky top-0 z-20 flex h-12 sm:h-14 items-center justify-between gap-2 sm:gap-3 border-b border-slate-200 bg-white/95 backdrop-blur-sm px-2.5 sm:px-6 lg:px-8 safe-pt safe-pr">
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -370,7 +368,7 @@ export function AppShell({
             <button
               type="button"
               onClick={onQuickBook}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] rounded-lg bg-teal-600 px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-teal-700 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] rounded-lg bg-teal-700 px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="h-4 w-4 shrink-0" />
               <span className="sm:hidden">Book</span>

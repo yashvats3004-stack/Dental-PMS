@@ -2,7 +2,9 @@ import React, { useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  FolderSearch,
   FolderTree,
+  Loader2,
   LogOut,
   PenTool,
   ShieldCheck,
@@ -10,17 +12,30 @@ import {
   X,
 } from 'lucide-react';
 import { ClinicLogo } from './ClinicLogo';
+import { openGoogleSpreadsheetPicker } from '../lib/googlePicker';
 import { compressImageToDataUrl, generateRequestId } from '../lib/utils';
 import type { ClinicSetupInput } from '../lib/apiClient';
 import type { UserProfile } from '../types/pms';
 
 interface ClinicSetupWizardProps {
   user: UserProfile;
+  linkedSpreadsheet?: { id: string; name?: string } | null;
+  onClearLinkedSpreadsheet?: () => void;
+  onConnectExistingSpreadsheet: (spreadsheetId: string, spreadsheetName?: string) => Promise<void>;
+  getAccessToken: () => string | null;
   onComplete: (input: ClinicSetupInput) => Promise<void>;
   onLogout: () => void;
 }
 
-export function ClinicSetupWizard({ user, onComplete, onLogout }: ClinicSetupWizardProps) {
+export function ClinicSetupWizard({
+  user,
+  linkedSpreadsheet,
+  onClearLinkedSpreadsheet,
+  onConnectExistingSpreadsheet,
+  getAccessToken,
+  onComplete,
+  onLogout,
+}: ClinicSetupWizardProps) {
   // Clinic Information
   const [clinicName, setClinicName] = useState('');
   const [address, setAddress] = useState('');
@@ -42,8 +57,34 @@ export function ClinicSetupWizard({ user, onComplete, onLogout }: ClinicSetupWiz
   const [doctorSignatureDataUrl, setDoctorSignatureDataUrl] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
+  const [pickingSheet, setPickingSheet] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestIdRef = useRef<string>(generateRequestId());
+
+  const handlePickExistingSheet = async () => {
+    setError(null);
+    const token = getAccessToken();
+    if (!token) {
+      setError('Your Google session has expired. Please switch account or sign in again.');
+      return;
+    }
+
+    setPickingSheet(true);
+    try {
+      const picked = await openGoogleSpreadsheetPicker({
+        accessToken: token,
+        title: 'Select your existing DentFlow PMS Google Spreadsheet',
+      });
+      if (!picked) return;
+      await onConnectExistingSpreadsheet(picked.id, picked.name);
+    } catch (err: any) {
+      setError(
+        err?.message || 'Unable to select a Google Spreadsheet right now. Please try again.'
+      );
+    } finally {
+      setPickingSheet(false);
+    }
+  };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -145,10 +186,36 @@ export function ClinicSetupWizard({ user, onComplete, onLogout }: ClinicSetupWiz
             <div>
               <h1 className="text-2xl font-bold text-slate-900">Configure your dental clinic</h1>
               <p className="mt-1.5 text-sm text-slate-600">
-                Complete your clinic and doctor profile once. Everything is saved in your own Google
-                Spreadsheet and can be updated anytime in Clinic Settings.
+                Complete your clinic and doctor profile once. Create a new Google Spreadsheet or
+                link an existing one using Google Picker—everything stays in your own Drive.
               </p>
             </div>
+
+            {linkedSpreadsheet && (
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-xs text-teal-950">
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 text-teal-700 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold">
+                      Linked Spreadsheet: {linkedSpreadsheet.name || linkedSpreadsheet.id}
+                    </p>
+                    <p className="mt-0.5 text-teal-800/90">
+                      Completing setup will save your clinic profile to this spreadsheet without
+                      overwriting any existing patient or clinical rows.
+                    </p>
+                  </div>
+                </div>
+                {onClearLinkedSpreadsheet && (
+                  <button
+                    type="button"
+                    onClick={onClearLinkedSpreadsheet}
+                    className="rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-xs font-medium text-teal-800 hover:bg-teal-100/60"
+                  >
+                    Create new instead
+                  </button>
+                )}
+              </div>
+            )}
 
             {error && (
               <div
@@ -451,38 +518,72 @@ export function ClinicSetupWizard({ user, onComplete, onLogout }: ClinicSetupWiz
               </div>
             </div>
 
-            <div className="pt-2 flex items-center justify-end">
+            <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || pickingSheet}
                 className="w-full sm:w-auto min-h-[46px] rounded-xl bg-teal-600 px-6 py-3 text-sm font-semibold text-white hover:bg-teal-700 transition-colors disabled:opacity-60"
               >
                 {submitting
-                  ? 'Creating your Google Drive folders & Spreadsheet...'
-                  : 'Create Clinic Workspace in Google Drive'}
+                  ? linkedSpreadsheet
+                    ? 'Connecting & saving clinic profile...'
+                    : 'Creating your Google Drive folders & Spreadsheet...'
+                  : linkedSpreadsheet
+                    ? 'Save Profile to Selected Spreadsheet'
+                    : 'Create Clinic Workspace in Google Drive'}
               </button>
             </div>
           </form>
 
-          {/* Right sidebar: Authorization Status & Drive Structure */}
+          {/* Right sidebar: Existing Spreadsheet Picker, Authorization Status & Drive Structure */}
           <aside className="lg:col-span-4 space-y-5">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+              <div className="flex items-center gap-2 text-slate-900">
+                <FolderSearch className="h-5 w-5 text-teal-600 shrink-0" />
+                <h2 className="text-sm font-bold">Already have a spreadsheet?</h2>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Select an existing Google Spreadsheet using Google Picker. DentFlow PMS only
+                receives access to the single file you choose.
+              </p>
+              <button
+                type="button"
+                onClick={handlePickExistingSheet}
+                disabled={submitting || pickingSheet}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-teal-300 bg-teal-50 px-4 py-2.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition-colors disabled:opacity-60"
+              >
+                {pickingSheet ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Opening Google Picker...
+                  </>
+                ) : (
+                  <>
+                    <FolderSearch className="h-3.5 w-3.5" />
+                    Select Existing Google Spreadsheet
+                  </>
+                )}
+              </button>
+            </div>
+
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-2.5">
               <div className="flex items-center gap-2 text-emerald-900">
                 <ShieldCheck className="h-5 w-5 text-emerald-700 shrink-0" />
-                <h2 className="text-sm font-bold">Google Drive & Sheets Connected</h2>
+                <h2 className="text-sm font-bold">Minimum-Scope Drive Connected</h2>
               </div>
               <p className="text-xs text-emerald-900/80 leading-relaxed">
-                Authorized for <span className="font-semibold">{user.email}</span>. DentFlow PMS
-                only creates and manages files inside your own clinic folders.
+                Authorized for <span className="font-semibold">{user.email}</span> using the
+                non-sensitive <span className="font-mono">drive.file</span> permission. DentFlow PMS
+                never requests access to unrelated Drive files.
               </p>
               <div className="space-y-1 pt-1 text-xs text-emerald-900">
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-                  <span>Google Drive file creation granted</span>
+                  <span>App-created files &amp; folders only</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-                  <span>Google Sheets read/write granted</span>
+                  <span>Picker-selected spreadsheet access</span>
                 </div>
               </div>
             </div>

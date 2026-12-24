@@ -1,10 +1,40 @@
-import type { ClinicSettings } from '../types/pms';
+import type { AppointmentRecord, ClinicSettings } from '../types/pms';
 
 export function generateId(prefix: string): string {
   const now = new Date();
   const datePart = `${now.getFullYear().toString().slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
   const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
   return `${prefix}-${datePart}-${rand}`;
+}
+
+export function generateSequentialInvoiceNumber(
+  prefix: string,
+  existingNumbers: string[]
+): string {
+  const cleanPrefix = (prefix || 'INV').trim().replace(/[^A-Za-z0-9_-]/g, '') || 'INV';
+  const year = new Date().getFullYear();
+  const stem = `${cleanPrefix}-${year}-`;
+  const existingSet = new Set(existingNumbers.map((s) => (s || '').trim().toUpperCase()));
+  let maxSeq = 0;
+
+  for (const raw of existingNumbers) {
+    const val = (raw || '').trim().toUpperCase();
+    if (val.startsWith(stem.toUpperCase())) {
+      const tail = val.slice(stem.length);
+      if (/^\d+$/.test(tail)) {
+        const n = Number(tail);
+        if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
+      }
+    }
+  }
+
+  let candidateSeq = maxSeq + 1;
+  let candidate = `${stem}${String(candidateSeq).padStart(4, '0')}`;
+  while (existingSet.has(candidate.toUpperCase())) {
+    candidateSeq += 1;
+    candidate = `${stem}${String(candidateSeq).padStart(4, '0')}`;
+  }
+  return candidate;
 }
 
 export function generateRequestId(): string {
@@ -83,16 +113,36 @@ export function getGreeting(): string {
 }
 
 export function normalizeWhatsAppDigits(rawPhone: string): string {
-  const digits = (rawPhone || '').replace(/[^\d]/g, '');
+  const raw = (rawPhone || '').trim();
+  if (!raw) return '';
+  let digits = raw.replace(/[^\d]/g, '');
   if (!digits) return '';
-  if (digits.length === 10) return `91${digits}`;
+  if (digits.startsWith('00') && digits.length > 10) {
+    digits = digits.slice(2);
+  }
+  if (digits.length === 11 && digits.startsWith('0') && /^[6-9]/.test(digits.slice(1))) {
+    digits = `91${digits.slice(1)}`;
+  } else if (digits.length === 10) {
+    if (!/^[6-9]\d{9}$/.test(digits)) return '';
+    digits = `91${digits}`;
+  } else if (digits.length === 12 && digits.startsWith('91')) {
+    if (!/^91[6-9]\d{9}$/.test(digits)) return '';
+  } else if (digits.length < 8 || digits.length > 15) {
+    return '';
+  }
+  if (
+    /^(\d)\1+$/.test(digits) ||
+    (digits.length === 12 && digits.startsWith('91') && /^(\d)\1+$/.test(digits.slice(2)))
+  ) {
+    return '';
+  }
   return digits;
 }
 
 export function buildTelUrl(rawPhone: string): string | null {
-  const cleaned = (rawPhone || '').replace(/[^\d+]/g, '');
-  if (!cleaned || cleaned.replace(/\+/g, '').length < 6) return null;
-  return `tel:${cleaned}`;
+  const digits = normalizeWhatsAppDigits(rawPhone);
+  if (!digits) return null;
+  return `tel:+${digits}`;
 }
 
 export function buildWhatsAppUrl(phone: string, message: string): string | null {
@@ -107,12 +157,15 @@ export function buildAppointmentConfirmationMessage(params: {
   patientName?: string;
   date: string;
   time: string;
+  doctorName?: string;
   chiefComplaint?: string;
   treatments?: string[];
   totalCharges?: number;
   appointmentId?: string;
   purpose?: string;
 }): string {
+  const clinicName = params.clinic.clinicName?.trim() || 'Oracle Dental Clinic';
+  const doctorName = (params.doctorName || params.clinic.ownerName || '').trim();
   const currency = params.clinic.currencySymbol || '₹';
   const greeting = params.patientName?.trim()
     ? `Hello ${params.patientName.trim()},`
@@ -120,7 +173,7 @@ export function buildAppointmentConfirmationMessage(params: {
   const lines = [
     greeting,
     '',
-    `Your dental appointment at *${params.clinic.clinicName}* is scheduled.`,
+    `Your dental appointment at *${clinicName}* is scheduled.`,
     '',
   ];
   if (params.appointmentId) {
@@ -128,6 +181,9 @@ export function buildAppointmentConfirmationMessage(params: {
   }
   lines.push(`Date: ${formatDisplayDate(params.date)}`);
   lines.push(`Time: ${formatDisplayTime(params.time)}`);
+  if (doctorName) {
+    lines.push(`Doctor: ${doctorName}`);
+  }
   if (params.chiefComplaint?.trim()) {
     lines.push(`Chief Complaint: ${params.chiefComplaint.trim()}`);
   }
@@ -142,11 +198,17 @@ export function buildAppointmentConfirmationMessage(params: {
     lines.push(`Estimated Treatment Charges: ${formatCurrency(params.totalCharges, currency)}`);
   }
   const clinicContact = params.clinic.clinicPhone || params.clinic.whatsappNumber;
+  lines.push('');
+  if (params.clinic.address?.trim()) {
+    lines.push(`Clinic Address: ${params.clinic.address.trim()}`);
+  }
+  if (params.clinic.mapsLink?.trim()) {
+    lines.push(`Google Maps: ${params.clinic.mapsLink.trim()}`);
+  }
+  if (clinicContact) {
+    lines.push(`Clinic Contact: ${clinicContact}`);
+  }
   lines.push(
-    '',
-    `Clinic Address: ${params.clinic.address}`,
-    ...(params.clinic.mapsLink ? [`Google Maps: ${params.clinic.mapsLink}`] : []),
-    ...(clinicContact ? [`Clinic Contact: ${clinicContact}`] : []),
     '',
     'Please reply to confirm or reschedule if needed. We look forward to seeing you!'
   );
@@ -158,6 +220,7 @@ export function buildBookViaWhatsAppMessage(params: {
   patientName?: string;
   date: string;
   time: string;
+  doctorName?: string;
   chiefComplaint?: string;
   treatments?: string[];
   totalCharges?: number;
@@ -172,7 +235,10 @@ export function buildFollowUpReminderMessage(params: {
   treatment?: string;
   followUpDate: string;
   preferredTime?: string;
+  doctorName?: string;
 }): string {
+  const clinicName = params.clinic.clinicName?.trim() || 'Oracle Dental Clinic';
+  const doctorName = (params.doctorName || params.clinic.ownerName || '').trim();
   const greeting = params.patientName?.trim()
     ? `Hello ${params.patientName.trim()},`
     : 'Hello,';
@@ -180,7 +246,7 @@ export function buildFollowUpReminderMessage(params: {
   const lines = [
     greeting,
     '',
-    `This is a friendly follow-up reminder from *${params.clinic.clinicName}*.`,
+    `This is a friendly follow-up reminder from *${clinicName}*.`,
     '',
   ];
   if (params.treatment?.trim()) {
@@ -190,14 +256,20 @@ export function buildFollowUpReminderMessage(params: {
   if (params.preferredTime?.trim()) {
     lines.push(`Preferred Time: ${formatDisplayTime(params.preferredTime)}`);
   }
-  lines.push(
-    '',
-    `Clinic Address: ${params.clinic.address}`,
-    ...(params.clinic.mapsLink ? [`Google Maps: ${params.clinic.mapsLink}`] : []),
-    ...(clinicContact ? [`Clinic Contact: ${clinicContact}`] : []),
-    '',
-    'Please reply to confirm your visit or reschedule if needed.'
-  );
+  if (doctorName) {
+    lines.push(`Doctor: ${doctorName}`);
+  }
+  lines.push('');
+  if (params.clinic.address?.trim()) {
+    lines.push(`Clinic Address: ${params.clinic.address.trim()}`);
+  }
+  if (params.clinic.mapsLink?.trim()) {
+    lines.push(`Google Maps: ${params.clinic.mapsLink.trim()}`);
+  }
+  if (clinicContact) {
+    lines.push(`Clinic Contact: ${clinicContact}`);
+  }
+  lines.push('', 'Please reply to confirm your visit or reschedule if needed.');
   return lines.join('\n');
 }
 
@@ -208,6 +280,7 @@ export function buildPaymentReminderMessage(params: {
   pendingAmount: number;
   invoiceId: string;
 }): string {
+  const clinicName = params.clinic.clinicName?.trim() || 'Oracle Dental Clinic';
   const greeting = params.patientName?.trim()
     ? `Hello ${params.patientName.trim()},`
     : 'Hello,';
@@ -215,7 +288,7 @@ export function buildPaymentReminderMessage(params: {
   const lines = [
     greeting,
     '',
-    `This is a gentle payment reminder from *${params.clinic.clinicName}*.`,
+    `This is a gentle payment reminder from *${clinicName}*.`,
     '',
     `Invoice ID: ${params.invoiceId}`,
   ];
@@ -224,10 +297,18 @@ export function buildPaymentReminderMessage(params: {
   }
   lines.push(
     `Pending Balance: *${formatCurrency(params.pendingAmount, params.clinic.currencySymbol || '₹')}*`,
-    '',
-    `Clinic Address: ${params.clinic.address}`,
-    ...(params.clinic.mapsLink ? [`Google Maps: ${params.clinic.mapsLink}`] : []),
-    ...(clinicContact ? [`Clinic Contact: ${clinicContact}`] : []),
+    ''
+  );
+  if (params.clinic.address?.trim()) {
+    lines.push(`Clinic Address: ${params.clinic.address.trim()}`);
+  }
+  if (params.clinic.mapsLink?.trim()) {
+    lines.push(`Google Maps: ${params.clinic.mapsLink.trim()}`);
+  }
+  if (clinicContact) {
+    lines.push(`Clinic Contact: ${clinicContact}`);
+  }
+  lines.push(
     '',
     'Please contact us if you have already completed this payment or need assistance.'
   );
@@ -281,4 +362,79 @@ export function getGoogleSheetUrl(spreadsheetId: string): string {
 
 export function getGoogleDriveFolderUrl(folderId: string): string {
   return `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}`;
+}
+
+export type AppointmentPriorityGroup =
+  | 'today'
+  | 'future'
+  | 'past'
+  | 'completed'
+  | 'cancelled';
+
+export function getAppointmentPriorityGroup(
+  apt: Pick<AppointmentRecord, 'date' | 'status'>,
+  todayISO: string
+): AppointmentPriorityGroup {
+  if (apt.status === 'Cancelled' || apt.status === 'No Show') return 'cancelled';
+  if (apt.status === 'Completed') return 'completed';
+  if (apt.date === todayISO) return 'today';
+  if (apt.date > todayISO) return 'future';
+  return 'past';
+}
+
+const PRIORITY_RANK: Record<AppointmentPriorityGroup, number> = {
+  today: 0,
+  future: 1,
+  past: 2,
+  completed: 3,
+  cancelled: 4,
+};
+
+/**
+ * Sorts appointments strictly by scheduling priority:
+ * 1. Today's active appointments — earliest time first
+ * 2. Future active appointments — nearest date first, earliest time first
+ * 3. Past unclosed appointments — most recent date first, earliest time first
+ * 4. Completed appointments — most recent date & time first
+ * 5. Cancelled / No Show — most recent date & time first
+ */
+export function sortAppointmentsByPriority(
+  appointments: AppointmentRecord[],
+  todayISO: string
+): AppointmentRecord[] {
+  return [...appointments].sort((a, b) => {
+    const groupA = getAppointmentPriorityGroup(a, todayISO);
+    const groupB = getAppointmentPriorityGroup(b, todayISO);
+    const rankDiff = PRIORITY_RANK[groupA] - PRIORITY_RANK[groupB];
+    if (rankDiff !== 0) return rankDiff;
+
+    if (groupA === 'today') {
+      const timeCmp = (a.time || '').localeCompare(b.time || '');
+      if (timeCmp !== 0) return timeCmp;
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    }
+
+    if (groupA === 'future') {
+      const dateCmp = (a.date || '').localeCompare(b.date || '');
+      if (dateCmp !== 0) return dateCmp;
+      const timeCmp = (a.time || '').localeCompare(b.time || '');
+      if (timeCmp !== 0) return timeCmp;
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    }
+
+    if (groupA === 'past') {
+      const dateCmp = (b.date || '').localeCompare(a.date || '');
+      if (dateCmp !== 0) return dateCmp;
+      const timeCmp = (a.time || '').localeCompare(b.time || '');
+      if (timeCmp !== 0) return timeCmp;
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    }
+
+    // Completed, Cancelled, No Show: most recent date & time first
+    const dateCmp = (b.date || '').localeCompare(a.date || '');
+    if (dateCmp !== 0) return dateCmp;
+    const timeCmp = (b.time || '').localeCompare(a.time || '');
+    if (timeCmp !== 0) return timeCmp;
+    return (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '');
+  });
 }

@@ -4,6 +4,8 @@ import type {
   AppointmentTreatmentItem,
   AuditLogRecord,
   BillingRecord,
+  BulkImportBatchStatus,
+  BulkImportHistoryRecord,
   ClinicDataset,
   ClinicSettings,
   DentalChartRecord,
@@ -20,6 +22,11 @@ import type {
   SheetTabName,
   TreatmentCatalogItem,
   TreatmentRecord,
+  TreatmentStatus,
+  TreatmentVisit,
+  WhatsAppMessageType,
+  WhatsAppQuotaLogRecord,
+  WhatsAppSendStatus,
 } from '../types/pms.ts';
 
 export const SHEET_TABS: readonly SheetTabName[] = [
@@ -35,6 +42,8 @@ export const SHEET_TABS: readonly SheetTabName[] = [
   'AuditLog',
   'TreatmentCatalog',
   'Prescriptions',
+  'Bulk Import History',
+  'WhatsAppQuotaLog',
 ] as const;
 
 export const DEFAULT_TIME_SLOTS: string[] = [
@@ -160,6 +169,10 @@ export const SHEET_HEADERS: Record<SheetTabName, string[]> = {
     'createdAt',
     'updatedAt',
     'appointmentId',
+    'status',
+    'visitsJson',
+    'prescriptionId',
+    'prescriptionItemId',
   ],
   Billing: [
     'id',
@@ -182,6 +195,8 @@ export const SHEET_HEADERS: Record<SheetTabName, string[]> = {
     'taxRate',
     'taxAmount',
     'invoiceNumber',
+    'treatmentIdsJson',
+    'invoiceType',
   ],
   Payments: [
     'id',
@@ -193,6 +208,9 @@ export const SHEET_HEADERS: Record<SheetTabName, string[]> = {
     'paymentMode',
     'notes',
     'createdAt',
+    'treatmentId',
+    'treatmentName',
+    'visitId',
   ],
   Expenses: [
     'id',
@@ -255,6 +273,32 @@ export const SHEET_HEADERS: Record<SheetTabName, string[]> = {
     'treatmentItemsJson',
     'postOpInstructionsJson',
   ],
+  'Bulk Import History': [
+    'batchId',
+    'importedAt',
+    'totalRows',
+    'importedCount',
+    'skippedDuplicates',
+    'invalidCount',
+    'failedCount',
+    'status',
+  ],
+  WhatsAppQuotaLog: [
+    'id',
+    'clinicId',
+    'userEmail',
+    'date',
+    'dailyLimit',
+    'usedCountAfter',
+    'remainingAfter',
+    'patientId',
+    'patientName',
+    'patientPhone',
+    'messageType',
+    'status',
+    'attemptKey',
+    'timestamp',
+  ],
 };
 
 function str(val: unknown): string {
@@ -284,6 +328,12 @@ export function serializeRecord(tab: SheetTabName, record: Record<string, unknow
     }
     if (tab === 'Billing' && col === 'itemsJson') {
       return JSON.stringify(Array.isArray(record.items) ? record.items : []);
+    }
+    if (tab === 'Billing' && col === 'treatmentIdsJson') {
+      return JSON.stringify(Array.isArray(record.treatmentIds) ? record.treatmentIds : []);
+    }
+    if (tab === 'Treatments' && col === 'visitsJson') {
+      return JSON.stringify(Array.isArray(record.visits) ? record.visits : []);
     }
     if (tab === 'Prescriptions' && col === 'medicinesJson') {
       return JSON.stringify(Array.isArray(record.medicines) ? record.medicines : []);
@@ -353,6 +403,7 @@ export function parseSettingsRows(rows: string[][]): ClinicSettings {
       map.aiModel === 'gemini-3.5-flash-lite' ? 'gemini-3.5-flash-lite' : 'gemini-4-hydrogen',
     aiPrivacyConsentConfirmed: map.aiPrivacyConsentConfirmed === 'true',
     aiDeidentifyPatientData: map.aiDeidentifyPatientData !== 'false',
+    timeZone: map.timeZone || 'Asia/Kolkata',
     createdAt: map.createdAt || '',
     updatedAt: map.updatedAt || '',
   };
@@ -416,6 +467,7 @@ export function settingsToRows(settings: ClinicSettings): string[][] {
     ],
     ['aiPrivacyConsentConfirmed', settings.aiPrivacyConsentConfirmed ? 'true' : 'false'],
     ['aiDeidentifyPatientData', settings.aiDeidentifyPatientData === false ? 'false' : 'true'],
+    ['timeZone', settings.timeZone || 'Asia/Kolkata'],
     ['createdAt', settings.createdAt],
     ['updatedAt', updatedAt],
   ];
@@ -425,6 +477,7 @@ export function settingsToRows(settings: ClinicSettings): string[][] {
 const VALID_APPOINTMENT_STATUSES = new Set<AppointmentStatus>([
   'Scheduled',
   'Confirmed',
+  'Checked In',
   'Waiting',
   'In Progress',
   'Completed',
@@ -540,6 +593,15 @@ export function parseDatasetFromValueRanges(
     .map((r) => {
       const pid = str(r[1]);
       const linkedPatient = patientMap.get(pid);
+      const rawStatus = str(r[13]);
+      const status: TreatmentStatus =
+        rawStatus === 'Advised' ||
+        rawStatus === 'Started' ||
+        rawStatus === 'In Progress' ||
+        rawStatus === 'Done'
+          ? rawStatus
+          : 'Done';
+      const visits = safeJsonParse<TreatmentVisit[]>(str(r[14]), []);
       return {
         id: str(r[0]),
         patientId: pid,
@@ -554,6 +616,10 @@ export function parseDatasetFromValueRanges(
         createdAt: str(r[10]),
         updatedAt: str(r[11]),
         appointmentId: str(r[12]),
+        status,
+        visits: Array.isArray(visits) ? visits : [],
+        prescriptionId: str(r[15]),
+        prescriptionItemId: str(r[16]),
       };
     });
 
@@ -585,6 +651,13 @@ export function parseDatasetFromValueRanges(
       const taxRate = num(r[17], 0);
       const taxAmount = num(r[18], 0);
 
+      const rawInvType = str(r[21]);
+      const invoiceType: BillingRecord['invoiceType'] =
+        rawInvType === 'treatment' || rawInvType === 'consolidated' || rawInvType === 'custom'
+          ? rawInvType
+          : undefined;
+      const treatmentIds = safeJsonParse<string[]>(str(r[20]), []);
+
       return {
         id,
         invoiceNumber: str(r[19]) || id,
@@ -604,6 +677,8 @@ export function parseDatasetFromValueRanges(
         totalAmount,
         billingDate: str(r[7]),
         notes: str(r[8]),
+        treatmentIds: Array.isArray(treatmentIds) && treatmentIds.length > 0 ? treatmentIds : undefined,
+        invoiceType,
         createdAt: str(r[9]),
         updatedAt: str(r[10]),
       };
@@ -622,9 +697,12 @@ export function parseDatasetFromValueRanges(
         patientName: str(r[3]) || linkedPatient?.name || '',
         amount: num(r[4]),
         paymentDate: str(r[5]),
-        paymentMode: (str(r[6]) || 'Cash') as PaymentRecord['paymentMode'],
+        paymentMode: (str(r[6]) || 'Not Specified') as PaymentRecord['paymentMode'],
         notes: str(r[7]),
         createdAt: str(r[8]),
+        treatmentId: str(r[9]) || undefined,
+        treatmentName: str(r[10]) || undefined,
+        visitId: str(r[11]) || undefined,
       };
     });
 
@@ -715,6 +793,56 @@ export function parseDatasetFromValueRanges(
         };
       });
 
+  const bulkImportHistory: BulkImportHistoryRecord[] = (
+    rangesByTab['Bulk Import History'] || []
+  )
+    .slice(1)
+    .filter((r) => r && r[0])
+    .map((r) => {
+      const rawStatus = str(r[7]);
+      const status: BulkImportBatchStatus =
+        rawStatus === 'Partial' || rawStatus === 'Failed' ? rawStatus : 'Completed';
+      return {
+        batchId: str(r[0]),
+        importedAt: str(r[1]),
+        totalRows: num(r[2], 0),
+        importedCount: num(r[3], 0),
+        skippedDuplicates: num(r[4], 0),
+        invalidCount: num(r[5], 0),
+        failedCount: num(r[6], 0),
+        status,
+      };
+    });
+
+  const whatsappQuotaLog: WhatsAppQuotaLogRecord[] = (rangesByTab.WhatsAppQuotaLog || [])
+    .slice(1)
+    .filter((r) => r && r[0])
+    .map((r) => {
+      const rawType = str(r[10]);
+      const messageType: WhatsAppMessageType = rawType === 'Updates' ? 'Updates' : 'Greetings';
+      const rawStatus = str(r[11]);
+      const status: WhatsAppSendStatus =
+        rawStatus === 'Initiated' || rawStatus === 'Pending Confirmation'
+          ? rawStatus
+          : 'Skipped';
+      return {
+        id: str(r[0]),
+        clinicId: str(r[1]),
+        userEmail: str(r[2]),
+        date: str(r[3]),
+        dailyLimit: num(r[4], 50),
+        usedCountAfter: num(r[5], 0),
+        remainingAfter: num(r[6], 50),
+        patientId: str(r[7]),
+        patientName: str(r[8]),
+        patientPhone: str(r[9]),
+        messageType,
+        status,
+        attemptKey: str(r[12]),
+        timestamp: str(r[13]),
+      };
+    });
+
   return {
     settings,
     patients,
@@ -728,5 +856,7 @@ export function parseDatasetFromValueRanges(
     auditLog,
     treatmentCatalog,
     prescriptions,
+    bulkImportHistory,
+    whatsappQuotaLog,
   };
 }

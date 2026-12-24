@@ -4,18 +4,47 @@ import {
   ChevronUp,
   CreditCard,
   Download,
+  Edit3,
   Eye,
   Plus,
   Printer,
   Receipt,
+  Search,
+  Stethoscope,
   Trash2,
   Wallet,
   X,
 } from 'lucide-react';
 import { ClinicLogo } from './ClinicLogo';
+import { ConfirmDialog } from './ConfirmDialog';
 import { LoadMoreBar } from './LoadMoreBar';
-import { CallNowAction, WhatsAppAction } from './WhatsAppAction';
-import { WhatsAppIcon, WhatsAppPdfShareModal } from './WhatsAppPdfShareModal';
+import { QuickPaymentPanel } from './QuickPaymentPanel';
+import { TreatmentCard } from './TreatmentCard';
+import { EmailPdfShareModal, type InitialGmailOpenState } from './EmailPdfShareModal';
+import {
+  EmailShareAction,
+  PatientCommGroup,
+  WhatsAppBrandIcon,
+} from './WhatsAppAction';
+import { WhatsAppPdfShareModal } from './WhatsAppPdfShareModal';
+import { VoiceInputField, VoiceLanguageToggle } from './VoiceInputButton';
+import {
+  buildGmailComposeUrl,
+  buildInvoiceEmailBody,
+  buildInvoiceEmailSubject,
+  buildPaymentSmsMessage,
+  openGmailComposeTab,
+} from '../lib/communication';
+import {
+  SIMPLE_PAYMENT_MODES,
+  buildPaymentsDashboard,
+  buildTreatmentPaymentReminderMessage,
+  getPaymentsForInvoice,
+  isOverpayment,
+  normalizeCoreTreatmentStatus,
+  normalizePaymentMode,
+  roundMoney,
+} from '../lib/treatmentLedger';
 import {
   buildInvoiceWhatsAppMessage,
   validatePatientWhatsAppPhone,
@@ -28,6 +57,7 @@ import {
   formatDisplayDate,
   generateId,
   generateRequestId,
+  generateSequentialInvoiceNumber,
   getTodayISO,
 } from '../lib/utils';
 import type {
@@ -37,6 +67,8 @@ import type {
   InvoiceLineItem,
   PaymentMode,
   PaymentRecord,
+  PrescriptionTreatmentItem,
+  TreatmentRecord,
 } from '../types/pms';
 
 interface BillingViewProps {
@@ -45,6 +77,8 @@ interface BillingViewProps {
     patientId?: string;
     appointmentId?: string;
     treatmentId?: string;
+    prescriptionId?: string;
+    treatmentItems?: PrescriptionTreatmentItem[];
   } | null;
   onClearInitialContext?: () => void;
   onCreateInvoice: (params: {
@@ -52,7 +86,25 @@ interface BillingViewProps {
     initialPayment?: PaymentRecord;
     requestId: string;
   }) => Promise<void>;
+  onUpdateInvoice?: (
+    updated: BillingRecord,
+    previous: BillingRecord,
+    summary: string
+  ) => Promise<void>;
   onAddPayment: (payment: PaymentRecord, requestId: string) => Promise<void>;
+  onUpdateTreatment?: (
+    updated: TreatmentRecord,
+    previous: TreatmentRecord,
+    summary: string
+  ) => Promise<void>;
+  onRecordTreatmentPayment?: (params: {
+    payment: PaymentRecord;
+    updatedTreatment?: TreatmentRecord;
+    previousTreatment?: TreatmentRecord;
+    requestId: string;
+    auditSummary: string;
+  }) => Promise<void>;
+  onGeneratePrescription?: (patientId: string, appointmentId?: string) => void;
 }
 
 export function BillingView({
@@ -60,8 +112,21 @@ export function BillingView({
   initialContext,
   onClearInitialContext,
   onCreateInvoice,
+  onUpdateInvoice,
   onAddPayment,
+  onUpdateTreatment,
+  onRecordTreatmentPayment,
+  onGeneratePrescription,
 }: BillingViewProps) {
+  const [activeTab, setActiveTab] = useState<'payments' | 'invoices'>('payments');
+  const [dueSearch, setDueSearch] = useState('');
+  const [dueFilter, setDueFilter] = useState<'outstanding' | 'paid' | 'all'>('outstanding');
+  const [quickPreselect, setQuickPreselect] = useState<{
+    patientId: string;
+    itemId: string;
+  } | null>(null);
+  const [inspectTreatmentId, setInspectTreatmentId] = useState<string | null>(null);
+
   const [showNewInvoice, setShowNewInvoice] = useState(false);
   const [expandedInvoiceId, setExpandedInvoiceId] = useState<string | null>(null);
   const [activePayInvoiceId, setActivePayInvoiceId] = useState<string | null>(null);
@@ -77,6 +142,13 @@ export function BillingView({
     totalReceived: number;
     pendingBalance: number;
   } | null>(null);
+  const [shareEmailInvoice, setShareEmailInvoice] = useState<{
+    invoice: BillingRecord;
+    txns: PaymentRecord[];
+    totalReceived: number;
+    pendingBalance: number;
+    gmailOpenState: InitialGmailOpenState;
+  } | null>(null);
   const [previewReceipt, setPreviewReceipt] = useState<{
     payment: PaymentRecord;
     invoice: BillingRecord;
@@ -85,19 +157,19 @@ export function BillingView({
 
   const settings = dataset.settings;
   const currency = settings.currencySymbol || '₹';
-  const enabledModes: PaymentMode[] =
-    settings.enabledPaymentMethods?.length > 0
-      ? settings.enabledPaymentMethods
-      : ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Other'];
 
-  // New Invoice form
+  // New / Edit Invoice form
+  const [editingInvoice, setEditingInvoice] = useState<BillingRecord | null>(null);
   const [patientId, setPatientId] = useState('');
   const [appointmentId, setAppointmentId] = useState('');
   const [treatmentId, setTreatmentId] = useState('');
+  const [selectedTreatmentIds, setSelectedTreatmentIds] = useState<string[]>([]);
+  const [includeAdvisedInInvoice, setIncludeAdvisedInInvoice] = useState(false);
   const [billingDate, setBillingDate] = useState(getTodayISO());
   const [items, setItems] = useState<InvoiceLineItem[]>([
     {
       name: '',
+      toothNumber: '',
       quantity: 1,
       unitPrice: 0,
       discount: 0,
@@ -110,16 +182,33 @@ export function BillingView({
     settings.gstEnabled ? String(settings.defaultTaxRate || 0) : '0'
   );
   const [initialPaid, setInitialPaid] = useState('');
-  const [initialMode, setInitialMode] = useState<PaymentMode>(enabledModes[0] || 'UPI');
+  const [initialMode, setInitialMode] = useState<string>('');
   const [invoiceNotes, setInvoiceNotes] = useState('');
   const invReqIdRef = useRef<string>(generateRequestId());
 
   // Add installment payment form
   const [payAmount, setPayAmount] = useState('');
   const [payDate, setPayDate] = useState(getTodayISO());
-  const [payMode, setPayMode] = useState<PaymentMode>(enabledModes[0] || 'UPI');
+  const [payMode, setPayMode] = useState<string>('');
   const [payNotes, setPayNotes] = useState('');
   const payReqIdRef = useRef<string>(generateRequestId());
+
+  // Explicit overpayment confirmation for invoice builder / installment form
+  const [confirmOverpay, setConfirmOverpay] = useState<
+    | {
+        kind: 'invoice';
+        postAction: 'preview' | 'whatsapp' | 'email' | 'pdf' | 'print';
+        amount: number;
+        remaining: number;
+      }
+    | {
+        kind: 'installment';
+        invoiceId: string;
+        amount: number;
+        remaining: number;
+      }
+    | null
+  >(null);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,10 +231,14 @@ export function BillingView({
     [selectedPatient?.phone]
   );
 
+  // Line total is pre-tax so sum(line.total) always equals invoice Subtotal;
+  // GST/tax is applied once at the invoice level on (Subtotal - Invoice Discount).
   const computeLineTotal = (line: InvoiceLineItem): number => {
-    const base = Math.max(0, (Number(line.quantity) || 1) * (Number(line.unitPrice) || 0) - (Number(line.discount) || 0));
-    const tax = settings.gstEnabled ? base * ((Number(line.taxRate) || 0) / 100) : 0;
-    return Math.round((base + tax) * 100) / 100;
+    const base = Math.max(
+      0,
+      (Number(line.quantity) || 1) * (Number(line.unitPrice) || 0) - (Number(line.discount) || 0)
+    );
+    return Math.round(base * 100) / 100;
   };
 
   const totalsPreview = useMemo(() => {
@@ -166,17 +259,93 @@ export function BillingView({
     return { rawSubtotal, invDisc, effectiveTaxRate, taxAmount, grandTotal };
   }, [items, invoiceDiscount, taxRateInput, settings.gstEnabled]);
 
+  const previewInvoiceNumber = useMemo(() => {
+    if (editingInvoice) return editingInvoice.invoiceNumber || editingInvoice.id;
+    const prefix = (settings.invoicePrefix || 'INV').trim() || 'INV';
+    const existingNums = dataset.billing.flatMap((b) => [b.invoiceNumber, b.id]);
+    return generateSequentialInvoiceNumber(prefix, existingNums);
+  }, [editingInvoice, settings.invoicePrefix, dataset.billing]);
+
+  // Unified Payments Dashboard (single source of truth, zero double counting)
+  const dashboard = useMemo(
+    () => buildPaymentsDashboard(dataset, todayISO),
+    [dataset, todayISO]
+  );
+
+  // Treatments belonging to the currently selected patient in the Invoice Builder
+  const patientTreatmentsForInvoice = useMemo(() => {
+    if (!patientId) return [];
+    return dataset.treatments
+      .filter((t) => t.patientId === patientId)
+      .filter((t) => includeAdvisedInInvoice || normalizeCoreTreatmentStatus(t.status) !== 'Advised')
+      .sort((a, b) => (b.treatmentDate || '').localeCompare(a.treatmentDate || ''));
+  }, [dataset.treatments, patientId, includeAdvisedInInvoice]);
+
+  const advisedTreatmentCountForPatient = useMemo(() => {
+    if (!patientId) return 0;
+    return dataset.treatments.filter(
+      (t) => t.patientId === patientId && normalizeCoreTreatmentStatus(t.status) === 'Advised'
+    ).length;
+  }, [dataset.treatments, patientId]);
+
+  // Existing payments already recorded against the selected treatments (for new invoices)
+  const existingPaymentsForSelectedTreatments = useMemo(() => {
+    if (editingInvoice || selectedTreatmentIds.length === 0) return [];
+    const ids = new Set(selectedTreatmentIds);
+    const seen = new Set<string>();
+    const out: PaymentRecord[] = [];
+    for (const p of dashboard.uniquePayments) {
+      if (p.treatmentId && ids.has(p.treatmentId) && !seen.has(p.id)) {
+        seen.add(p.id);
+        out.push(p);
+      }
+    }
+    return out.sort((a, b) => (a.paymentDate || '').localeCompare(b.paymentDate || ''));
+  }, [editingInvoice, selectedTreatmentIds, dashboard.uniquePayments]);
+
+  const existingPaidForSelectedTreatments = useMemo(
+    () =>
+      roundMoney(
+        existingPaymentsForSelectedTreatments.reduce((s, p) => s + (Number(p.amount) || 0), 0)
+      ),
+    [existingPaymentsForSelectedTreatments]
+  );
+
+  const existingPaidForEditing = useMemo(() => {
+    if (!editingInvoice) return 0;
+    const txns = getPaymentsForInvoice(editingInvoice, dashboard.uniquePayments);
+    return roundMoney(txns.reduce((s, p) => s + (Number(p.amount) || 0), 0));
+  }, [editingInvoice, dashboard.uniquePayments]);
+
+  const remainingBalancePreview = useMemo(() => {
+    const paid = editingInvoice
+      ? existingPaidForEditing
+      : roundMoney(existingPaidForSelectedTreatments + Math.max(0, Number(initialPaid) || 0));
+    return roundMoney(Math.max(0, totalsPreview.grandTotal - paid));
+  }, [
+    editingInvoice,
+    existingPaidForEditing,
+    existingPaidForSelectedTreatments,
+    initialPaid,
+    totalsPreview.grandTotal,
+  ]);
+
   const openPrefilledForm = (ctx?: {
     patientId?: string;
     appointmentId?: string;
     treatmentId?: string;
+    prescriptionId?: string;
+    treatmentItems?: PrescriptionTreatmentItem[];
   }) => {
     setError(null);
+    setEditingInvoice(null);
     setBillingDate(getTodayISO());
     setInvoiceDiscount('0');
     setTaxRateInput(settings.gstEnabled ? String(settings.defaultTaxRate || 0) : '0');
     setInitialPaid('');
+    setInitialMode('');
     setInvoiceNotes('');
+    setIncludeAdvisedInInvoice(false);
     invReqIdRef.current = generateRequestId();
 
     const pid = ctx?.patientId || '';
@@ -185,8 +354,38 @@ export function BillingView({
     setPatientId(pid);
     setAppointmentId(aid);
     setTreatmentId(tid);
+    setSelectedTreatmentIds(tid ? [tid] : []);
+    setActiveTab('invoices');
 
     const defaultTax = settings.gstEnabled ? settings.defaultTaxRate || 0 : 0;
+
+    if (ctx?.treatmentItems && ctx.treatmentItems.length > 0) {
+      const validRxItems = ctx.treatmentItems.filter((t) => t.treatmentName?.trim());
+      if (validRxItems.length > 0) {
+        setItems(
+          validRxItems.map((t) => {
+            const line: InvoiceLineItem = {
+              name: t.treatmentName.trim(),
+              toothNumber: Array.isArray(t.toothNumbers) ? t.toothNumbers.join(', ') : '',
+              quantity: 1,
+              unitPrice: Number(t.charges) || 0,
+              discount: 0,
+              taxRate: defaultTax,
+              total: Number(t.charges) || 0,
+            };
+            return { ...line, total: computeLineTotal(line) };
+          })
+        );
+        if (ctx.prescriptionId) {
+          setInvoiceNotes(`Ref Prescription: ${ctx.prescriptionId}`);
+        }
+        setShowNewInvoice(true);
+        return;
+      }
+    }
+    if (ctx?.prescriptionId) {
+      setInvoiceNotes(`Ref Prescription: ${ctx.prescriptionId}`);
+    }
 
     if (aid) {
       const appt = dataset.appointments.find((a) => a.id === aid);
@@ -195,6 +394,7 @@ export function BillingView({
           appt.treatments.map((t) => {
             const line: InvoiceLineItem = {
               name: t.treatmentName,
+              toothNumber: '',
               quantity: 1,
               unitPrice: Number(t.charge) || 0,
               discount: 0,
@@ -211,6 +411,7 @@ export function BillingView({
         const amt = Number(appt.totalCharges) || 0;
         const line: InvoiceLineItem = {
           name: appt.purpose || appt.chiefComplaint || 'Dental Consultation',
+          toothNumber: '',
           quantity: 1,
           unitPrice: amt,
           discount: 0,
@@ -227,7 +428,8 @@ export function BillingView({
       const tr = dataset.treatments.find((t) => t.id === tid);
       if (tr) {
         const line: InvoiceLineItem = {
-          name: tr.treatmentName + (tr.toothNumber ? ` (#${tr.toothNumber})` : ''),
+          name: tr.treatmentName,
+          toothNumber: tr.toothNumber || '',
           quantity: 1,
           unitPrice: tr.totalCost || 0,
           discount: 0,
@@ -243,6 +445,7 @@ export function BillingView({
     setItems([
       {
         name: '',
+        toothNumber: '',
         quantity: 1,
         unitPrice: 0,
         discount: 0,
@@ -250,6 +453,48 @@ export function BillingView({
         total: 0,
       },
     ]);
+    setShowNewInvoice(true);
+  };
+
+  const openEditInvoice = (inv: BillingRecord) => {
+    setError(null);
+    setEditingInvoice(inv);
+    setPatientId(inv.patientId);
+    setAppointmentId(inv.appointmentId || '');
+    setTreatmentId(inv.treatmentId || '');
+    const linked = Array.isArray(inv.treatmentIds) && inv.treatmentIds.length > 0
+      ? inv.treatmentIds
+      : inv.treatmentId
+        ? [inv.treatmentId]
+        : [];
+    setSelectedTreatmentIds(linked);
+    setIncludeAdvisedInInvoice(false);
+    setBillingDate(inv.billingDate || getTodayISO());
+    setInvoiceDiscount(String(inv.discountAmount || 0));
+    setTaxRateInput(String(inv.taxRate || 0));
+    setInitialPaid('');
+    setInitialMode('');
+    setInvoiceNotes(inv.notes || '');
+    setItems(
+      inv.items && inv.items.length > 0
+        ? inv.items.map((it) => ({
+            ...it,
+            toothNumber: it.toothNumber || '',
+            total: computeLineTotal(it),
+          }))
+        : [
+            {
+              name: inv.treatmentName || '',
+              toothNumber: '',
+              quantity: 1,
+              unitPrice: inv.totalAmount || 0,
+              discount: 0,
+              taxRate: inv.taxRate || 0,
+              total: inv.totalAmount || 0,
+            },
+          ]
+    );
+    setActiveTab('invoices');
     setShowNewInvoice(true);
   };
 
@@ -280,22 +525,18 @@ export function BillingView({
   }, [dataset.appointments, patientId]);
 
   const ledger = useMemo(() => {
-    const paymentsByInvoice = new Map<string, PaymentRecord[]>();
-    for (const p of dataset.payments) {
-      const list = paymentsByInvoice.get(p.invoiceId) || [];
-      list.push(p);
-      paymentsByInvoice.set(p.invoiceId, list);
-    }
-
+    const patientMap = new Map(dataset.patients.map((pt) => [pt.id, pt]));
     const enriched = [...dataset.billing]
       .sort((a, b) => `${b.billingDate} ${b.createdAt}`.localeCompare(`${a.billingDate} ${a.createdAt}`))
       .map((inv) => {
-        const txns = (paymentsByInvoice.get(inv.id) || []).sort((a, b) =>
-          (b.paymentDate || '').localeCompare(a.paymentDate || '')
+        const txns = getPaymentsForInvoice(inv, dashboard.uniquePayments).sort((a, b) =>
+          `${b.paymentDate || ''} ${b.createdAt || ''}`.localeCompare(
+            `${a.paymentDate || ''} ${a.createdAt || ''}`
+          )
         );
-        const totalReceived = txns.reduce((s, p) => s + p.amount, 0);
-        const pendingBalance = Math.max(0, inv.totalAmount - totalReceived);
-        const patient = dataset.patients.find((pt) => pt.id === inv.patientId);
+        const totalReceived = roundMoney(txns.reduce((s, p) => s + (Number(p.amount) || 0), 0));
+        const pendingBalance = roundMoney(Math.max(0, inv.totalAmount - totalReceived));
+        const patient = patientMap.get(inv.patientId);
         const status: 'Paid' | 'Partial' | 'Pending' =
           pendingBalance <= 0 ? 'Paid' : totalReceived > 0 ? 'Partial' : 'Pending';
         return {
@@ -310,15 +551,15 @@ export function BillingView({
         };
       });
 
-    const totalBilled = enriched.reduce((s, i) => s + i.totalAmount, 0);
-    const totalCollected = dataset.payments.reduce((s, p) => s + p.amount, 0);
-    const totalPending = enriched.reduce((s, i) => s + i.pendingBalance, 0);
-    const todaysCollection = dataset.payments
-      .filter((p) => p.paymentDate === todayISO)
-      .reduce((s, p) => s + p.amount, 0);
-    const monthlyCollection = dataset.payments
-      .filter((p) => p.paymentDate.startsWith(monthPrefix))
-      .reduce((s, p) => s + p.amount, 0);
+    const totalBilled = roundMoney(enriched.reduce((s, i) => s + i.totalAmount, 0));
+    const totalCollected = dashboard.totalCollected;
+    const totalPending = dashboard.totalOutstanding;
+    const todaysCollection = dashboard.receivedToday;
+    const monthlyCollection = roundMoney(
+      dashboard.uniquePayments
+        .filter((p) => (p.paymentDate || '').startsWith(monthPrefix))
+        .reduce((s, p) => s + (Number(p.amount) || 0), 0)
+    );
 
     return {
       enriched,
@@ -328,7 +569,27 @@ export function BillingView({
       todaysCollection,
       monthlyCollection,
     };
-  }, [dataset.billing, dataset.payments, dataset.patients, todayISO, monthPrefix]);
+  }, [dataset.billing, dataset.patients, dashboard, monthPrefix]);
+
+  const filteredDueItems = useMemo(() => {
+    const q = dueSearch.trim().toLowerCase();
+    return dashboard.items.filter((item) => {
+      if (dueFilter === 'outstanding' && item.remainingBalance <= 0) return false;
+      if (dueFilter === 'paid' && item.remainingBalance > 0) return false;
+      if (!q) return true;
+      return (
+        item.patientName.toLowerCase().includes(q) ||
+        item.patientPhone.toLowerCase().includes(q) ||
+        item.treatmentName.toLowerCase().includes(q) ||
+        item.toothNumber.toLowerCase().includes(q)
+      );
+    });
+  }, [dashboard.items, dueFilter, dueSearch]);
+
+  const inspectedTreatmentEntry = useMemo(() => {
+    if (!inspectTreatmentId) return null;
+    return dashboard.treatmentLedgerMap.get(inspectTreatmentId) || null;
+  }, [dashboard.treatmentLedgerMap, inspectTreatmentId]);
 
   useEffect(() => {
     setVisibleCount(35);
@@ -381,9 +642,76 @@ export function BillingView({
     });
   };
 
+  // Sync line items when toggling treatment-wise or consolidated patient treatments
+  const applySelectedTreatmentsToLines = (nextIds: string[]) => {
+    setSelectedTreatmentIds(nextIds);
+    setTreatmentId(nextIds.length === 1 ? nextIds[0] : nextIds[0] || '');
+    const defaultTax = settings.gstEnabled ? settings.defaultTaxRate || 0 : 0;
+    const trById = new Map(dataset.treatments.map((t) => [t.id, t]));
+    const selectedTrs = nextIds.map((id) => trById.get(id)).filter(Boolean) as TreatmentRecord[];
+
+    setItems((prev) => {
+      // Preserve custom items added by the doctor (items that don't match any patient treatment name/tooth)
+      const patientTrKeys = new Set(
+        dataset.treatments
+          .filter((t) => t.patientId === patientId)
+          .map((t) => `${t.treatmentName.trim().toLowerCase()}__${(t.toothNumber || '').trim()}`)
+      );
+      const customRows = prev.filter((row) => {
+        const trimmed = row.name.trim();
+        if (!trimmed) return false;
+        const key = `${trimmed.toLowerCase()}__${(row.toothNumber || '').trim()}`;
+        return !patientTrKeys.has(key);
+      });
+
+      const trLines: InvoiceLineItem[] = selectedTrs.map((tr) => {
+        const line: InvoiceLineItem = {
+          name: tr.treatmentName,
+          toothNumber: tr.toothNumber || undefined,
+          quantity: 1,
+          unitPrice: roundMoney(Number(tr.totalCost) || 0),
+          discount: 0,
+          taxRate: defaultTax,
+          total: 0,
+        };
+        line.total = computeLineTotal(line);
+        return line;
+      });
+
+      const merged = [...trLines, ...customRows];
+      if (merged.length === 0) {
+        return [
+          {
+            name: '',
+            toothNumber: '',
+            quantity: 1,
+            unitPrice: 0,
+            discount: 0,
+            taxRate: defaultTax,
+            total: 0,
+          },
+        ];
+      }
+      return merged;
+    });
+  };
+
+  const toggleInvoiceTreatment = (tid: string) => {
+    const nextIds = selectedTreatmentIds.includes(tid)
+      ? selectedTreatmentIds.filter((id) => id !== tid)
+      : [...selectedTreatmentIds, tid];
+    applySelectedTreatmentsToLines(nextIds);
+  };
+
+  const selectAllPatientTreatments = () => {
+    applySelectedTreatmentsToLines(patientTreatmentsForInvoice.map((t) => t.id));
+  };
+
   const saveInvoiceAndRun = async (
-    postAction: 'preview' | 'whatsapp' | 'pdf' | 'print'
+    postAction: 'preview' | 'whatsapp' | 'email' | 'pdf' | 'print',
+    allowOverpay = false
   ): Promise<void> => {
+    if (saving) return;
     setError(null);
     const patient = dataset.patients.find((p) => p.id === patientId);
     if (!patient) {
@@ -395,10 +723,11 @@ export function BillingView({
       .map((line) => {
         const clean: InvoiceLineItem = {
           name: line.name.trim(),
+          toothNumber: (line.toothNumber || '').trim() || undefined,
           quantity: Math.max(1, Number(line.quantity) || 1),
           unitPrice: Math.max(0, Number(line.unitPrice) || 0),
           discount: Math.max(0, Number(line.discount) || 0),
-          taxRate: settings.gstEnabled ? Math.max(0, Number(line.taxRate) || 0) : 0,
+          taxRate: 0,
           total: 0,
         };
         clean.total = computeLineTotal(clean);
@@ -417,15 +746,118 @@ export function BillingView({
       return;
     }
 
-    const paidNow = Number(initialPaid) || 0;
+    const effectiveTreatmentIds =
+      selectedTreatmentIds.length > 0
+        ? selectedTreatmentIds
+        : treatmentId
+          ? [treatmentId]
+          : [];
+    const invoiceType: BillingRecord['invoiceType'] =
+      effectiveTreatmentIds.length > 1
+        ? 'consolidated'
+        : effectiveTreatmentIds.length === 1
+          ? 'treatment'
+          : 'custom';
+
+    const now = new Date().toISOString();
+
+    if (editingInvoice && onUpdateInvoice) {
+      const updatedInvoice: BillingRecord = {
+        ...editingInvoice,
+        patientId: patient.id,
+        patientName: patient.name,
+        patientPhone: patient.phone,
+        patientAge: patient.age,
+        patientGender: patient.gender,
+        appointmentId,
+        treatmentId: effectiveTreatmentIds[0] || '',
+        treatmentIds: effectiveTreatmentIds,
+        invoiceType,
+        treatmentName: cleanedItems
+          .map((i) => (i.toothNumber ? `${i.name} (#${i.toothNumber})` : i.name))
+          .join(', '),
+        items: cleanedItems,
+        subtotal: totalsPreview.rawSubtotal,
+        discountAmount: totalsPreview.invDisc,
+        taxRate: totalsPreview.effectiveTaxRate,
+        taxAmount: totalsPreview.taxAmount,
+        totalAmount: grandTotal,
+        billingDate: billingDate || todayISO,
+        notes: invoiceNotes.trim(),
+        updatedAt: now,
+      };
+      const existingTxns = getPaymentsForInvoice(updatedInvoice, dashboard.uniquePayments);
+      const totalPaid = roundMoney(existingTxns.reduce((s, p) => s + (Number(p.amount) || 0), 0));
+
+      setSaving(true);
+      try {
+        await onUpdateInvoice(
+          updatedInvoice,
+          editingInvoice,
+          `Edited invoice ${updatedInvoice.invoiceNumber || updatedInvoice.id}`
+        );
+        setEditingInvoice(null);
+        setPatientId('');
+        setAppointmentId('');
+        setTreatmentId('');
+        setSelectedTreatmentIds([]);
+        setInitialPaid('');
+        setInitialMode('');
+        setInvoiceNotes('');
+        setShowNewInvoice(false);
+
+        setPreviewInvoiceId(updatedInvoice.id);
+        if (postAction === 'pdf') {
+          const pdfMod = await loadPdfGenerator();
+          await pdfMod.downloadInvoicePdf(updatedInvoice, existingTxns, settings);
+        } else if (postAction === 'print') {
+          setPendingPrintInvoiceId(updatedInvoice.id);
+        } else if (postAction === 'whatsapp') {
+          setShareInvoice({
+            invoice: updatedInvoice,
+            txns: existingTxns,
+            totalReceived: totalPaid,
+            pendingBalance: roundMoney(Math.max(0, grandTotal - totalPaid)),
+          });
+        } else if (postAction === 'email') {
+          setShareEmailInvoice({
+            invoice: updatedInvoice,
+            txns: existingTxns,
+            totalReceived: totalPaid,
+            pendingBalance: roundMoney(Math.max(0, grandTotal - totalPaid)),
+            gmailOpenState: null,
+          });
+        }
+      } catch (err: any) {
+        setError(err?.message || 'Could not update invoice in Google Sheets.');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    const paidNow = roundMoney(Number(initialPaid) || 0);
     if (paidNow < 0) {
       setError('Initial payment cannot be negative.');
       return;
     }
 
-    const now = new Date().toISOString();
+    const remainingBeforeNewPay = roundMoney(
+      Math.max(0, grandTotal - existingPaidForSelectedTreatments)
+    );
+    if (!allowOverpay && paidNow > 0 && isOverpayment(paidNow, remainingBeforeNewPay)) {
+      setConfirmOverpay({
+        kind: 'invoice',
+        postAction,
+        amount: paidNow,
+        remaining: remainingBeforeNewPay,
+      });
+      return;
+    }
+
     const prefix = (settings.invoicePrefix || 'INV').trim() || 'INV';
-    const invoiceId = generateId(prefix);
+    const existingNums = dataset.billing.flatMap((b) => [b.invoiceNumber, b.id]);
+    const invoiceId = generateSequentialInvoiceNumber(prefix, existingNums);
 
     const invoice: BillingRecord = {
       id: invoiceId,
@@ -436,8 +868,12 @@ export function BillingView({
       patientAge: patient.age,
       patientGender: patient.gender,
       appointmentId,
-      treatmentId,
-      treatmentName: cleanedItems.map((i) => i.name).join(', '),
+      treatmentId: effectiveTreatmentIds[0] || '',
+      treatmentIds: effectiveTreatmentIds,
+      invoiceType,
+      treatmentName: cleanedItems
+        .map((i) => (i.toothNumber ? `${i.name} (#${i.toothNumber})` : i.name))
+        .join(', '),
       items: cleanedItems,
       subtotal: totalsPreview.rawSubtotal,
       discountAmount: totalsPreview.invDisc,
@@ -450,6 +886,11 @@ export function BillingView({
       updatedAt: now,
     };
 
+    const singleLinkedTreatment =
+      effectiveTreatmentIds.length === 1
+        ? dataset.treatments.find((t) => t.id === effectiveTreatmentIds[0])
+        : undefined;
+
     const initialPayment: PaymentRecord | undefined =
       paidNow > 0
         ? {
@@ -459,8 +900,11 @@ export function BillingView({
             patientName: patient.name,
             amount: paidNow,
             paymentDate: billingDate || todayISO,
-            paymentMode: initialMode,
-            notes: paidNow >= grandTotal ? 'Full payment' : 'Advance / Partial payment',
+            paymentMode: normalizePaymentMode(initialMode),
+            treatmentId: singleLinkedTreatment?.id,
+            treatmentName: singleLinkedTreatment?.treatmentName,
+            notes:
+              paidNow >= remainingBeforeNewPay ? 'Full payment' : 'Advance / Partial payment',
             createdAt: now,
           }
         : undefined;
@@ -475,24 +919,38 @@ export function BillingView({
       setPatientId('');
       setAppointmentId('');
       setTreatmentId('');
+      setSelectedTreatmentIds([]);
       setInitialPaid('');
+      setInitialMode('');
       setInvoiceNotes('');
       invReqIdRef.current = generateRequestId();
       setShowNewInvoice(false);
 
-      const txns = initialPayment ? [initialPayment] : [];
+      const allTxns = getPaymentsForInvoice(
+        invoice,
+        initialPayment ? [...dashboard.uniquePayments, initialPayment] : dashboard.uniquePayments
+      );
+      const totalPaid = roundMoney(allTxns.reduce((s, p) => s + (Number(p.amount) || 0), 0));
       setPreviewInvoiceId(invoice.id);
       if (postAction === 'pdf') {
         const pdfMod = await loadPdfGenerator();
-        await pdfMod.downloadInvoicePdf(invoice, txns, settings);
+        await pdfMod.downloadInvoicePdf(invoice, allTxns, settings);
       } else if (postAction === 'print') {
         setPendingPrintInvoiceId(invoice.id);
       } else if (postAction === 'whatsapp') {
         setShareInvoice({
           invoice,
-          txns,
-          totalReceived: paidNow,
-          pendingBalance: Math.max(0, grandTotal - paidNow),
+          txns: allTxns,
+          totalReceived: totalPaid,
+          pendingBalance: roundMoney(Math.max(0, grandTotal - totalPaid)),
+        });
+      } else if (postAction === 'email') {
+        setShareEmailInvoice({
+          invoice,
+          txns: allTxns,
+          totalReceived: totalPaid,
+          pendingBalance: roundMoney(Math.max(0, grandTotal - totalPaid)),
+          gmailOpenState: null,
         });
       }
     } catch (err: any) {
@@ -507,17 +965,19 @@ export function BillingView({
     await saveInvoiceAndRun('preview');
   };
 
-  const handleAddInstallment = async (
-    e: React.FormEvent,
-    invoice: (typeof ledger.enriched)[number]
+  const submitInvoiceInstallment = async (
+    invoice: (typeof ledger.enriched)[number],
+    amt: number
   ) => {
-    e.preventDefault();
-    setError(null);
-    const amt = Number(payAmount);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      setError('Please enter a valid payment amount greater than 0.');
-      return;
-    }
+    const singleTreatmentId =
+      invoice.treatmentIds && invoice.treatmentIds.length === 1
+        ? invoice.treatmentIds[0]
+        : !invoice.treatmentIds?.length && invoice.treatmentId
+          ? invoice.treatmentId
+          : undefined;
+    const singleTr = singleTreatmentId
+      ? dataset.treatments.find((t) => t.id === singleTreatmentId)
+      : undefined;
 
     const payment: PaymentRecord = {
       id: generateId('PAY'),
@@ -526,7 +986,9 @@ export function BillingView({
       patientName: invoice.patientName,
       amount: amt,
       paymentDate: payDate || todayISO,
-      paymentMode: payMode,
+      paymentMode: normalizePaymentMode(payMode),
+      treatmentId: singleTr?.id,
+      treatmentName: singleTr?.treatmentName,
       notes: payNotes.trim(),
       createdAt: new Date().toISOString(),
     };
@@ -535,6 +997,7 @@ export function BillingView({
     try {
       await onAddPayment(payment, payReqIdRef.current);
       setPayAmount('');
+      setPayMode('');
       setPayNotes('');
       payReqIdRef.current = generateRequestId();
       setActivePayInvoiceId(null);
@@ -546,45 +1009,427 @@ export function BillingView({
     }
   };
 
+  const handleAddInstallment = async (
+    e: React.FormEvent,
+    invoice: (typeof ledger.enriched)[number]
+  ) => {
+    e.preventDefault();
+    setError(null);
+    const amt = roundMoney(Number(payAmount));
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setError('Please enter a valid payment amount greater than 0.');
+      return;
+    }
+
+    if (isOverpayment(amt, invoice.pendingBalance)) {
+      setConfirmOverpay({
+        kind: 'installment',
+        invoiceId: invoice.id,
+        amount: amt,
+        remaining: invoice.pendingBalance,
+      });
+      return;
+    }
+
+    await submitInvoiceInstallment(invoice, amt);
+  };
+
+  const handleQuickPaymentSubmit = async (params: {
+    payment: PaymentRecord;
+    requestId: string;
+    auditSummary: string;
+  }) => {
+    if (onRecordTreatmentPayment) {
+      await onRecordTreatmentPayment(params);
+    } else {
+      await onAddPayment(params.payment, params.requestId);
+    }
+  };
+
   return (
     <div className="space-y-5">
-      {/* Financial Summary Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">Total Billed</p>
-          <p className="mt-1 text-lg font-bold font-mono text-slate-900 tabular-nums">
-            {formatCurrency(ledger.totalBilled, currency)}
+      {/* Simple Payments Summary Strip (zero double counting, Advised excluded) */}
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+          <p className="text-xs font-medium text-amber-800">Total Outstanding Amount</p>
+          <p className="mt-1 text-xl font-bold font-mono text-amber-900 tabular-nums">
+            {formatCurrency(dashboard.totalOutstanding, currency)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-amber-700/90">
+            {dashboard.outstandingItems.length} outstanding item
+            {dashboard.outstandingItems.length === 1 ? '' : 's'} · Advised excluded
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">Total Collected</p>
-          <p className="mt-1 text-lg font-bold font-mono text-emerald-700 tabular-nums">
-            {formatCurrency(ledger.totalCollected, currency)}
+        <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4">
+          <p className="text-xs font-medium text-teal-800">Payments Received Today</p>
+          <p className="mt-1 text-xl font-bold font-mono text-teal-900 tabular-nums">
+            {formatCurrency(dashboard.receivedToday, currency)}
           </p>
+          <p className="mt-0.5 text-[11px] text-teal-700/90">{formatDisplayDate(todayISO)}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">Outstanding Balance</p>
-          <p className="mt-1 text-lg font-bold font-mono text-amber-700 tabular-nums">
-            {formatCurrency(ledger.totalPending, currency)}
+          <p className="text-xs font-medium text-slate-600">Total Collected</p>
+          <p className="mt-1 text-xl font-bold font-mono text-emerald-700 tabular-nums">
+            {formatCurrency(dashboard.totalCollected, currency)}
           </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">Today’s Collection</p>
-          <p className="mt-1 text-lg font-bold font-mono text-teal-700 tabular-nums">
-            {formatCurrency(ledger.todaysCollection, currency)}
-          </p>
-        </div>
-        <div className="col-span-2 lg:col-span-1 rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">Monthly Collection</p>
-          <p className="mt-1 text-lg font-bold font-mono text-slate-900 tabular-nums">
-            {formatCurrency(ledger.monthlyCollection, currency)}
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            This month: {formatCurrency(ledger.monthlyCollection, currency)}
           </p>
         </div>
       </section>
 
-      {/* Controls */}
+      {/* Simple 2-way View Switch + Generate Invoice */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 self-start">
+        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 self-start">
+          <button
+            type="button"
+            onClick={() => setActiveTab('payments')}
+            className={`min-h-[38px] rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              activeTab === 'payments'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Payments & Dues ({dashboard.outstandingItems.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('invoices')}
+            className={`min-h-[38px] rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              activeTab === 'invoices'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Invoices ({ledger.enriched.length})
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (showNewInvoice) {
+              setShowNewInvoice(false);
+            } else {
+              openPrefilledForm();
+            }
+          }}
+          className="inline-flex items-center justify-center gap-1.5 min-h-[42px] rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 whitespace-nowrap shrink-0"
+        >
+          <Plus className="h-4 w-4" />
+          <span>{showNewInvoice ? 'Close Invoice Builder' : 'Generate Invoice'}</span>
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+          {error}
+        </div>
+      )}
+
+      {/* PAYMENTS & DUES VIEW */}
+      {activeTab === 'payments' && !showNewInvoice && (
+        <div className="space-y-5">
+          <QuickPaymentPanel
+            patients={dataset.patients}
+            outstandingItems={dashboard.outstandingItems}
+            allItems={dashboard.items}
+            settings={settings}
+            preselectItem={quickPreselect}
+            onClearPreselect={() => setQuickPreselect(null)}
+            onRecordPayment={handleQuickPaymentSubmit}
+          />
+
+          {/* Outstanding Patient List */}
+          <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Outstanding Patient List</h2>
+                <p className="text-xs text-slate-500">
+                  Track balances per treatment and send gentle WhatsApp reminders.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 sm:flex-none sm:w-56">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={dueSearch}
+                    onChange={(e) => setDueSearch(e.target.value)}
+                    placeholder="Search patient or treatment..."
+                    className="w-full min-h-[38px] rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs"
+                  />
+                </div>
+                <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5">
+                  {(
+                    [
+                      ['outstanding', 'Due'],
+                      ['paid', 'Paid'],
+                      ['all', 'All'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setDueFilter(val)}
+                      className={`min-h-[34px] rounded-md px-2.5 py-1 text-xs font-medium ${
+                        dueFilter === val
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {filteredDueItems.length === 0 ? (
+              <div className="px-6 py-10 text-center">
+                <Wallet className="mx-auto h-7 w-7 text-slate-300" />
+                <p className="mt-2 text-sm font-semibold text-slate-700">
+                  {dueFilter === 'outstanding'
+                    ? 'No outstanding balances'
+                    : 'No matching payment records'}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Advised treatments stay hidden here until started or in progress.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                      <tr>
+                        <th className="py-2.5 px-4 font-semibold">Patient</th>
+                        <th className="py-2.5 px-4 font-semibold">Treatment</th>
+                        <th className="py-2.5 px-3 font-semibold">Tooth #</th>
+                        <th className="py-2.5 px-3 font-semibold text-right">Charges</th>
+                        <th className="py-2.5 px-3 font-semibold text-right">Paid</th>
+                        <th className="py-2.5 px-3 font-semibold text-right">Balance</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredDueItems.map((item) => {
+                        const reminderMsg = buildTreatmentPaymentReminderMessage({
+                          clinic: settings,
+                          patientName: item.patientName,
+                          treatmentName: item.treatmentName,
+                          toothNumber: item.toothNumber,
+                          remainingBalance: item.remainingBalance,
+                        });
+                        const smsMsg = buildPaymentSmsMessage({
+                          clinic: settings,
+                          patientName: item.patientName,
+                          treatmentName: item.treatmentName,
+                          toothNumber: item.toothNumber,
+                          pendingAmount: item.remainingBalance,
+                          invoiceId: item.kind === 'legacy-invoice' ? item.id : undefined,
+                        });
+                        return (
+                          <tr key={`${item.kind}-${item.id}`} className="hover:bg-slate-50/70">
+                            <td className="py-3 px-4">
+                              <p className="font-semibold text-slate-900">{item.patientName}</p>
+                              {item.patientPhone && (
+                                <p className="font-mono text-[11px] text-slate-500">
+                                  {item.patientPhone}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-3 px-4">
+                              <p className="font-medium text-slate-800">{item.treatmentName}</p>
+                              <p className="text-[11px] text-slate-500">{item.statusLabel}</p>
+                            </td>
+                            <td className="py-3 px-3 font-mono text-teal-800 font-semibold">
+                              {item.toothNumber ? `#${item.toothNumber}` : '—'}
+                            </td>
+                            <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-800">
+                              {formatCurrency(item.totalCharges, currency)}
+                            </td>
+                            <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-700 font-semibold">
+                              {formatCurrency(item.totalPaid, currency)}
+                            </td>
+                            <td className="py-3 px-3 text-right font-mono tabular-nums font-bold">
+                              <span
+                                className={
+                                  item.remainingBalance > 0
+                                    ? 'text-amber-700'
+                                    : 'text-emerald-700'
+                                }
+                              >
+                                {item.remainingBalance > 0
+                                  ? formatCurrency(item.remainingBalance, currency)
+                                  : 'Paid'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {item.remainingBalance > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setQuickPreselect({
+                                        patientId: item.patientId,
+                                        itemId: item.id,
+                                      })
+                                    }
+                                    className="rounded-lg bg-teal-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-teal-700 whitespace-nowrap"
+                                  >
+                                    Collect
+                                  </button>
+                                )}
+                                {item.remainingBalance > 0 && (
+                                  <PatientCommGroup
+                                    phone={item.patientPhone}
+                                    whatsappMessage={reminderMsg}
+                                    smsMessage={smsMsg}
+                                    whatsappTooltip="Send balance reminder on WhatsApp"
+                                    callTooltip="Call patient"
+                                    smsTooltip="Send balance reminder SMS"
+                                  />
+                                )}
+                                {item.treatmentId && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setInspectTreatmentId(item.treatmentId || null)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                                  >
+                                    <Stethoscope className="h-3 w-3" />
+                                    Visits
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openPrefilledForm({
+                                      patientId: item.patientId,
+                                      treatmentId: item.treatmentId,
+                                    })
+                                  }
+                                  className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap"
+                                >
+                                  Invoice
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Cards */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {filteredDueItems.map((item) => {
+                    const reminderMsg = buildTreatmentPaymentReminderMessage({
+                      clinic: settings,
+                      patientName: item.patientName,
+                      treatmentName: item.treatmentName,
+                      toothNumber: item.toothNumber,
+                      remainingBalance: item.remainingBalance,
+                    });
+                    const smsMsg = buildPaymentSmsMessage({
+                      clinic: settings,
+                      patientName: item.patientName,
+                      treatmentName: item.treatmentName,
+                      toothNumber: item.toothNumber,
+                      pendingAmount: item.remainingBalance,
+                      invoiceId: item.kind === 'legacy-invoice' ? item.id : undefined,
+                    });
+                    return (
+                      <div key={`${item.kind}-${item.id}`} className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-slate-900 truncate">
+                              {item.patientName}
+                            </p>
+                            <p className="text-xs text-slate-700">
+                              {item.treatmentName}
+                              {item.toothNumber ? (
+                                <span className="ml-1.5 font-mono font-bold text-teal-800">
+                                  #{item.toothNumber}
+                                </span>
+                              ) : null}
+                            </p>
+                          </div>
+                          <span
+                            className={`font-mono text-xs font-bold shrink-0 ${
+                              item.remainingBalance > 0 ? 'text-amber-700' : 'text-emerald-700'
+                            }`}
+                          >
+                            {item.remainingBalance > 0
+                              ? `Due ${formatCurrency(item.remainingBalance, currency)}`
+                              : 'Paid'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-mono text-slate-600">
+                          <span>Charges: {formatCurrency(item.totalCharges, currency)}</span>
+                          <span className="text-emerald-700">
+                            Paid: {formatCurrency(item.totalPaid, currency)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {item.remainingBalance > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setQuickPreselect({ patientId: item.patientId, itemId: item.id })
+                              }
+                              className="min-h-[36px] rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                            >
+                              Collect Payment
+                            </button>
+                          )}
+                          {item.remainingBalance > 0 && (
+                            <PatientCommGroup
+                              phone={item.patientPhone}
+                              whatsappMessage={reminderMsg}
+                              smsMessage={smsMsg}
+                              whatsappTooltip="Send balance reminder on WhatsApp"
+                              callTooltip="Call patient"
+                              smsTooltip="Send balance reminder SMS"
+                            />
+                          )}
+                          {item.treatmentId && (
+                            <button
+                              type="button"
+                              onClick={() => setInspectTreatmentId(item.treatmentId || null)}
+                              className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                            >
+                              Visits
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openPrefilledForm({
+                                patientId: item.patientId,
+                                treatmentId: item.treatmentId,
+                              })
+                            }
+                            className="min-h-[36px] rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800"
+                          >
+                            Invoice
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* INVOICES LIST FILTER STRIP */}
+      {activeTab === 'invoices' && !showNewInvoice && (
+        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 self-start w-fit">
           {(
             [
               ['all', `All (${ledger.enriched.length})`],
@@ -607,24 +1452,6 @@ export function BillingView({
             </button>
           ))}
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            if (showNewInvoice) setShowNewInvoice(false);
-            else openPrefilledForm();
-          }}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[42px] rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 whitespace-nowrap shrink-0"
-        >
-          <Plus className="h-4 w-4" />
-          <span>{showNewInvoice ? 'Close Invoice Builder' : 'Generate Invoice'}</span>
-        </button>
-      </div>
-
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-          {error}
-        </div>
       )}
 
       {/* Itemized Invoice Builder */}
@@ -633,21 +1460,48 @@ export function BillingView({
           onSubmit={handleCreateInvoice}
           className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-teal-600" />
-              <h2 className="text-sm font-bold text-slate-900">
-                Create Itemized Patient Invoice
-              </h2>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  {editingInvoice
+                    ? `Edit Invoice · ${editingInvoice.invoiceNumber || editingInvoice.id}`
+                    : 'Create Itemized Patient Invoice'}
+                </h2>
+                <p className="text-[11px] font-mono text-slate-500">
+                  Invoice #: <strong className="text-teal-800">{previewInvoiceNumber}</strong>
+                  {settings.clinicName ? ` · ${settings.clinicName}` : ''}
+                  {settings.ownerName ? ` · ${settings.ownerName}` : ''}
+                </p>
+              </div>
             </div>
             <button
               type="button"
-              onClick={() => setShowNewInvoice(false)}
+              onClick={() => {
+                setEditingInvoice(null);
+                setShowNewInvoice(false);
+              }}
               className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
+
+          {selectedPatient && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <span className="text-slate-500">Patient: </span>
+                <strong className="text-slate-900">{selectedPatient.name}</strong>
+                <span className="ml-2 font-mono text-teal-800 font-semibold">
+                  ID: {selectedPatient.id}
+                </span>
+              </div>
+              <span className="font-mono text-slate-600">
+                {selectedPatient.phone ? `Mobile: ${selectedPatient.phone}` : 'No mobile on file'}
+              </span>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
@@ -660,6 +1514,9 @@ export function BillingView({
                 onChange={(e) => {
                   setPatientId(e.target.value);
                   setAppointmentId('');
+                  setTreatmentId('');
+                  setSelectedTreatmentIds([]);
+                  setIncludeAdvisedInInvoice(false);
                 }}
                 className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
               >
@@ -724,12 +1581,119 @@ export function BillingView({
             </div>
           </div>
 
+          {/* Patient Treatments Picker (Treatment-wise or Consolidated Invoice) */}
+          {selectedPatient && (patientTreatmentsForInvoice.length > 0 || advisedTreatmentCountForPatient > 0) && (
+            <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-teal-900">
+                    Include Patient Treatments (Treatment-wise or Consolidated)
+                  </p>
+                  <p className="text-[11px] text-teal-800/80">
+                    Select one treatment or combine multiple treatments. Previously recorded
+                    payments will automatically appear on this invoice.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {advisedTreatmentCountForPatient > 0 && (
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includeAdvisedInInvoice}
+                        onChange={(e) => setIncludeAdvisedInInvoice(e.target.checked)}
+                        className="rounded border-slate-300 text-teal-600"
+                      />
+                      Show Advised ({advisedTreatmentCountForPatient})
+                    </label>
+                  )}
+                  {patientTreatmentsForInvoice.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={selectAllPatientTreatments}
+                      className="rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                    >
+                      Select All for Consolidated Invoice
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {patientTreatmentsForInvoice.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {patientTreatmentsForInvoice.map((tr) => {
+                    const checked = selectedTreatmentIds.includes(tr.id);
+                    const trEntry = dashboard.treatmentLedgerMap.get(tr.id);
+                    return (
+                      <label
+                        key={tr.id}
+                        className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${
+                          checked
+                            ? 'border-teal-500 bg-white shadow-xs'
+                            : 'border-slate-200 bg-white/70 hover:bg-white'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleInvoiceTreatment(tr.id)}
+                          className="mt-0.5 rounded border-slate-300 text-teal-600"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-900 truncate">
+                              {tr.treatmentName}
+                              {tr.toothNumber ? (
+                                <span className="ml-1 font-mono text-teal-800">
+                                  #{tr.toothNumber}
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="font-mono font-bold text-slate-900 shrink-0">
+                              {formatCurrency(tr.totalCost || 0, currency)}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 font-mono">
+                            {normalizeCoreTreatmentStatus(tr.status)}
+                            {trEntry && trEntry.totalPaid > 0
+                              ? ` · Paid: ${formatCurrency(trEntry.totalPaid, currency)} · Bal: ${formatCurrency(trEntry.remainingBalance, currency)}`
+                              : ''}
+                          </p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+
+              {!editingInvoice && existingPaymentsForSelectedTreatments.length > 0 && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] text-emerald-900 space-y-1">
+                  <p className="font-semibold">
+                    {existingPaymentsForSelectedTreatments.length} previously received payment
+                    {existingPaymentsForSelectedTreatments.length === 1 ? '' : 's'} will be included
+                    (Total Paid: {formatCurrency(existingPaidForSelectedTreatments, currency)}):
+                  </p>
+                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
+                    {existingPaymentsForSelectedTreatments.map((p) => (
+                      <span key={p.id}>
+                        {formatDisplayDate(p.paymentDate)} · {normalizePaymentMode(p.paymentMode)} ·{' '}
+                        {formatCurrency(p.amount, currency)}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Line Items */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                Treatment Line Items
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600">
+                  Treatment Line Items
+                </h3>
+                <VoiceLanguageToggle />
+              </div>
               <button
                 type="button"
                 onClick={() =>
@@ -758,7 +1722,7 @@ export function BillingView({
                   key={idx}
                   className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
                 >
-                  <div className="sm:col-span-4 space-y-1">
+                  <div className="sm:col-span-3 space-y-1">
                     <div className="flex items-center justify-between">
                       <label className="text-[11px] font-semibold text-slate-600">
                         Treatment / Item
@@ -781,17 +1745,40 @@ export function BillingView({
                         </select>
                       )}
                     </div>
-                    <input
-                      type="text"
-                      required
+                    <VoiceInputField
                       value={line.name}
-                      onChange={(e) => updateLineItem(idx, { name: e.target.value })}
-                      placeholder="e.g., Zirconia Crown #46"
-                      className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                    />
+                      onChangeValue={(next) => updateLineItem(idx, { name: next })}
+                      size="xs"
+                      label={`Line item ${idx + 1} description`}
+                    >
+                      {(ref) => (
+                        <input
+                          ref={ref}
+                          type="text"
+                          required
+                          value={line.name}
+                          onChange={(e) => updateLineItem(idx, { name: e.target.value })}
+                          placeholder="e.g., Zirconia Crown"
+                          className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white pl-3 pr-8 py-1.5 text-sm"
+                        />
+                      )}
+                    </VoiceInputField>
                   </div>
 
                   <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Tooth # (Opt)
+                    </label>
+                    <input
+                      type="text"
+                      value={line.toothNumber || ''}
+                      onChange={(e) => updateLineItem(idx, { toothNumber: e.target.value })}
+                      placeholder="e.g., 46"
+                      className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-1">
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                       Qty
                     </label>
@@ -802,7 +1789,7 @@ export function BillingView({
                       onChange={(e) =>
                         updateLineItem(idx, { quantity: Math.max(1, Number(e.target.value) || 1) })
                       }
-                      className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono"
+                      className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-mono"
                     />
                   </div>
 
@@ -903,49 +1890,72 @@ export function BillingView({
               </div>
             )}
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Payment Received Now ({currency})
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={initialPaid}
-                onChange={(e) => setInitialPaid(e.target.value)}
-                placeholder="0 (leave 0 for Pending)"
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
-            </div>
+            {editingInvoice ? (
+              <div className="sm:col-span-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 flex flex-col justify-center">
+                <span className="text-[11px] font-semibold text-sky-900">
+                  Existing Payments Preserved
+                </span>
+                <span className="text-xs font-mono text-sky-800">
+                  Paid so far: {formatCurrency(existingPaidForEditing, currency)} (use + Add Payment for installments)
+                </span>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Payment Received Now ({currency})
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={initialPaid}
+                    onChange={(e) => setInitialPaid(e.target.value)}
+                    placeholder="0 (leave 0 for Pending)"
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  />
+                </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Payment Mode
-              </label>
-              <select
-                value={initialMode}
-                onChange={(e) => setInitialMode(e.target.value as PaymentMode)}
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                {enabledModes.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Payment Mode (optional)
+                  </label>
+                  <select
+                    value={initialMode}
+                    onChange={(e) => setInitialMode(e.target.value)}
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">Not Specified</option>
+                    {SIMPLE_PAYMENT_MODES.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
             <div className="lg:col-span-7">
               <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
-              <input
-                type="text"
+              <VoiceInputField
                 value={invoiceNotes}
-                onChange={(e) => setInvoiceNotes(e.target.value)}
-                placeholder="Installment plan notes or billing remarks..."
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+                onChangeValue={setInvoiceNotes}
+                label="Invoice Notes"
+              >
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    type="text"
+                    value={invoiceNotes}
+                    onChange={(e) => setInvoiceNotes(e.target.value)}
+                    placeholder="Installment plan notes or billing remarks..."
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
 
             <div className="lg:col-span-5 rounded-xl border border-teal-200 bg-teal-50/50 p-3.5 space-y-1 text-xs font-mono">
@@ -969,6 +1979,24 @@ export function BillingView({
                 <span>Grand Total:</span>
                 <span>{formatCurrency(totalsPreview.grandTotal, currency)}</span>
               </div>
+              <div className="flex justify-between text-emerald-700">
+                <span>Amount Paid:</span>
+                <span>
+                  {formatCurrency(
+                    editingInvoice
+                      ? existingPaidForEditing
+                      : roundMoney(
+                          existingPaidForSelectedTreatments +
+                            Math.max(0, Number(initialPaid) || 0)
+                        ),
+                    currency
+                  )}
+                </span>
+              </div>
+              <div className="flex justify-between font-bold text-amber-700">
+                <span>Remaining Balance:</span>
+                <span>{formatCurrency(remainingBalancePreview, currency)}</span>
+              </div>
             </div>
           </div>
 
@@ -983,7 +2011,10 @@ export function BillingView({
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowNewInvoice(false)}
+                onClick={() => {
+                  setEditingInvoice(null);
+                  setShowNewInvoice(false);
+                }}
                 className="min-h-[42px] rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700"
               >
                 Cancel
@@ -994,7 +2025,11 @@ export function BillingView({
                 className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
               >
                 <Eye className="h-3.5 w-3.5" />
-                {saving ? 'Saving...' : 'Save & Preview'}
+                {saving
+                  ? 'Saving...'
+                  : editingInvoice
+                    ? 'Save Changes & Preview'
+                    : 'Save & Preview'}
               </button>
               <button
                 type="button"
@@ -1002,14 +2037,26 @@ export function BillingView({
                 title={
                   !selectedPatient
                     ? 'Select a patient first'
-                    : selectedPatientPhoneValidation.error || 'Save and send PDF via WhatsApp'
+                    : selectedPatientPhoneValidation.error || 'Save and share PDF via WhatsApp'
                 }
+                aria-label="Share invoice via WhatsApp"
                 onClick={() => saveInvoiceAndRun('whatsapp')}
-                className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg bg-[#16A34A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg bg-[#25D366] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1EBE5D] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <WhatsAppIcon className="h-3.5 w-3.5" />
-                <span>Send via WhatsApp</span>
+                <WhatsAppBrandIcon className="h-4 w-4" />
+                <span>WhatsApp</span>
               </button>
+              <EmailShareAction
+                size="md"
+                label="Email"
+                disabled={saving || !selectedPatient}
+                title={
+                  !selectedPatient
+                    ? 'Select a patient first'
+                    : 'Save and share invoice PDF via Email'
+                }
+                onClick={() => saveInvoiceAndRun('email')}
+              />
               <button
                 type="button"
                 disabled={saving}
@@ -1034,6 +2081,7 @@ export function BillingView({
       )}
 
       {/* Invoices List */}
+      {activeTab === 'invoices' && (
       <div className="space-y-3">
         {visibleInvoices.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
@@ -1117,27 +2165,65 @@ export function BillingView({
                     {(() => {
                       const valid = validatePatientWhatsAppPhone(inv.patientPhone);
                       return (
-                        <button
-                          type="button"
-                          disabled={!valid.valid}
-                          title={
-                            valid.valid
-                              ? `Send invoice PDF via WhatsApp to ${valid.e164}`
-                              : valid.error || 'Patient phone number required'
-                          }
-                          onClick={() =>
-                            setShareInvoice({
-                              invoice: inv,
-                              txns: inv.txns,
-                              totalReceived: inv.totalReceived,
-                              pendingBalance: inv.pendingBalance,
-                            })
-                          }
-                          className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#15803D] disabled:bg-slate-100 disabled:text-slate-400 disabled:border disabled:border-slate-200 disabled:cursor-not-allowed"
-                        >
-                          <WhatsAppIcon className="h-3.5 w-3.5" />
-                          <span>{valid.valid ? 'Send via WhatsApp' : 'No Patient Phone'}</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            disabled={!valid.valid}
+                            title={
+                              valid.valid
+                                ? `Share invoice PDF via WhatsApp (${valid.e164})`
+                                : valid.error || 'Patient phone number required'
+                            }
+                            aria-label={
+                              valid.valid
+                                ? `Share invoice via WhatsApp (${valid.e164})`
+                                : 'WhatsApp unavailable: patient phone required'
+                            }
+                            onClick={() =>
+                              setShareInvoice({
+                                invoice: inv,
+                                txns: inv.txns,
+                                totalReceived: inv.totalReceived,
+                                pendingBalance: inv.pendingBalance,
+                              })
+                            }
+                            className="inline-flex items-center justify-center h-9 w-9 min-h-[38px] min-w-[38px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg bg-[#25D366] text-white hover:bg-[#1EBE5D] disabled:bg-slate-100 disabled:text-slate-300 disabled:border disabled:border-slate-200 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <WhatsAppBrandIcon className="h-4 w-4" />
+                          </button>
+                          <EmailShareAction
+                            iconOnly
+                            title="Send invoice by Email (downloads PDF & opens Gmail)"
+                            onClick={() => {
+                              const invNum = inv.invoiceNumber || inv.id;
+                              const recipient =
+                                dataset.patients.find((p) => p.id === inv.patientId)?.email || '';
+                              const subject = buildInvoiceEmailSubject(settings, invNum);
+                              const body = buildInvoiceEmailBody({
+                                clinic: settings,
+                                patientName: inv.patientName,
+                                invoiceNumber: invNum,
+                                invoiceDate: inv.billingDate,
+                                totalAmount: inv.totalAmount,
+                                amountPaid: inv.totalReceived,
+                                balanceDue: inv.pendingBalance,
+                              });
+                              const gmailUrl = buildGmailComposeUrl({
+                                to: recipient,
+                                subject,
+                                body,
+                              });
+                              const opened = openGmailComposeTab(gmailUrl);
+                              setShareEmailInvoice({
+                                invoice: inv,
+                                txns: inv.txns,
+                                totalReceived: inv.totalReceived,
+                                pendingBalance: inv.pendingBalance,
+                                gmailOpenState: opened ? 'opened' : 'blocked',
+                              });
+                            }}
+                          />
+                        </>
                       );
                     })()}
                     <button
@@ -1152,6 +2238,16 @@ export function BillingView({
                       <Download className="h-3.5 w-3.5" />
                       Download PDF
                     </button>
+                    {onUpdateInvoice && (
+                      <button
+                        type="button"
+                        onClick={() => openEditInvoice(inv)}
+                        className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Edit
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1177,18 +2273,26 @@ export function BillingView({
                         >
                           + Add Payment
                         </button>
-                        <WhatsAppAction
+                        <PatientCommGroup
                           phone={inv.patientPhone}
-                          label="Remind"
-                          message={buildPaymentReminderMessage({
+                          whatsappMessage={buildPaymentReminderMessage({
                             clinic: settings,
                             patientName: inv.patientName,
                             treatmentName: inv.treatmentName,
                             pendingAmount: inv.pendingBalance,
                             invoiceId: inv.invoiceNumber || inv.id,
                           })}
+                          smsMessage={buildPaymentSmsMessage({
+                            clinic: settings,
+                            patientName: inv.patientName,
+                            treatmentName: inv.treatmentName,
+                            pendingAmount: inv.pendingBalance,
+                            invoiceId: inv.invoiceNumber || inv.id,
+                          })}
+                          whatsappTooltip="Send payment reminder on WhatsApp"
+                          callTooltip="Call patient"
+                          smsTooltip="Send payment reminder SMS"
                         />
-                        <CallNowAction phone={inv.patientPhone} label="Call" />
                       </>
                     )}
                     <button
@@ -1212,9 +2316,12 @@ export function BillingView({
                     onSubmit={(e) => handleAddInstallment(e, inv)}
                     className="border-t border-slate-200 bg-teal-50/40 px-4 sm:px-5 py-4 space-y-3"
                   >
-                    <p className="text-xs font-semibold text-teal-900">
-                      Record Payment for {inv.invoiceNumber || inv.id}
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-teal-900">
+                        Record Payment for {inv.invoiceNumber || inv.id}
+                      </p>
+                      <VoiceLanguageToggle />
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-700 mb-1">
@@ -1232,14 +2339,15 @@ export function BillingView({
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                          Payment Mode
+                          Payment Mode (optional)
                         </label>
                         <select
                           value={payMode}
-                          onChange={(e) => setPayMode(e.target.value as PaymentMode)}
+                          onChange={(e) => setPayMode(e.target.value)}
                           className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
                         >
-                          {enabledModes.map((m) => (
+                          <option value="">Not Specified</option>
+                          {SIMPLE_PAYMENT_MODES.map((m) => (
                             <option key={m} value={m}>
                               {m}
                             </option>
@@ -1262,13 +2370,23 @@ export function BillingView({
                         <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                           Notes
                         </label>
-                        <input
-                          type="text"
+                        <VoiceInputField
                           value={payNotes}
-                          onChange={(e) => setPayNotes(e.target.value)}
-                          placeholder="UPI ref / receipt note"
-                          className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                        />
+                          onChangeValue={setPayNotes}
+                          size="xs"
+                          label="Payment Reference / Note"
+                        >
+                          {(ref) => (
+                            <input
+                              ref={ref}
+                              type="text"
+                              value={payNotes}
+                              onChange={(e) => setPayNotes(e.target.value)}
+                              placeholder="UPI ref / receipt note"
+                              className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white pl-3 pr-8 py-1.5 text-sm"
+                            />
+                          )}
+                        </VoiceInputField>
                       </div>
                     </div>
                     <div className="flex justify-end gap-2">
@@ -1372,6 +2490,7 @@ export function BillingView({
           onShowAll={() => setVisibleCount(visibleInvoices.length)}
         />
       </div>
+      )}
 
       {/* A4 Invoice Print & PDF Preview Modal */}
       {previewInvoice && (
@@ -1396,29 +2515,79 @@ export function BillingView({
                 {(() => {
                   const valid = validatePatientWhatsAppPhone(previewInvoice.patientPhone);
                   return (
-                    <button
-                      type="button"
-                      disabled={!valid.valid}
-                      title={
-                        valid.valid
-                          ? `Send invoice PDF via WhatsApp to ${valid.e164}`
-                          : valid.error || 'Patient phone number required'
-                      }
-                      onClick={() =>
-                        setShareInvoice({
-                          invoice: previewInvoice,
-                          txns: previewInvoice.txns,
-                          totalReceived: previewInvoice.totalReceived,
-                          pendingBalance: previewInvoice.pendingBalance,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-[#16A34A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#15803D] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed"
-                    >
-                      <WhatsAppIcon className="h-3.5 w-3.5" />
-                      <span>{valid.valid ? 'Send via WhatsApp' : 'Patient Phone Required'}</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={!valid.valid}
+                        title={
+                          valid.valid
+                            ? `Share invoice PDF via WhatsApp (${valid.e164})`
+                            : valid.error || 'Patient phone number required'
+                        }
+                        aria-label="Share invoice via WhatsApp"
+                        onClick={() =>
+                          setShareInvoice({
+                            invoice: previewInvoice,
+                            txns: previewInvoice.txns,
+                            totalReceived: previewInvoice.totalReceived,
+                            pendingBalance: previewInvoice.pendingBalance,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1EBE5D] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed"
+                      >
+                        <WhatsAppBrandIcon className="h-4 w-4" />
+                        <span>{valid.valid ? 'WhatsApp' : 'No Phone'}</span>
+                      </button>
+                      <EmailShareAction
+                        label="Email"
+                        title="Send invoice by Email (downloads PDF & opens Gmail)"
+                        onClick={() => {
+                          const invNum = previewInvoice.invoiceNumber || previewInvoice.id;
+                          const recipient =
+                            dataset.patients.find((p) => p.id === previewInvoice.patientId)
+                              ?.email || '';
+                          const subject = buildInvoiceEmailSubject(settings, invNum);
+                          const body = buildInvoiceEmailBody({
+                            clinic: settings,
+                            patientName: previewInvoice.patientName,
+                            invoiceNumber: invNum,
+                            invoiceDate: previewInvoice.billingDate,
+                            totalAmount: previewInvoice.totalAmount,
+                            amountPaid: previewInvoice.totalReceived,
+                            balanceDue: previewInvoice.pendingBalance,
+                          });
+                          const gmailUrl = buildGmailComposeUrl({
+                            to: recipient,
+                            subject,
+                            body,
+                          });
+                          const opened = openGmailComposeTab(gmailUrl);
+                          setShareEmailInvoice({
+                            invoice: previewInvoice,
+                            txns: previewInvoice.txns,
+                            totalReceived: previewInvoice.totalReceived,
+                            pendingBalance: previewInvoice.pendingBalance,
+                            gmailOpenState: opened ? 'opened' : 'blocked',
+                          });
+                        }}
+                      />
+                    </>
                   );
                 })()}
+                {onUpdateInvoice && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = previewInvoice;
+                      setPreviewInvoiceId(null);
+                      openEditInvoice(target);
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    Edit Invoice
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -1523,7 +2692,14 @@ export function BillingView({
                     <tbody className="divide-y divide-slate-200">
                       {previewInvoice.items.map((item, idx) => (
                         <tr key={idx}>
-                          <td className="py-2 px-3 font-medium text-slate-900">{item.name}</td>
+                          <td className="py-2 px-3 font-medium text-slate-900">
+                            {item.name}
+                            {item.toothNumber && !item.name.includes(item.toothNumber) && (
+                              <span className="ml-1.5 font-mono text-[11px] font-semibold text-teal-800">
+                                (Tooth {item.toothNumber})
+                              </span>
+                            )}
+                          </td>
                           <td className="py-2 px-3 text-right font-mono">{item.quantity}</td>
                           <td className="py-2 px-3 text-right font-mono">
                             {formatCurrency(item.unitPrice, currency)}
@@ -1805,6 +2981,115 @@ export function BillingView({
           }
         />
       )}
+      {/* Email Invoice PDF Sharing Modal */}
+      {shareEmailInvoice && (
+        <EmailPdfShareModal
+          open={Boolean(shareEmailInvoice)}
+          onClose={() => setShareEmailInvoice(null)}
+          documentKind="invoice"
+          documentId={shareEmailInvoice.invoice.invoiceNumber || shareEmailInvoice.invoice.id}
+          documentLabel={`Invoice #${shareEmailInvoice.invoice.invoiceNumber || shareEmailInvoice.invoice.id}`}
+          patientId={shareEmailInvoice.invoice.patientId}
+          patientName={shareEmailInvoice.invoice.patientName}
+          patientEmail={
+            dataset.patients.find((p) => p.id === shareEmailInvoice.invoice.patientId)?.email || ''
+          }
+          defaultSubject={buildInvoiceEmailSubject(
+            settings,
+            shareEmailInvoice.invoice.invoiceNumber || shareEmailInvoice.invoice.id
+          )}
+          defaultMessage={buildInvoiceEmailBody({
+            clinic: settings,
+            patientName: shareEmailInvoice.invoice.patientName,
+            invoiceNumber: shareEmailInvoice.invoice.invoiceNumber || shareEmailInvoice.invoice.id,
+            invoiceDate: shareEmailInvoice.invoice.billingDate,
+            totalAmount: shareEmailInvoice.invoice.totalAmount,
+            amountPaid: shareEmailInvoice.totalReceived,
+            balanceDue: shareEmailInvoice.pendingBalance,
+          })}
+          spreadsheetId={settings.spreadsheetId}
+          autoDownloadOnOpen
+          initialGmailOpenState={shareEmailInvoice.gmailOpenState}
+          generatePdfFile={() =>
+            loadPdfGenerator().then((m) =>
+              m.buildInvoicePdfFile(shareEmailInvoice.invoice, shareEmailInvoice.txns, settings)
+            )
+          }
+        />
+      )}
+      {/* Treatment Visits & Payments Modal (opened from Outstanding Patient List) */}
+      {inspectedTreatmentEntry && onUpdateTreatment && onRecordTreatmentPayment && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-3 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Treatment Visits and Payments"
+        >
+          <div className="w-full max-w-3xl rounded-2xl bg-slate-50 shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {inspectedTreatmentEntry.treatment.treatmentName} ·{' '}
+                  {inspectedTreatmentEntry.patientName}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Add visits, collect payments, or download receipts.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectTreatmentId(null)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                aria-label="Close treatment details"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4 sm:p-5 max-h-[82dvh] overflow-y-auto">
+              <TreatmentCard
+                entry={inspectedTreatmentEntry}
+                settings={settings}
+                defaultExpanded
+                onUpdateTreatment={onUpdateTreatment}
+                onRecordTreatmentPayment={onRecordTreatmentPayment}
+                onGeneratePrescription={onGeneratePrescription}
+                onGenerateInvoice={(pid, aid, tid) => {
+                  setInspectTreatmentId(null);
+                  openPrefilledForm({ patientId: pid, appointmentId: aid, treatmentId: tid });
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Overpayment Confirmation Dialog */}
+      <ConfirmDialog
+        open={Boolean(confirmOverpay)}
+        title="Confirm Overpayment?"
+        description={
+          confirmOverpay
+            ? `The entered amount (${formatCurrency(confirmOverpay.amount, currency)}) exceeds the remaining balance (${formatCurrency(confirmOverpay.remaining, currency)}). Do you still want to record this payment?`
+            : ''
+        }
+        confirmLabel="Yes, Record Payment"
+        cancelLabel="Cancel"
+        busy={saving}
+        onCancel={() => setConfirmOverpay(null)}
+        onConfirm={async () => {
+          const pending = confirmOverpay;
+          setConfirmOverpay(null);
+          if (!pending) return;
+          if (pending.kind === 'invoice') {
+            await saveInvoiceAndRun(pending.postAction, true);
+          } else {
+            const target = ledger.enriched.find((inv) => inv.id === pending.invoiceId);
+            if (target) {
+              await submitInvoiceInstallment(target, pending.amount);
+            }
+          }
+        }}
+      />
     </div>
   );
 }

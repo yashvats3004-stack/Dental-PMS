@@ -24,8 +24,8 @@ export default defineConfig(() => {
           name: 'DentFlow PMS',
           short_name: 'DentFlow',
           description: 'Cross-platform Google Drive & Sheets Dental Practice Management Software.',
-          theme_color: '#0D9488',
-          background_color: '#F5F8FA',
+          theme_color: '#0F766E',
+          background_color: '#FFFFFF',
           display: 'standalone',
           orientation: 'any',
           scope: '/',
@@ -62,6 +62,12 @@ export default defineConfig(() => {
         workbox: {
           cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: [
+            '**/exceljs*.js',
+            '**/html2canvas*.js',
+            '**/jspdf*.js',
+            '**/dentflow_clinic_hero_*.jpg',
+          ],
           navigateFallbackDenylist: [
             /^\/api\//,
             /^\/__/,
@@ -112,6 +118,34 @@ export default defineConfig(() => {
               },
             },
             {
+              urlPattern: /^\/assets\/(?:exceljs|html2canvas|jspdf).*\.(?:js)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'lazy-export-chunks',
+                expiration: {
+                  maxEntries: 8,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
+              urlPattern: /^\/assets\/dentflow_clinic_hero_.*\.jpg$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'landing-media-cache',
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
               urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
@@ -142,8 +176,9 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const rootDir = import.meta.dirname ?? process.cwd();
+          const distDir = path.resolve(rootDir, 'dist');
+          const srcAssets = path.resolve(rootDir, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -153,7 +188,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname ?? process.cwd(), '.'),
       },
     },
     build: {

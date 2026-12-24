@@ -53,32 +53,47 @@ export function ReportsView({ dataset }: ReportsViewProps) {
   const report = useMemo(() => {
     const monthPrefix = todayISO.slice(0, 7);
 
-    const dailyCollection = dataset.payments
-      .filter((p) => p.paymentDate === todayISO)
-      .reduce((s, p) => s + p.amount, 0);
+    const dailyCollection =
+      Math.round(
+        dataset.payments
+          .filter((p) => (p.paymentDate || '').slice(0, 10) === todayISO)
+          .reduce((s, p) => s + (Number(p.amount) || 0), 0) * 100
+      ) / 100;
 
-    const monthlyCollection = dataset.payments
-      .filter((p) => p.paymentDate.startsWith(monthPrefix))
-      .reduce((s, p) => s + p.amount, 0);
+    const monthlyCollection =
+      Math.round(
+        dataset.payments
+          .filter((p) => (p.paymentDate || '').startsWith(monthPrefix))
+          .reduce((s, p) => s + (Number(p.amount) || 0), 0) * 100
+      ) / 100;
 
     const rangePayments = dataset.payments.filter((p) => inRange(p.paymentDate));
-    const rangeCollection = rangePayments.reduce((s, p) => s + p.amount, 0);
+    const rangeCollection =
+      Math.round(rangePayments.reduce((s, p) => s + (Number(p.amount) || 0), 0) * 100) / 100;
 
     const rangeInvoices = dataset.billing.filter((b) => inRange(b.billingDate));
-    const totalBilled = rangeInvoices.reduce((s, b) => s + b.totalAmount, 0);
+    const totalBilled =
+      Math.round(rangeInvoices.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0) * 100) / 100;
 
     const paidByInvoice = new Map<string, number>();
     for (const p of dataset.payments) {
-      paidByInvoice.set(p.invoiceId, (paidByInvoice.get(p.invoiceId) || 0) + p.amount);
+      paidByInvoice.set(
+        p.invoiceId,
+        Math.round(((paidByInvoice.get(p.invoiceId) || 0) + (Number(p.amount) || 0)) * 100) / 100
+      );
     }
-    const pendingPayments = rangeInvoices.reduce((s, inv) => {
-      const paid = paidByInvoice.get(inv.id) || 0;
-      return s + Math.max(0, inv.totalAmount - paid);
-    }, 0);
+    const pendingPayments =
+      Math.round(
+        rangeInvoices.reduce((s, inv) => {
+          const paid = paidByInvoice.get(inv.id) || 0;
+          return s + Math.max(0, (Number(inv.totalAmount) || 0) - paid);
+        }, 0) * 100
+      ) / 100;
 
     const rangeExpenses = dataset.expenses.filter((e) => inRange(e.expenseDate));
-    const totalExpenses = rangeExpenses.reduce((s, e) => s + e.amount, 0);
-    const netCollection = rangeCollection - totalExpenses;
+    const totalExpenses =
+      Math.round(rangeExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0) * 100) / 100;
+    const netCollection = Math.round((rangeCollection - totalExpenses) * 100) / 100;
 
     const rangePatients = dataset.patients.filter((p) => inRange(p.createdAt));
     const newPatients = rangePatients.filter((p) => p.patientType === 'New').length;

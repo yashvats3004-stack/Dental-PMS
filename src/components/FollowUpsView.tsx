@@ -1,7 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { BellRing, Plus, X } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
-import { CallNowAction, WhatsAppAction } from './WhatsAppAction';
+import { PatientCommGroup } from './WhatsAppAction';
+import { VoiceInputField, VoiceLanguageToggle } from './VoiceInputButton';
+import { buildFollowUpSmsMessage } from '../lib/communication';
 import {
   addDaysISO,
   buildFollowUpReminderMessage,
@@ -261,19 +263,28 @@ export function FollowUpsView({
                   <option value="Cancelled">Cancelled</option>
                 </select>
 
-                {/* Clicking Remind opens WhatsApp directly without creating any duplicate appointment */}
-                <WhatsAppAction
+                {/* Opens WhatsApp, Dialer, or SMS without creating any duplicate appointment */}
+                <PatientCommGroup
                   phone={item.patientPhone}
-                  label="Remind"
-                  message={buildFollowUpReminderMessage({
+                  whatsappMessage={buildFollowUpReminderMessage({
+                    clinic: dataset.settings,
+                    patientName: item.patientName,
+                    treatment: item.treatment,
+                    followUpDate: item.followUpDate,
+                    preferredTime: item.preferredTime,
+                    doctorName: dataset.settings.ownerName,
+                  })}
+                  smsMessage={buildFollowUpSmsMessage({
                     clinic: dataset.settings,
                     patientName: item.patientName,
                     treatment: item.treatment,
                     followUpDate: item.followUpDate,
                     preferredTime: item.preferredTime,
                   })}
+                  whatsappTooltip="Send follow-up reminder on WhatsApp"
+                  callTooltip="Call patient"
+                  smsTooltip="Send follow-up reminder SMS"
                 />
-                <CallNowAction phone={item.patientPhone} label="Call Now" />
               </div>
             </div>
           ))}
@@ -327,13 +338,16 @@ export function FollowUpsView({
               <BellRing className="h-4 w-4 text-teal-600" />
               <h2 className="text-sm font-bold text-slate-900">Schedule Follow-up</h2>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAdd(false)}
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-2">
+              <VoiceLanguageToggle />
+              <button
+                type="button"
+                onClick={() => setShowAdd(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           {error && (
@@ -389,24 +403,42 @@ export function FollowUpsView({
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1">Treatment</label>
-              <input
-                type="text"
+              <VoiceInputField
                 value={treatment}
-                onChange={(e) => setTreatment(e.target.value)}
-                placeholder="e.g., Suture removal, Crown cementation, RCT obturation"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+                onChangeValue={setTreatment}
+                label="Follow-up Treatment"
+              >
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    type="text"
+                    value={treatment}
+                    onChange={(e) => setTreatment(e.target.value)}
+                    placeholder="e.g., Suture removal, Crown cementation, RCT obturation"
+                    className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
-              <input
-                type="text"
+              <VoiceInputField
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Lab crown arrival check, post-op checkup..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+                onChangeValue={setNotes}
+                label="Follow-up Notes"
+              >
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Lab crown arrival check, post-op checkup..."
+                    className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
           </div>
 

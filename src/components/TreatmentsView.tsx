@@ -11,7 +11,14 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { LoadMoreBar } from './LoadMoreBar';
+import { TreatmentCard } from './TreatmentCard';
+import { VoiceInputField, VoiceLanguageToggle } from './VoiceInputButton';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import {
+  TREATMENT_STATUS_LIST,
+  buildPaymentsDashboard,
+  normalizeCoreTreatmentStatus,
+} from '../lib/treatmentLedger';
 import {
   formatCurrency,
   formatDisplayDate,
@@ -23,8 +30,10 @@ import type {
   BillingRecord,
   ClinicDataset,
   FollowUpRecord,
+  PaymentRecord,
   TreatmentCatalogItem,
   TreatmentRecord,
+  TreatmentStatus,
 } from '../types/pms';
 
 interface TreatmentsViewProps {
@@ -34,6 +43,18 @@ interface TreatmentsViewProps {
     billing?: BillingRecord;
     followUp?: FollowUpRecord;
     requestId: string;
+  }) => Promise<void>;
+  onUpdateTreatment: (
+    updated: TreatmentRecord,
+    previous: TreatmentRecord,
+    summary: string
+  ) => Promise<void>;
+  onRecordTreatmentPayment: (params: {
+    payment: PaymentRecord;
+    updatedTreatment?: TreatmentRecord;
+    previousTreatment?: TreatmentRecord;
+    requestId: string;
+    auditSummary: string;
   }) => Promise<void>;
   onCreateCatalogItem: (item: TreatmentCatalogItem, requestId: string) => Promise<void>;
   onUpdateCatalogItem: (
@@ -49,6 +70,8 @@ interface TreatmentsViewProps {
 export function TreatmentsView({
   dataset,
   onCreateTreatment,
+  onUpdateTreatment,
+  onRecordTreatmentPayment,
   onCreateCatalogItem,
   onUpdateCatalogItem,
   onDeleteCatalogItem,
@@ -60,6 +83,7 @@ export function TreatmentsView({
   // --- Patient Treatment Records State ---
   const [showAdd, setShowAdd] = useState(false);
   const [patientFilter, setPatientFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'All' | TreatmentStatus>('All');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 180);
   const [visibleCount, setVisibleCount] = useState(35);
@@ -70,11 +94,11 @@ export function TreatmentsView({
   const [treatmentName, setTreatmentName] = useState('');
   const [toothNumber, setToothNumber] = useState('');
   const [treatmentDate, setTreatmentDate] = useState(getTodayISO());
+  const [treatmentStatus, setTreatmentStatus] = useState<TreatmentStatus>('Advised');
   const [details, setDetails] = useState('');
   const [totalCost, setTotalCost] = useState('');
   const [notes, setNotes] = useState('');
   const [nextFollowUpDate, setNextFollowUpDate] = useState('');
-  const [alsoCreateInvoice, setAlsoCreateInvoice] = useState(true);
   const [alsoCreateFollowUp, setAlsoCreateFollowUp] = useState(true);
 
   const [saving, setSaving] = useState(false);
@@ -103,9 +127,14 @@ export function TreatmentsView({
     [dataset.appointments, patientId]
   );
 
+  const paymentsSummary = useMemo(
+    () => buildPaymentsDashboard(dataset, getTodayISO()),
+    [dataset]
+  );
+
   useEffect(() => {
     setVisibleCount(35);
-  }, [debouncedSearch, patientFilter]);
+  }, [debouncedSearch, patientFilter, statusFilter]);
 
   const filtered = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
@@ -113,6 +142,8 @@ export function TreatmentsView({
       .sort((a, b) => (b.treatmentDate || '').localeCompare(a.treatmentDate || ''))
       .filter((t) => {
         if (patientFilter && t.patientId !== patientFilter) return false;
+        const st = normalizeCoreTreatmentStatus(t.status);
+        if (statusFilter !== 'All' && st !== statusFilter) return false;
         if (!q) return true;
         return (
           t.treatmentName.toLowerCase().includes(q) ||
@@ -121,7 +152,7 @@ export function TreatmentsView({
           t.details.toLowerCase().includes(q)
         );
       });
-  }, [dataset.treatments, patientFilter, debouncedSearch]);
+  }, [dataset.treatments, patientFilter, statusFilter, debouncedSearch]);
 
   const visibleTreatments = useMemo(
     () => filtered.slice(0, visibleCount),
@@ -169,48 +200,11 @@ export function TreatmentsView({
       notes: notes.trim(),
       nextFollowUpDate: nextFollowUpDate || '',
       appointmentId: appointmentId || '',
+      status: treatmentStatus,
+      visits: [],
       createdAt: now,
       updatedAt: now,
     };
-
-    const billing: BillingRecord | undefined =
-      alsoCreateInvoice && numericCost > 0
-        ? {
-            id: generateId(dataset.settings.invoicePrefix || 'INV'),
-            invoiceNumber: generateId(dataset.settings.invoicePrefix || 'INV'),
-            patientId: patient.id,
-            patientName: patient.name,
-            patientPhone: patient.phone,
-            patientAge: patient.age,
-            patientGender: patient.gender,
-            appointmentId: appointmentId || '',
-            treatmentId,
-            treatmentName: treatment.toothNumber
-              ? `${treatment.treatmentName} (Tooth #${treatment.toothNumber})`
-              : treatment.treatmentName,
-            items: [
-              {
-                name: treatment.toothNumber
-                  ? `${treatment.treatmentName} (Tooth #${treatment.toothNumber})`
-                  : treatment.treatmentName,
-                quantity: 1,
-                unitPrice: numericCost,
-                discount: 0,
-                taxRate: 0,
-                total: numericCost,
-              },
-            ],
-            subtotal: numericCost,
-            discountAmount: 0,
-            taxRate: 0,
-            taxAmount: 0,
-            totalAmount: numericCost,
-            billingDate: treatment.treatmentDate,
-            notes: treatment.notes,
-            createdAt: now,
-            updatedAt: now,
-          }
-        : undefined;
 
     const followUp: FollowUpRecord | undefined =
       alsoCreateFollowUp && nextFollowUpDate
@@ -234,7 +228,6 @@ export function TreatmentsView({
     try {
       await onCreateTreatment({
         treatment,
-        billing,
         followUp,
         requestId: reqIdRef.current,
       });
@@ -242,6 +235,7 @@ export function TreatmentsView({
       setAppointmentId('');
       setTreatmentName('');
       setToothNumber('');
+      setTreatmentStatus('Advised');
       setDetails('');
       setTotalCost('');
       setNotes('');
@@ -416,6 +410,19 @@ export function TreatmentsView({
                 </option>
               ))}
             </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'All' | TreatmentStatus)}
+              aria-label="Filter by treatment status"
+              className="w-full sm:w-auto min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+            >
+              <option value="All">All statuses</option>
+              {TREATMENT_STATUS_LIST.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
           </div>
 
           {showAdd && (
@@ -505,27 +512,37 @@ export function TreatmentsView({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Treatment Name <span className="text-rose-600">*</span>
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={treatmentName}
-                    onChange={(e) => setTreatmentName(e.target.value)}
-                    placeholder="e.g., Root Canal Treatment"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  <VoiceInputField value={treatmentName} onChangeValue={setTreatmentName} label="Treatment name">
+                    {(ref) => (
+                      <input
+                        ref={ref}
+                        type="text"
+                        required
+                        value={treatmentName}
+                        onChange={(e) => setTreatmentName(e.target.value)}
+                        placeholder="e.g., Root Canal Treatment"
+                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Tooth Number (FDI)
                   </label>
-                  <input
-                    type="text"
-                    value={toothNumber}
-                    onChange={(e) => setToothNumber(e.target.value)}
-                    placeholder="e.g., 46"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-                  />
+                  <VoiceInputField value={toothNumber} onChangeValue={setToothNumber} label="Tooth number">
+                    {(ref) => (
+                      <input
+                        ref={ref}
+                        type="text"
+                        value={toothNumber}
+                        onChange={(e) => setToothNumber(e.target.value)}
+                        placeholder="e.g., 46"
+                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm font-mono"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
 
                 <div>
@@ -558,6 +575,23 @@ export function TreatmentsView({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Treatment Status
+                  </label>
+                  <select
+                    value={treatmentStatus}
+                    onChange={(e) => setTreatmentStatus(e.target.value as TreatmentStatus)}
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold"
+                  >
+                    {TREATMENT_STATUS_LIST.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Next Follow-up Date
                   </label>
                   <input
@@ -572,39 +606,48 @@ export function TreatmentsView({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Clinical Notes
                   </label>
-                  <input
-                    type="text"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Anesthesia, post-op advice..."
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  <VoiceInputField value={notes} onChangeValue={setNotes} label="Clinical notes">
+                    {(ref) => (
+                      <input
+                        ref={ref}
+                        type="text"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder="Anesthesia, post-op advice..."
+                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
 
                 <div className="sm:col-span-2 lg:col-span-4">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Treatment Details
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={details}
-                    onChange={(e) => setDetails(e.target.value)}
-                    placeholder="Procedure steps, materials used, working length, shade selected..."
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Treatment Details
+                    </label>
+                    <VoiceLanguageToggle />
+                  </div>
+                  <VoiceInputField value={details} onChangeValue={setDetails} multiline label="Treatment details">
+                    {(ref) => (
+                      <textarea
+                        ref={ref}
+                        rows={2}
+                        value={details}
+                        onChange={(e) => setDetails(e.target.value)}
+                        placeholder="Procedure steps, materials used, working length, shade selected..."
+                        className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-5 pt-1 text-xs text-slate-700">
-                <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={alsoCreateInvoice}
-                    onChange={(e) => setAlsoCreateInvoice(e.target.checked)}
-                    className="rounded border-slate-300 text-teal-600 focus:ring-teal-600"
-                  />
-                  <span>Create unpaid Billing invoice automatically (when cost &gt; 0)</span>
-                </label>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-slate-700">
+                <p className="text-amber-800 font-medium">
+                  {treatmentStatus === 'Advised'
+                    ? 'Advised treatments do NOT create a payment due until started.'
+                    : 'Track visits, payments, and receipts directly on the treatment card below.'}
+                </p>
                 <label className="inline-flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -635,144 +678,38 @@ export function TreatmentsView({
             </form>
           )}
 
-          {/* Treatment History List */}
-          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          {/* Treatment History List (with Visits, Payments, Balances, Receipts & WhatsApp Reminder) */}
+          <div className="space-y-3">
             {filtered.length === 0 ? (
-              <div className="px-6 py-12 text-center">
+              <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
                 <Stethoscope className="mx-auto h-8 w-8 text-slate-300" />
                 <p className="mt-2 text-sm font-semibold text-slate-800">
                   No treatments recorded yet
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Record procedures with tooth numbers, charges, and follow-up dates.
+                  Record procedures with tooth numbers, status (Advised / Started / In Progress / Done), visits, and payments.
                 </p>
               </div>
             ) : (
               <>
-                {/* Mobile Treatment Record Cards (< md) */}
-                <div className="md:hidden divide-y divide-slate-100">
-                  {visibleTreatments.map((t) => (
-                    <div key={t.id} className="cv-auto p-4 space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold text-slate-900 truncate">
-                            {t.treatmentName}
-                          </p>
-                          <p className="text-xs text-slate-600 truncate">
-                            {t.patientName || t.patientId} ·{' '}
-                            <span className="font-mono text-slate-500">
-                              {formatDisplayDate(t.treatmentDate)}
-                            </span>
-                          </p>
-                        </div>
-                        <span className="font-mono text-sm font-bold text-slate-900 tabular-nums shrink-0">
-                          {formatCurrency(t.totalCost, currency)}
-                        </span>
-                      </div>
-                      {t.toothNumber && (
-                        <p className="text-xs font-mono font-semibold text-teal-700">
-                          Tooth #{t.toothNumber}
-                        </p>
-                      )}
-                      {(t.details || t.notes) && (
-                        <p className="text-xs text-slate-600">
-                          {t.details}
-                          {t.details && t.notes ? ' · ' : ''}
-                          {t.notes}
-                        </p>
-                      )}
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => onGeneratePrescription(t.patientId, t.appointmentId)}
-                          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          <Pill className="h-3.5 w-3.5 text-teal-600" />
-                          Rx
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onGenerateInvoice(t.patientId, t.appointmentId, t.id)}
-                          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          <FileText className="h-3.5 w-3.5 text-sky-600" />
-                          Invoice
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                <div className="space-y-3">
+                  {visibleTreatments.map((t) => {
+                    const entry = paymentsSummary.treatmentLedgerMap.get(t.id);
+                    if (!entry) return null;
+                    return (
+                      <TreatmentCard
+                        key={t.id}
+                        entry={entry}
+                        settings={dataset.settings}
+                        onUpdateTreatment={onUpdateTreatment}
+                        onRecordTreatmentPayment={onRecordTreatmentPayment}
+                        onGeneratePrescription={onGeneratePrescription}
+                        onGenerateInvoice={onGenerateInvoice}
+                      />
+                    );
+                  })}
                 </div>
-
-                {/* Desktop Table (md+) */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
-                      <tr>
-                        <th className="px-4 py-3">Date</th>
-                        <th className="px-4 py-3">Patient</th>
-                        <th className="px-4 py-3">Treatment & Tooth</th>
-                        <th className="px-4 py-3">Details & Notes</th>
-                        <th className="px-4 py-3 text-right">Charges</th>
-                        <th className="px-4 py-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {visibleTreatments.map((t) => (
-                        <tr key={t.id} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">
-                            {formatDisplayDate(t.treatmentDate)}
-                          </td>
-                          <td className="px-4 py-3">
-                            <p className="font-semibold text-slate-900">
-                              {t.patientName || t.patientId}
-                            </p>
-                            <p className="text-xs font-mono text-slate-500">{t.patientId}</p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <p className="font-medium text-slate-900">{t.treatmentName}</p>
-                            {t.toothNumber && (
-                              <p className="text-xs font-mono text-teal-700">
-                                Tooth #{t.toothNumber}
-                              </p>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 max-w-xs">
-                            <p>{t.details || '—'}</p>
-                            {t.notes && <p className="text-slate-400 mt-0.5">{t.notes}</p>}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                            {formatCurrency(t.totalCost, currency)}
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onGeneratePrescription(t.patientId, t.appointmentId)
-                                }
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                              >
-                                <Pill className="h-3 w-3 text-teal-600" />
-                                Rx
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onGenerateInvoice(t.patientId, t.appointmentId, t.id)
-                                }
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                              >
-                                <FileText className="h-3 w-3 text-sky-600" />
-                                Invoice
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="p-3 border-t border-slate-100">
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
                   <LoadMoreBar
                     shownCount={visibleTreatments.length}
                     totalCount={filtered.length}
@@ -820,27 +757,37 @@ export function TreatmentsView({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Treatment Name <span className="text-rose-600">*</span>
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={catName}
-                    onChange={(e) => setCatName(e.target.value)}
-                    placeholder="e.g., Zirconia Crown"
-                    className="w-full min-h-[40px] rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  <VoiceInputField value={catName} onChangeValue={setCatName} label="Treatment catalog name">
+                    {(ref) => (
+                      <input
+                        ref={ref}
+                        type="text"
+                        required
+                        value={catName}
+                        onChange={(e) => setCatName(e.target.value)}
+                        placeholder="e.g., Zirconia Crown"
+                        className="w-full min-h-[40px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Category
                   </label>
-                  <input
-                    type="text"
-                    value={catCategory}
-                    onChange={(e) => setCatCategory(e.target.value)}
-                    placeholder="Endodontics, Cosmetic..."
-                    className="w-full min-h-[40px] rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  <VoiceInputField value={catCategory} onChangeValue={setCatCategory} label="Treatment category">
+                    {(ref) => (
+                      <input
+                        ref={ref}
+                        type="text"
+                        value={catCategory}
+                        onChange={(e) => setCatCategory(e.target.value)}
+                        placeholder="Endodontics, Cosmetic..."
+                        className="w-full min-h-[40px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
 
                 <div>
@@ -860,16 +807,24 @@ export function TreatmentsView({
                 </div>
 
                 <div className="sm:col-span-3">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Description
-                  </label>
-                  <input
-                    type="text"
-                    value={catDesc}
-                    onChange={(e) => setCatDesc(e.target.value)}
-                    placeholder="Brief clinical description"
-                    className="w-full min-h-[40px] rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Description
+                    </label>
+                    <VoiceLanguageToggle />
+                  </div>
+                  <VoiceInputField value={catDesc} onChangeValue={setCatDesc} label="Procedure description">
+                    {(ref) => (
+                      <input
+                        ref={ref}
+                        type="text"
+                        value={catDesc}
+                        onChange={(e) => setCatDesc(e.target.value)}
+                        placeholder="Brief clinical description"
+                        className="w-full min-h-[40px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
 
                 <div>

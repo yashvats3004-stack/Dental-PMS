@@ -23,11 +23,11 @@
   }
 
   button, a, select, input, textarea {
-    outline-color: #0d9488;
+    outline-color: #0f766e;
   }
 
   :focus-visible {
-    outline: 2px solid #0d9488;
+    outline: 2px solid #0f766e;
     outline-offset: 2px;
   }
 
@@ -60,6 +60,19 @@
 
 .safe-pt {
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-pl {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+.safe-pr {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.overflow-y-auto,
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
 }
 
 .tabular-nums {

@@ -1,17 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
-  Bot,
   CloudUpload,
   ExternalLink,
   FolderOpen,
+  FolderSearch,
   History,
+  Loader2,
   PenTool,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
   Table2,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -19,7 +19,9 @@ import { ClinicLogo } from './ClinicLogo';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PWAInstallButton } from './PWAInstallButton';
 import { pmsApi } from '../lib/apiClient';
+import { openGoogleSpreadsheetPicker, type PickedSpreadsheet } from '../lib/googlePicker';
 import { DEFAULT_PAYMENT_METHODS, DEFAULT_TIME_SLOTS } from '../lib/sheetSchema';
+import { getPendingQueueStorageKey, getQuotaStorageKey } from '../lib/whatsappBulkQuota';
 import {
   compressImageToDataUrl,
   formatDisplayDate,
@@ -27,7 +29,6 @@ import {
   getGoogleSheetUrl,
 } from '../lib/utils';
 import type {
-  AiStatusResponse,
   ClinicDataset,
   ClinicSettings,
   DriveBackupFile,
@@ -36,15 +37,19 @@ import type {
 
 interface SettingsViewProps {
   dataset: ClinicDataset;
+  getAccessToken: () => string | null;
+  onSwitchSpreadsheet: (spreadsheetId: string, spreadsheetName?: string) => Promise<void>;
   onUpdateSettings: (nextSettings: ClinicSettings, previousSummary: string) => Promise<void>;
   onRestoreCompleted: () => Promise<void>;
   onNotify: (kind: 'success' | 'error', text: string) => void;
 }
 
-type SettingsTab = 'clinic' | 'doctor' | 'billing' | 'appointments' | 'ai' | 'backups';
+type SettingsTab = 'clinic' | 'doctor' | 'billing' | 'appointments' | 'backups';
 
 export function SettingsView({
   dataset,
+  getAccessToken,
+  onSwitchSpreadsheet,
   onUpdateSettings,
   onRestoreCompleted,
   onNotify,
@@ -57,6 +62,11 @@ export function SettingsView({
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
 
+  // Switch spreadsheet via Google Picker state
+  const [pickingSheet, setPickingSheet] = useState(false);
+  const [pendingSwitchSheet, setPendingSwitchSheet] = useState<PickedSpreadsheet | null>(null);
+  const [switchingSheet, setSwitchingSheet] = useState(false);
+
   // Backups state
   const [backups, setBackups] = useState<DriveBackupFile[]>([]);
   const [loadingBackups, setLoadingBackups] = useState(false);
@@ -64,20 +74,15 @@ export function SettingsView({
   const [restoreTarget, setRestoreTarget] = useState<DriveBackupFile | null>(null);
   const [restoring, setRestoring] = useState(false);
 
-  // AI status state (read-only server status)
-  const [aiStatus, setAiStatus] = useState<AiStatusResponse | null>(null);
+  // Authorized test-data reset state
+  const [resetConfirmText, setResetConfirmText] = useState('');
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [resettingTestData, setResettingTestData] = useState(false);
 
   useEffect(() => {
     setForm(dataset.settings);
     setTimeSlotsText((dataset.settings.timeSlots || DEFAULT_TIME_SLOTS).join(', '));
   }, [dataset.settings]);
-
-  useEffect(() => {
-    pmsApi
-      .getAiStatus()
-      .then((res) => setAiStatus(res))
-      .catch(() => setAiStatus(null));
-  }, []);
 
   const fetchBackups = async () => {
     if (!dataset.settings.spreadsheetId || !dataset.settings.backupsFolderId) return;
@@ -194,29 +199,112 @@ export function SettingsView({
     }
   };
 
+  const handleConfirmResetTestData = async () => {
+    setResettingTestData(true);
+    try {
+      const res = await pmsApi.resetTestData({
+        spreadsheetId: dataset.settings.spreadsheetId,
+        backupsFolderId: dataset.settings.backupsFolderId,
+        confirmationText: resetConfirmText,
+      });
+      setConfirmResetOpen(false);
+      setResetConfirmText('');
+      // Clear local cached WhatsApp quota/pending queue only for this clinic account after server confirms reset.
+      const clinicKey = dataset.settings.clinicId || dataset.settings.spreadsheetId || 'default';
+      try {
+        window.localStorage.removeItem(getQuotaStorageKey(clinicKey));
+        window.localStorage.removeItem(getPendingQueueStorageKey(clinicKey));
+      } catch {
+        // Ignore storage errors
+      }
+      onNotify(
+        'success',
+        `Cleared ${res.clearedTabs.length} test patient/clinical tabs. Settings, headers, and TreatmentCatalog were preserved.${
+          res.safetyBackupName ? ` Safety backup saved as "${res.safetyBackupName}".` : ''
+        }`
+      );
+      await onRestoreCompleted();
+      await fetchBackups();
+    } catch (err: any) {
+      onNotify('error', err?.message || 'Test data reset failed. Your spreadsheet was not modified.');
+    } finally {
+      setResettingTestData(false);
+    }
+  };
+
+  const handleOpenPickerForSwitch = async () => {
+    const token = getAccessToken();
+    if (!token) {
+      onNotify('error', 'Your Google session expired. Please sign in again to pick a spreadsheet.');
+      return;
+    }
+    setPickingSheet(true);
+    try {
+      const picked = await openGoogleSpreadsheetPicker({
+        accessToken: token,
+        title: 'Switch active DentFlow PMS Google Spreadsheet',
+      });
+      if (!picked) return;
+      if (picked.id === dataset.settings.spreadsheetId) {
+        onNotify('success', 'That spreadsheet is already connected as your active clinic file.');
+        return;
+      }
+      setPendingSwitchSheet(picked);
+    } catch (err: any) {
+      onNotify('error', err?.message || 'Unable to open Google Picker.');
+    } finally {
+      setPickingSheet(false);
+    }
+  };
+
+  const handleConfirmSwitchSpreadsheet = async () => {
+    if (!pendingSwitchSheet) return;
+    setSwitchingSheet(true);
+    try {
+      await onSwitchSpreadsheet(pendingSwitchSheet.id, pendingSwitchSheet.name);
+      setPendingSwitchSheet(null);
+    } catch {
+      // Error notification already handled by parent handler
+    } finally {
+      setSwitchingSheet(false);
+    }
+  };
+
   const recentAudit = [...dataset.auditLog]
     .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
     .slice(0, 25);
 
   return (
     <div className="space-y-6">
-      {/* Google Drive & Sheets Connection Status Banner */}
+      {/* Google Drive & Picker Connection Status Banner */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <ShieldCheck className="h-5 w-5 text-teal-600 shrink-0 mt-0.5" />
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              Google Drive & Google Sheets Connected
+              Google Drive Connected (Minimum-Scope drive.file)
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
               Authorized for{' '}
               <span className="font-semibold text-slate-800">{dataset.settings.ownerEmail}</span> ·
-              All clinic records, prescriptions, and invoices are stored in your isolated clinic
-              folder.
+              DentFlow PMS only accesses files created by this app or chosen via Google Picker.
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleOpenPickerForSwitch}
+            disabled={pickingSheet}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-60"
+          >
+            {pickingSheet ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FolderSearch className="h-3.5 w-3.5" />
+            )}
+            Switch Spreadsheet
+          </button>
           <a
             href={getGoogleSheetUrl(dataset.settings.spreadsheetId)}
             target="_blank"
@@ -240,6 +328,21 @@ export function SettingsView({
         </div>
       </section>
 
+      <ConfirmDialog
+        open={Boolean(pendingSwitchSheet)}
+        title="Switch Connected Google Spreadsheet?"
+        description={
+          pendingSwitchSheet
+            ? `Switch DentFlow PMS to "${pendingSwitchSheet.name}"? Your previous spreadsheet will remain untouched in your Google Drive, and no existing rows in either spreadsheet will be overwritten.`
+            : ''
+        }
+        confirmLabel="Switch Spreadsheet"
+        tone="primary"
+        busy={switchingSheet}
+        onCancel={() => setPendingSwitchSheet(null)}
+        onConfirm={handleConfirmSwitchSpreadsheet}
+      />
+
       {/* Install App (PWA) Card */}
       <PWAInstallButton variant="card" />
 
@@ -251,7 +354,6 @@ export function SettingsView({
             ['doctor', 'Doctor & Signature'],
             ['billing', 'Billing & Tax (GST)'],
             ['appointments', 'Appointment Slots'],
-            ['ai', 'AI Assistant'],
             ['backups', 'Backup, Restore & Audit'],
           ] as const
         ).map(([id, label]) => (
@@ -732,7 +834,7 @@ export function SettingsView({
                 Supported Appointment Statuses
               </label>
               <p className="text-xs text-slate-600 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                Scheduled · Confirmed · Waiting · In Progress · Completed · Cancelled · No Show
+                Scheduled · Confirmed · Checked In · Completed · Cancelled · No Show
               </p>
             </div>
 
@@ -747,171 +849,6 @@ export function SettingsView({
                 placeholder="09:30, 10:00, 10:30, 11:00, 16:00, 16:30, 17:00"
                 className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-mono"
               />
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="button"
-              onClick={() => setConfirmSaveOpen(true)}
-              className="rounded-lg bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700"
-            >
-              Review & Save Settings
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* AI Dental Assistant Tab */}
-      {activeTab === 'ai' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
-          <div className="border-b border-slate-100 pb-3">
-            <h3 className="text-base font-bold text-slate-900">
-              Free AI Dental Assistant Settings
-            </h3>
-            <p className="text-xs text-slate-500">
-              Configure clinical decision-support suggestions, de-identification, and clinic privacy
-              consent. DentFlow PMS works 100% normally even if AI is disabled or rate-limited.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <Bot className="h-5 w-5 text-teal-700 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-xs font-bold text-slate-900">
-                  Server-Side AI Provider Status:{' '}
-                  {aiStatus?.configured ? (
-                    <span className="text-emerald-700">Connected (Server Environment)</span>
-                  ) : aiStatus === null ? (
-                    <span className="text-slate-600">Checking server status...</span>
-                  ) : (
-                    <span className="text-amber-700">Server Secret Not Configured</span>
-                  )}
-                </p>
-                <p className="text-[11px] text-slate-600 mt-0.5">
-                  AI requests run exclusively on the backend server via the platform environment
-                  secret — API keys are never stored in browser code or Google Sheets. Free-tier
-                  provider rate limits and daily quotas apply.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-              <label className="flex items-start gap-2.5 text-sm font-semibold text-slate-900 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.aiEnabled !== false && form.aiProvider !== 'disabled'}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      aiEnabled: e.target.checked,
-                      aiProvider: e.target.checked ? 'gemini' : 'disabled',
-                    })
-                  }
-                  className="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-600"
-                />
-                <span>
-                  Enable Free AI Dental Assistant
-                  <span className="block text-xs font-normal text-slate-500 mt-0.5">
-                    When disabled, AI panels stay hidden and all prescriptions, manual formulary
-                    search, and local medication safety checks remain available.
-                  </span>
-                </span>
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Free-Tier AI Model
-                </label>
-                <select
-                  value={form.aiModel || 'gemini-4-hydrogen'}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      aiModel: e.target.value as 'gemini-4-hydrogen' | 'gemini-3.5-flash-lite',
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm"
-                >
-                  {(
-                    aiStatus?.availableModels || [
-                      {
-                        id: 'gemini-4-hydrogen',
-                        label: 'Gemini 4 Hydrogen (Free-tier balanced)',
-                        note: '',
-                      },
-                      {
-                        id: 'gemini-3.5-flash-lite',
-                        label: 'Gemini 3.5 Flash-Lite (Free-tier fast)',
-                        note: '',
-                      },
-                    ]
-                  ).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex items-start gap-2">
-                <Sparkles className="h-4 w-4 text-teal-700 shrink-0 mt-0.5" />
-                <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Modular provider interface allows switching free-tier models or providers in the
-                  backend without changing your clinic spreadsheet or prescription records.
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-800 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-bold text-amber-950">
-                    De-Identification & Clinic Privacy Consent
-                  </p>
-                  <p className="text-[11px] text-amber-900 mt-0.5">
-                    Before sending any prompt, DentFlow PMS strips patient name, ID, phone, email,
-                    and address so only de-identified clinical details (age, gender, allergies,
-                    history, complaint, findings, diagnosis) leave your clinic workspace.
-                  </p>
-                </div>
-              </div>
-
-              <label className="flex items-start gap-2.5 text-xs font-medium text-slate-900 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.aiDeidentifyPatientData !== false}
-                  onChange={(e) =>
-                    setForm({ ...form, aiDeidentifyPatientData: e.target.checked })
-                  }
-                  className="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-600"
-                />
-                <span>
-                  Enforce automatic de-identification before AI requests (Recommended)
-                </span>
-              </label>
-
-              <label className="flex items-start gap-2.5 text-xs font-medium text-slate-900 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(form.aiPrivacyConsentConfirmed)}
-                  onChange={(e) =>
-                    setForm({ ...form, aiPrivacyConsentConfirmed: e.target.checked })
-                  }
-                  className="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-600"
-                />
-                <span>
-                  I confirm clinic consent to use de-identified clinical text with the AI Dental
-                  Assistant for decision support only (dentist remains solely responsible for
-                  verifying prescriptions, doses, allergies, and clinical decisions).
-                </span>
-              </label>
             </div>
           </div>
 
@@ -1002,6 +939,48 @@ export function SettingsView({
                   ))}
                 </div>
               )}
+            </div>
+          </section>
+
+          {/* Authorized Test Patient & Clinical Data Reset */}
+          <section className="rounded-xl border border-rose-200 bg-rose-50/40 p-5 sm:p-6 space-y-4">
+            <div className="border-b border-rose-200/70 pb-3">
+              <h3 className="text-base font-bold text-rose-950">
+                Reset Test Patient &amp; Clinical Data
+              </h3>
+              <p className="text-xs text-rose-900/80 mt-0.5 leading-relaxed">
+                For testing phase cleanup only. Clears rows 2+ from Patients, Appointments,
+                FollowUps, DentalChart, Treatments, Billing, Payments, Expenses, Prescriptions,
+                Bulk Import History, and WhatsAppQuotaLog on the currently connected spreadsheet.
+              </p>
+            </div>
+            <ul className="text-xs text-rose-900/90 space-y-1 list-disc list-inside">
+              <li>Automatically saves a Pre-Reset JSON Safety Snapshot to your Backups folder first.</li>
+              <li>Preserves your Google Spreadsheet file, all tab headers, Settings, TreatmentCatalog, and Drive folders.</li>
+              <li>Does not touch Firebase user accounts or any other dentist’s Google Drive.</li>
+            </ul>
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3 pt-1">
+              <div className="flex-1">
+                <label className="block text-xs font-semibold text-rose-950 mb-1">
+                  Type <span className="font-mono">RESET TEST DATA</span> to unlock reset
+                </label>
+                <input
+                  type="text"
+                  value={resetConfirmText}
+                  onChange={(e) => setResetConfirmText(e.target.value)}
+                  placeholder="RESET TEST DATA"
+                  className="w-full rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-sm font-mono text-slate-900"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={resetConfirmText.trim().toUpperCase() !== 'RESET TEST DATA' || resettingTestData}
+                onClick={() => setConfirmResetOpen(true)}
+                className="inline-flex items-center justify-center gap-2 min-h-[40px] rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 shrink-0"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear Test Records
+              </button>
             </div>
           </section>
 
@@ -1105,6 +1084,22 @@ export function SettingsView({
         busy={restoring}
         onConfirm={handleConfirmRestore}
         onCancel={() => setRestoreTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmResetOpen}
+        title="Reset test patient & clinical data?"
+        description="DentFlow PMS will automatically save a Pre-Reset Safety Snapshot into your Backups folder, then clear rows 2+ in patient and clinical tabs on this connected spreadsheet only. Your clinic Settings, TreatmentCatalog, headers, spreadsheet file, and other accounts will remain completely untouched."
+        details={[
+          `Connected Clinic: ${dataset.settings.clinicName}`,
+          `Records to clear: ${dataset.patients.length} patients, ${dataset.appointments.length} appointments, ${dataset.prescriptions.length} prescriptions, ${dataset.billing.length} invoices, ${dataset.payments.length} payments`,
+          'Preserved: Row 1 headers, Settings, TreatmentCatalog, AuditLog, Drive folders',
+        ]}
+        confirmLabel="Create Safety Backup & Reset"
+        tone="danger"
+        busy={resettingTestData}
+        onConfirm={handleConfirmResetTestData}
+        onCancel={() => setConfirmResetOpen(false)}
       />
     </div>
   );

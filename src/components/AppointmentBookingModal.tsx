@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, Plus, Trash2, X } from 'lucide-react';
+import { Calendar, Search, X } from 'lucide-react';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { VoiceInputField, VoiceLanguageToggle } from './VoiceInputButton';
 import { DEFAULT_TIME_SLOTS } from '../lib/sheetSchema';
 import {
-  formatCurrency,
   formatDisplayTime,
   generateId,
   generateRequestId,
@@ -11,7 +12,6 @@ import {
 import type {
   AppointmentRecord,
   AppointmentStatus,
-  AppointmentTreatmentItem,
   ClinicDataset,
   Gender,
   PatientRecord,
@@ -20,17 +20,27 @@ import type {
 const APPOINTMENT_STATUSES: AppointmentStatus[] = [
   'Scheduled',
   'Confirmed',
-  'Waiting',
-  'In Progress',
+  'Checked In',
   'Completed',
   'Cancelled',
   'No Show',
+];
+
+const COMMON_COMPLAINTS: string[] = [
+  'Toothache',
+  'Swelling',
+  'Sensitivity',
+  'Bleeding gums',
+  'Broken tooth',
+  'Missing tooth',
+  'Other complaints',
 ];
 
 interface AppointmentBookingModalProps {
   open: boolean;
   dataset: ClinicDataset;
   initialPatientId?: string | null;
+  editingAppointment?: AppointmentRecord | null;
   onClose: () => void;
   onBooked: (appointment: AppointmentRecord) => void;
   onCreateAppointment: (params: {
@@ -38,20 +48,30 @@ interface AppointmentBookingModalProps {
     newPatient?: PatientRecord;
     requestId: string;
   }) => Promise<void>;
+  onUpdateAppointment?: (
+    updated: AppointmentRecord,
+    previous: AppointmentRecord,
+    summary: string
+  ) => Promise<void>;
 }
 
 export function AppointmentBookingModal({
   open,
   dataset,
   initialPatientId = null,
+  editingAppointment = null,
   onClose,
   onBooked,
   onCreateAppointment,
+  onUpdateAppointment,
 }: AppointmentBookingModalProps) {
+  const isEditing = Boolean(editingAppointment);
+
   const [mode, setMode] = useState<'existing' | 'new'>(
     initialPatientId || dataset.patients.length > 0 ? 'existing' : 'new'
   );
   const [selectedExistingId, setSelectedExistingId] = useState(initialPatientId || '');
+  const [patientSearch, setPatientSearch] = useState('');
 
   // Patient Details (auto-populated for existing, editable for new)
   const [patientName, setPatientName] = useState('');
@@ -60,38 +80,70 @@ export function AppointmentBookingModal({
   const [phone, setPhone] = useState('');
   const [medicalHistory, setMedicalHistory] = useState('');
 
-  // Appointment Details (NO Doctor Name field per requirement)
+  // Section B: Appointment Details (simplified — no treatments/charges)
   const [date, setDate] = useState(getTodayISO());
   const [time, setTime] = useState(dataset.settings.timeSlots?.[0] || '10:00');
-  const [chiefComplaint, setChiefComplaint] = useState('');
-  const [selectedTreatments, setSelectedTreatments] = useState<AppointmentTreatmentItem[]>([]);
-  const [customTreatmentName, setCustomTreatmentName] = useState('');
-  const [customTreatmentCharge, setCustomTreatmentCharge] = useState('');
   const [status, setStatus] = useState<AppointmentStatus>('Scheduled');
+  const [chiefComplaint, setChiefComplaint] = useState('');
   const [notes, setNotes] = useState('');
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reqIdRef = useRef<string>(generateRequestId());
+  const isSubmittingRef = useRef(false);
+  const debouncedPatientSearch = useDebouncedValue(patientSearch, 150);
 
-  const currency = dataset.settings.currencySymbol || '₹';
-  const activeCatalog = useMemo(
-    () => dataset.treatmentCatalog.filter((t) => t.active !== false),
-    [dataset.treatmentCatalog]
-  );
+  const patientSearchIndex = useMemo(() => {
+    return dataset.patients.map((p) => ({
+      patient: p,
+      key: `${p.name || ''} ${p.id || ''} ${p.phone || ''}`.toLowerCase(),
+    }));
+  }, [dataset.patients]);
+
+  const filteredPatients = useMemo(() => {
+    const q = debouncedPatientSearch.trim().toLowerCase();
+    if (!q) return dataset.patients;
+    return patientSearchIndex.filter((entry) => entry.key.includes(q)).map((entry) => entry.patient);
+  }, [dataset.patients, patientSearchIndex, debouncedPatientSearch]);
+
+  const statusOptions = useMemo(() => {
+    if (
+      editingAppointment &&
+      !APPOINTMENT_STATUSES.includes(editingAppointment.status)
+    ) {
+      return [editingAppointment.status, ...APPOINTMENT_STATUSES];
+    }
+    return APPOINTMENT_STATUSES;
+  }, [editingAppointment]);
 
   // Reset / hydrate when modal opens
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setPatientSearch('');
     reqIdRef.current = generateRequestId();
+
+    if (editingAppointment) {
+      const linked = dataset.patients.find((p) => p.id === editingAppointment.patientId);
+      setMode('existing');
+      setSelectedExistingId(editingAppointment.patientId);
+      setPatientName(linked?.name || editingAppointment.patientName || '');
+      setAge(linked?.age || editingAppointment.patientAge || '');
+      setGender(linked?.gender || editingAppointment.patientGender || 'Male');
+      setPhone(linked?.phone || editingAppointment.patientPhone || '');
+      setMedicalHistory(linked?.medicalHistory || '');
+      setDate(editingAppointment.date || getTodayISO());
+      setTime(editingAppointment.time || dataset.settings.timeSlots?.[0] || '10:00');
+      setStatus(editingAppointment.status || 'Scheduled');
+      setChiefComplaint(editingAppointment.chiefComplaint || '');
+      setNotes(editingAppointment.notes || '');
+      return;
+    }
+
     setDate(getTodayISO());
     setTime(dataset.settings.timeSlots?.[0] || '10:00');
-    setChiefComplaint('');
-    setSelectedTreatments([]);
-    setCustomTreatmentName('');
-    setCustomTreatmentCharge('');
     setStatus('Scheduled');
+    setChiefComplaint('');
     setNotes('');
 
     if (initialPatientId) {
@@ -114,7 +166,7 @@ export function AppointmentBookingModal({
       setPhone('');
       setMedicalHistory('');
     }
-  }, [open, initialPatientId, dataset.patients.length, dataset.settings.timeSlots]);
+  }, [open, initialPatientId, editingAppointment, dataset.patients, dataset.settings.timeSlots]);
 
   useEffect(() => {
     if (!open || saving) return;
@@ -129,7 +181,7 @@ export function AppointmentBookingModal({
 
   // Auto-populate patient details whenever an existing patient is selected
   useEffect(() => {
-    if (mode !== 'existing' || !selectedExistingId) return;
+    if (isEditing || mode !== 'existing' || !selectedExistingId) return;
     const found = dataset.patients.find((p) => p.id === selectedExistingId);
     if (found) {
       setPatientName(found.name || '');
@@ -138,61 +190,88 @@ export function AppointmentBookingModal({
       setPhone(found.phone || '');
       setMedicalHistory(found.medicalHistory || '');
     }
-  }, [mode, selectedExistingId, dataset.patients]);
+  }, [isEditing, mode, selectedExistingId, dataset.patients]);
 
-  const totalCharges = useMemo(
-    () => selectedTreatments.reduce((sum, t) => sum + (Number(t.charge) || 0), 0),
-    [selectedTreatments]
-  );
-
-  const handleToggleCatalogTreatment = (itemId: string) => {
-    const item = activeCatalog.find((c) => c.id === itemId);
-    if (!item) return;
-    setSelectedTreatments((prev) => {
-      const exists = prev.some((t) => t.treatmentId === item.id);
-      if (exists) {
-        return prev.filter((t) => t.treatmentId !== item.id);
+  const handleToggleComplaintChip = (label: string) => {
+    setChiefComplaint((prev) => {
+      const parts = prev
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const existsIdx = parts.findIndex((p) => p.toLowerCase() === label.toLowerCase());
+      if (existsIdx >= 0) {
+        parts.splice(existsIdx, 1);
+      } else {
+        parts.push(label);
       }
-      return [
-        ...prev,
-        {
-          treatmentId: item.id,
-          treatmentName: item.name,
-          charge: item.defaultCharge,
-        },
-      ];
+      return parts.join(', ');
     });
   };
 
-  const handleAddCustomTreatment = () => {
-    if (!customTreatmentName.trim()) return;
-    const charge = Math.max(0, Number(customTreatmentCharge) || 0);
-    setSelectedTreatments((prev) => [
-      ...prev,
-      {
-        treatmentId: `CUSTOM-${Date.now().toString(36)}`,
-        treatmentName: customTreatmentName.trim(),
-        charge,
-      },
-    ]);
-    setCustomTreatmentName('');
-    setCustomTreatmentCharge('');
-  };
-
-  const handleUpdateTreatmentCharge = (idx: number, rawVal: string) => {
-    const num = Math.max(0, Number(rawVal) || 0);
-    setSelectedTreatments((prev) =>
-      prev.map((item, i) => (i === idx ? { ...item, charge: num } : item))
-    );
-  };
-
-  const handleRemoveTreatment = (idx: number) => {
-    setSelectedTreatments((prev) => prev.filter((_, i) => i !== idx));
+  const isComplaintChipActive = (label: string) => {
+    return chiefComplaint
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .includes(label.toLowerCase());
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || isSubmittingRef.current) return;
     setError(null);
+
+    if (!date || !time) {
+      setError('Appointment Date and Time are required.');
+      return;
+    }
+
+    const now = new Date().toISOString();
+
+    if (isEditing && editingAppointment) {
+      if (!onUpdateAppointment) {
+        setError('Appointment update handler is unavailable.');
+        return;
+      }
+
+      const updated: AppointmentRecord = {
+        ...editingAppointment,
+        date,
+        time,
+        status,
+        chiefComplaint: chiefComplaint.trim(),
+        notes: notes.trim(),
+        updatedAt: now,
+      };
+
+      const changedFields: string[] = [];
+      if (editingAppointment.date !== updated.date) changedFields.push('date');
+      if (editingAppointment.time !== updated.time) changedFields.push('time');
+      if (editingAppointment.status !== updated.status) {
+        changedFields.push(`status (${editingAppointment.status} → ${updated.status})`);
+      }
+      if ((editingAppointment.chiefComplaint || '') !== updated.chiefComplaint) {
+        changedFields.push('chief complaint');
+      }
+      if ((editingAppointment.notes || '') !== updated.notes) changedFields.push('notes');
+
+      const summary =
+        changedFields.length > 0
+          ? `Updated appointment ${updated.id}: ${changedFields.join(', ')}`
+          : `Updated appointment ${updated.id}`;
+
+      isSubmittingRef.current = true;
+      setSaving(true);
+      try {
+        await onUpdateAppointment(updated, editingAppointment, summary);
+        onClose();
+      } catch (err: any) {
+        setError(err?.message || 'Could not update appointment in Google Sheets.');
+      } finally {
+        isSubmittingRef.current = false;
+        setSaving(false);
+      }
+      return;
+    }
 
     if (mode === 'existing' && !selectedExistingId) {
       setError('Please select an existing patient or switch to Add New Patient.');
@@ -215,17 +294,6 @@ export function AppointmentBookingModal({
       }
     }
 
-    if (!chiefComplaint.trim()) {
-      setError('Chief Complaint is required to book an appointment.');
-      return;
-    }
-
-    if (!date || !time) {
-      setError('Appointment Date and Time are required.');
-      return;
-    }
-
-    const now = new Date().toISOString();
     let targetPatientId = '';
     let targetName = patientName.trim();
     let targetPhone = phone.trim();
@@ -264,8 +332,6 @@ export function AppointmentBookingModal({
       };
     }
 
-    const purposeSummary = selectedTreatments.map((t) => t.treatmentName).join(', ');
-
     const appointment: AppointmentRecord = {
       id: generateId('APT'),
       patientId: targetPatientId,
@@ -276,9 +342,9 @@ export function AppointmentBookingModal({
       date,
       time,
       chiefComplaint: chiefComplaint.trim(),
-      purpose: purposeSummary,
-      treatments: selectedTreatments,
-      totalCharges,
+      purpose: '',
+      treatments: [],
+      totalCharges: 0,
       status,
       patientType: mode === 'existing' ? 'Existing' : 'New',
       notes: notes.trim(),
@@ -286,6 +352,7 @@ export function AppointmentBookingModal({
       updatedAt: now,
     };
 
+    isSubmittingRef.current = true;
     setSaving(true);
     try {
       await onCreateAppointment({
@@ -298,6 +365,7 @@ export function AppointmentBookingModal({
     } catch (err: any) {
       setError(err?.message || 'Could not save appointment to Google Sheets.');
     } finally {
+      isSubmittingRef.current = false;
       setSaving(false);
     }
   };
@@ -325,10 +393,12 @@ export function AppointmentBookingModal({
             </div>
             <div className="min-w-0">
               <h2 id="booking-modal-title" className="text-base font-bold text-slate-900 truncate">
-                Book Dental Appointment
+                {isEditing ? `Edit Appointment (${editingAppointment?.id})` : 'Book Dental Appointment'}
               </h2>
               <p className="text-xs text-slate-500 truncate">
-                Complete patient & procedure charges in one workflow
+                {isEditing
+                  ? 'Update appointment date, time, status, chief complaint, and notes'
+                  : 'Select or add patient details and schedule the visit'}
               </p>
             </div>
           </div>
@@ -337,7 +407,7 @@ export function AppointmentBookingModal({
             onClick={onClose}
             disabled={saving}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 shrink-0"
-            aria-label="Close booking form"
+            aria-label="Close appointment form"
           >
             <X className="h-5 w-5" />
           </button>
@@ -355,41 +425,89 @@ export function AppointmentBookingModal({
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <h3 className="text-sm font-bold text-slate-900">A. Patient Details</h3>
-              <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 self-start">
-                <button
-                  type="button"
-                  onClick={() => setMode('existing')}
-                  disabled={dataset.patients.length === 0}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    mode === 'existing'
-                      ? 'bg-white text-teal-800 shadow-xs'
-                      : 'text-slate-600 disabled:opacity-50'
-                  }`}
-                >
-                  Select Existing ({dataset.patients.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('new');
-                    setSelectedExistingId('');
-                    setPatientName('');
-                    setAge('');
-                    setGender('Male');
-                    setPhone('');
-                    setMedicalHistory('');
-                  }}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    mode === 'new' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
-                  }`}
-                >
-                  Add New Patient
-                </button>
-              </div>
+              {!isEditing && (
+                <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 self-start">
+                  <button
+                    type="button"
+                    onClick={() => setMode('existing')}
+                    disabled={dataset.patients.length === 0}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      mode === 'existing'
+                        ? 'bg-white text-teal-800 shadow-xs'
+                        : 'text-slate-600 disabled:opacity-50'
+                    }`}
+                  >
+                    Select Existing ({dataset.patients.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('new');
+                      setSelectedExistingId('');
+                      setPatientSearch('');
+                      setPatientName('');
+                      setAge('');
+                      setGender('Male');
+                      setPhone('');
+                      setMedicalHistory('');
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      mode === 'new' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Add New Patient
+                  </button>
+                </div>
+              )}
             </div>
 
-            {mode === 'existing' ? (
+            {isEditing ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+                <div>
+                  <p className="text-slate-500">Patient Name</p>
+                  <p className="font-semibold text-slate-900 mt-0.5">{patientName || '—'}</p>
+                  <p className="font-mono text-[11px] text-slate-500 mt-0.5">
+                    {editingAppointment?.patientId}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Age / Gender</p>
+                  <p className="font-semibold text-slate-900 mt-0.5">
+                    {age || '—'}y · {gender || '—'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Phone</p>
+                  <p className="font-mono text-slate-800 mt-0.5">{phone || 'Not provided'}</p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Medical History</p>
+                  <p className="text-slate-800 mt-0.5 truncate">{medicalHistory || 'None'}</p>
+                </div>
+              </div>
+            ) : mode === 'existing' ? (
               <div className="space-y-3">
+                <VoiceInputField
+                  value={patientSearch}
+                  onChangeValue={setPatientSearch}
+                  label="Search patients"
+                >
+                  {(ref) => (
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input
+                        ref={ref}
+                        type="search"
+                        value={patientSearch}
+                        onChange={(e) => setPatientSearch(e.target.value)}
+                        placeholder="Search patient by name, phone, or ID..."
+                        aria-label="Search registered patients"
+                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white pl-9 pr-9 py-2 text-sm"
+                      />
+                    </div>
+                  )}
+                </VoiceInputField>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Select Registered Patient <span className="text-rose-600">*</span>
@@ -400,8 +518,12 @@ export function AppointmentBookingModal({
                     onChange={(e) => setSelectedExistingId(e.target.value)}
                     className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm"
                   >
-                    <option value="">Choose a patient...</option>
-                    {dataset.patients.map((p) => (
+                    <option value="">
+                      {filteredPatients.length === 0
+                        ? 'No matching patients found'
+                        : 'Choose a patient...'}
+                    </option>
+                    {filteredPatients.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name || 'Unnamed'} ({p.id})
                         {p.age ? ` · ${p.age}y` : ''}
@@ -429,9 +551,7 @@ export function AppointmentBookingModal({
                     </div>
                     <div>
                       <p className="text-slate-500">Medical History</p>
-                      <p className="text-slate-800 mt-0.5 truncate">
-                        {medicalHistory || 'None'}
-                      </p>
+                      <p className="text-slate-800 mt-0.5 truncate">{medicalHistory || 'None'}</p>
                     </div>
                   </div>
                 )}
@@ -442,29 +562,39 @@ export function AppointmentBookingModal({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Patient Name <span className="text-rose-600">*</span>
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={patientName}
-                    onChange={(e) => setPatientName(e.target.value)}
-                    placeholder="Full name"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  <VoiceInputField value={patientName} onChangeValue={setPatientName} label="Patient name">
+                    {(ref) => (
+                      <input
+                        ref={ref}
+                        type="text"
+                        required
+                        value={patientName}
+                        onChange={(e) => setPatientName(e.target.value)}
+                        placeholder="Full name"
+                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Age <span className="text-rose-600">*</span>
                   </label>
-                  <input
-                    type="number"
-                    required
-                    min={1}
-                    max={120}
-                    value={age}
-                    onChange={(e) => setAge(e.target.value)}
-                    placeholder="Years"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-                  />
+                  <VoiceInputField value={age} onChangeValue={setAge} mode="age" label="Age">
+                    {(ref) => (
+                      <input
+                        ref={ref}
+                        type="number"
+                        required
+                        min={1}
+                        max={120}
+                        value={age}
+                        onChange={(e) => setAge(e.target.value)}
+                        placeholder="Years"
+                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm font-mono"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -485,34 +615,45 @@ export function AppointmentBookingModal({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Phone Number (Optional)
                   </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="For WhatsApp booking & Call Now"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  <VoiceInputField value={phone} onChangeValue={setPhone} mode="phone" label="Phone number">
+                    {(ref) => (
+                      <input
+                        ref={ref}
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="For WhatsApp booking & Call Now"
+                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Medical History (Optional)
                   </label>
-                  <input
-                    type="text"
-                    value={medicalHistory}
-                    onChange={(e) => setMedicalHistory(e.target.value)}
-                    placeholder="Allergies, diabetes, hypertension, etc."
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  <VoiceInputField value={medicalHistory} onChangeValue={setMedicalHistory} label="Medical history">
+                    {(ref) => (
+                      <input
+                        ref={ref}
+                        type="text"
+                        value={medicalHistory}
+                        onChange={(e) => setMedicalHistory(e.target.value)}
+                        placeholder="Allergies, diabetes, hypertension, etc."
+                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                      />
+                    )}
+                  </VoiceInputField>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Section B: Appointment Details & Multi-Treatment Charges */}
+          {/* Section B: Appointment Details */}
           <div className="space-y-4">
-            <div className="border-b border-slate-100 pb-2">
-              <h3 className="text-sm font-bold text-slate-900">B. Appointment Details & Charges</h3>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <h3 className="text-sm font-bold text-slate-900">B. Appointment Details</h3>
+              <VoiceLanguageToggle />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -551,7 +692,7 @@ export function AppointmentBookingModal({
                   onChange={(e) => setStatus(e.target.value as AppointmentStatus)}
                   className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 >
-                  {APPOINTMENT_STATUSES.map((s) => (
+                  {statusOptions.map((s) => (
                     <option key={s} value={s}>
                       {s}
                     </option>
@@ -571,7 +712,7 @@ export function AppointmentBookingModal({
                     onClick={() => setTime(slot)}
                     className={`rounded-lg border px-2.5 py-1 text-xs font-mono transition-colors ${
                       time === slot
-                        ? 'border-teal-600 bg-teal-600 text-white font-semibold'
+                        ? 'border-teal-700 bg-teal-700 text-white font-semibold'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
@@ -581,135 +722,61 @@ export function AppointmentBookingModal({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Chief Complaint <span className="text-rose-600">*</span>
+            {/* Chief Complaint (Optional + Common Chips + Custom Text) */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-700">
+                Chief Complaint <span className="font-normal text-slate-400">(Optional)</span>
               </label>
-              <input
-                type="text"
-                required
-                value={chiefComplaint}
-                onChange={(e) => setChiefComplaint(e.target.value)}
-                placeholder="e.g., Pain in lower right molar, broken filling, routine checkup"
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3.5 py-2 text-sm"
-              />
-            </div>
-
-            {/* Multi-Treatment Selector from Treatment / Service Master */}
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold text-slate-900">
-                    Treatment / Procedure & Charges
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Tap treatments to add (charges auto-populate and can be adjusted per patient).
-                  </p>
-                </div>
-                <span className="font-mono text-sm font-bold text-teal-800 tabular-nums">
-                  Total: {formatCurrency(totalCharges, currency)}
-                </span>
-              </div>
-
               <div className="flex flex-wrap gap-1.5">
-                {activeCatalog.map((item) => {
-                  const selected = selectedTreatments.some((t) => t.treatmentId === item.id);
+                {COMMON_COMPLAINTS.map((label) => {
+                  const active = isComplaintChipActive(label);
                   return (
                     <button
-                      key={item.id}
+                      key={label}
                       type="button"
-                      onClick={() => handleToggleCatalogTreatment(item.id)}
-                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                        selected
-                          ? 'border-teal-600 bg-teal-600 text-white font-semibold'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                      onClick={() => handleToggleComplaintChip(label)}
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-teal-700 bg-teal-700 text-white'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      {item.name} · {formatCurrency(item.defaultCharge, currency)}
+                      {label}
                     </button>
                   );
                 })}
               </div>
-
-              {/* Custom treatment inline adder */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  value={customTreatmentName}
-                  onChange={(e) => setCustomTreatmentName(e.target.value)}
-                  placeholder="Custom procedure name"
-                  className="flex-1 min-w-[140px] min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  value={customTreatmentCharge}
-                  onChange={(e) => setCustomTreatmentCharge(e.target.value)}
-                  placeholder={`Charge (${currency})`}
-                  className="w-24 sm:w-28 min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddCustomTreatment}
-                  className="inline-flex items-center gap-1 min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add
-                </button>
-              </div>
-
-              {/* Editable Selected Treatment Charges */}
-              {selectedTreatments.length > 0 && (
-                <div className="space-y-2 border-t border-slate-200 pt-3">
-                  {selectedTreatments.map((item, idx) => (
-                    <div
-                      key={`${item.treatmentId}-${idx}`}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
-                    >
-                      <span className="font-semibold text-slate-800 flex-1 truncate">
-                        {item.treatmentName}
-                      </span>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-slate-400">{currency}</span>
-                        <input
-                          type="number"
-                          min={0}
-                          step="1"
-                          value={item.charge}
-                          onChange={(e) => handleUpdateTreatmentCharge(idx, e.target.value)}
-                          aria-label={`Edit charge for ${item.treatmentName}`}
-                          className="w-24 rounded-md border border-slate-300 px-2 py-1 text-right font-mono font-semibold text-slate-900"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTreatment(idx)}
-                          className="rounded p-1 text-slate-400 hover:text-rose-600"
-                          aria-label={`Remove ${item.treatmentName}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  <p className="text-[11px] text-slate-500">
-                    Note: Appointment charges are estimated fees only and do not mark an invoice as
-                    paid.
-                  </p>
-                </div>
-              )}
+              <VoiceInputField value={chiefComplaint} onChangeValue={setChiefComplaint} label="Chief complaint">
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    type="text"
+                    value={chiefComplaint}
+                    onChange={(e) => setChiefComplaint(e.target.value)}
+                    placeholder="Select common complaint(s) above or type custom reason for visit..."
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3.5 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
 
+            {/* Additional Notes (Optional) */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Optional Notes
+                Additional Notes <span className="font-normal text-slate-400">(Optional)</span>
               </label>
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="X-ray required, chair preparation, patient preference..."
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3.5 py-2 text-sm"
-              />
+              <VoiceInputField value={notes} onChangeValue={setNotes} multiline label="Additional notes">
+                {(ref) => (
+                  <textarea
+                    ref={ref}
+                    rows={3}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Any additional appointment-related details, preparation, or patient preferences..."
+                    className="w-full rounded-lg border border-slate-300 pl-3.5 pr-9 py-2.5 text-sm resize-y"
+                  />
+                )}
+              </VoiceInputField>
             </div>
           </div>
 
@@ -725,9 +792,15 @@ export function AppointmentBookingModal({
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] rounded-xl bg-teal-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+              className="min-h-[44px] rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
             >
-              {saving ? 'Saving to Google Sheets...' : 'Confirm & Save Appointment'}
+              {saving
+                ? isEditing
+                  ? 'Updating...'
+                  : 'Saving...'
+                : isEditing
+                ? 'Update Appointment'
+                : 'Save Appointment'}
             </button>
           </div>
         </form>

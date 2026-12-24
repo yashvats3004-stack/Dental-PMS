@@ -82,11 +82,12 @@ export function LoginScreen({
               <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-900">
                   <Table2 className="h-4 w-4 text-sky-600 shrink-0" />
-                  <span>Why Google Sheets access?</span>
+                  <span>Single-file Google Picker access</span>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                  Stores your clinic’s 12-tab database directly in your account using append-only
-                  records and an audit log—so no shared database ever holds your patient history.
+                  Stores your clinic’s database in your own spreadsheet using only the non-sensitive{' '}
+                  <span className="font-mono text-slate-800">drive.file</span> permission—select an
+                  existing sheet via Google Picker or let setup create a new one.
                 </p>
               </div>
             </div>
@@ -109,8 +110,9 @@ export function LoginScreen({
             <div className="rounded-2xl border border-slate-200 bg-white p-7 sm:p-8 shadow-sm">
               <h2 className="text-xl font-bold text-slate-900">Sign in to your clinic</h2>
               <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-                Use your clinic’s Google account. When prompted by Google, please approve both
-                Google Drive and Google Sheets permissions.
+                Use your clinic’s Google account. DentFlow PMS requests only minimum-scope file
+                access (<span className="font-mono text-xs">drive.file</span>) for the spreadsheet
+                and folders you create or pick.
               </p>
 
               {signedInEmail && !needsDriveRetry && (
@@ -137,7 +139,7 @@ export function LoginScreen({
                       className="inline-flex items-center gap-1.5 rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 transition-colors"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      Retry Drive & Sheets Authorization
+                      Retry Google Drive Authorization
                     </button>
                   )}
                 </div>

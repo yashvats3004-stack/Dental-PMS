@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Clock, FilePlus2, History, User } from 'lucide-react';
 import { LoadMoreBar } from './LoadMoreBar';
 import { ToothSvg } from './ToothSvg';
+import { VoiceInputField, VoiceLanguageToggle } from './VoiceInputButton';
 import {
   ALL_TEETH_MAP,
   LOWER_PERMANENT_LEFT,
@@ -370,9 +371,12 @@ export function DentalChartView({
                   {selectedToothMeta.dentition} · Quadrant {selectedToothMeta.quadrant}
                 </span>
               </div>
-              <p className="text-sm font-semibold text-slate-900 mt-0.5">
-                {selectedToothMeta.name}
-              </p>
+              <div className="flex items-center justify-between gap-2 mt-0.5">
+                <p className="text-sm font-semibold text-slate-900">
+                  {selectedToothMeta.name}
+                </p>
+                <VoiceLanguageToggle />
+              </div>
             </div>
 
             {formError && (
@@ -441,26 +445,45 @@ export function DentalChartView({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Tooth-Specific Diagnosis
               </label>
-              <input
-                type="text"
+              <VoiceInputField
                 value={diagnosis}
-                onChange={(e) => setDiagnosis(e.target.value)}
-                placeholder="e.g., Deep mesio-occlusal caries approaching pulp"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+                onChangeValue={setDiagnosis}
+                label="Tooth-Specific Diagnosis"
+              >
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    type="text"
+                    value={diagnosis}
+                    onChange={(e) => setDiagnosis(e.target.value)}
+                    placeholder="e.g., Deep mesio-occlusal caries approaching pulp"
+                    className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Clinical Notes
               </label>
-              <textarea
-                rows={2}
+              <VoiceInputField
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Cold test response, periapical radiograph findings, plan..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+                onChangeValue={setNotes}
+                multiline
+                label="Clinical Notes"
+              >
+                {(ref) => (
+                  <textarea
+                    ref={ref}
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Cold test response, periapical radiograph findings, plan..."
+                    className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
 
             <button

@@ -375,11 +375,7 @@
               </tr>
               <tr>
                 <td><code>https://www.googleapis.com/auth/drive.file</code></td>
-                <td>Creates and manages only the folders, spreadsheet, clinic logo, and JSON backup files created by DentFlow PMS inside the user’s Google Drive. DentFlow PMS does not request broad read access to unrelated files in your Google Drive.</td>
-              </tr>
-              <tr>
-                <td><code>https://www.googleapis.com/auth/spreadsheets</code></td>
-                <td>Creates, reads, appends, and updates the clinic’s DentFlow PMS spreadsheet containing the 12 clinical and administrative tabs.</td>
+                <td>Creates and manages only the folders, clinic logo, JSON backup files, and the specific Google Spreadsheet created by DentFlow PMS or explicitly selected by you via the Google Picker dialog. DentFlow PMS does not request the broad <code>spreadsheets</code> scope or read access to unrelated files in your Google Drive.</td>
               </tr>
             </tbody>
           </table>
@@ -415,7 +411,7 @@
           <li><strong>Google Gemini API (Optional AI Dental Assistant):</strong> DentFlow PMS includes an optional AI Dental Assistant feature. Requests to the Gemini API are <strong>only sent if the clinic explicitly enables AI and confirms privacy consent</strong>. Before sending a request to the backend endpoint (<code>/api/ai/dental-assist</code>), the app strips patient identifiers (patient name, patient ID, phone number, email, and street address) and sends only de-identified clinical fields (age, gender, medical history, known allergies, chief complaint, clinical findings, diagnosis, planned treatment, current medicine names, or dentist-entered notes). DentFlow PMS functions fully without AI enabled.</li>
           <li><strong>PDF Generation &amp; Optional WhatsApp Sharing:</strong> Prescription and invoice A4 PDFs are generated locally in your browser using <code>jsPDF</code> / <code>html2canvas</code>. When you click WhatsApp share actions, your device opens WhatsApp or WhatsApp Web (<code>wa.me</code>) or your operating system’s native share dialog with the patient’s phone number and message/PDF prepared locally. DentFlow PMS does not run automated background WhatsApp messaging.</li>
           <li><strong>Google Fonts:</strong> The browser fetches the <code>Plus Jakarta Sans</code> and <code>IBM Plex Mono</code> font families from <code>fonts.googleapis.com</code> and <code>fonts.gstatic.com</code>.</li>
-          <li><strong>Browser Storage &amp; Service Worker:</strong> Aside from standard Firebase Authentication session storage managed by the Firebase SDK, DentFlow PMS uses <code>sessionStorage</code> solely to remember whether the “Install App” dialog was dismissed during the current browser session (<code>dentflow_pwa_install_dismissed_v1</code>). The PWA service worker caches static application assets (HTML/CSS/JS/icons/fonts) and is configured as <code>NetworkOnly</code> for <code>/api/*</code>, <code>googleapis.com</code>, Firebase Auth, and Google account endpoints.</li>
+          <li><strong>Browser Storage &amp; Service Worker:</strong> Aside from standard Firebase Authentication session storage managed by the Firebase SDK, DentFlow PMS stores only the non-secret selected Google Spreadsheet ID (and optional display name) per Google account in <code>localStorage</code> (<code>dentflow_selected_sheet_v1:*</code>) and uses <code>sessionStorage</code> solely to remember whether the “Install App” dialog was dismissed during the current browser session (<code>dentflow_pwa_install_dismissed_v1</code>). OAuth access tokens are never stored in browser storage. The PWA service worker caches static application assets (HTML/CSS/JS/icons/fonts) and is configured as <code>NetworkOnly</code> for <code>/api/*</code>, <code>googleapis.com</code>, Firebase Auth, and Google account endpoints.</li>
         </ul>
       </section>
 

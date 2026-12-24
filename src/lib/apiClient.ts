@@ -4,11 +4,17 @@ import type {
   AiOrganizedNotesResponse,
   AiPostOpPersonalizeResponse,
   AiStatusResponse,
+  BulkImportBatchStatus,
+  BulkImportHistoryRecord,
   ClinicDataset,
   ClinicSettings,
   DriveBackupFile,
+  PatientRecord,
   PaymentMode,
   SheetTabName,
+  WhatsAppMessageType,
+  WhatsAppQuotaLogRecord,
+  WhatsAppSendStatus,
 } from '../types/pms';
 
 export class ApiError extends Error {
@@ -143,11 +149,13 @@ export interface VerifyAuthResponse {
 export interface DiscoverClinicResponse {
   needsSetup: boolean;
   spreadsheetId?: string;
+  spreadsheetName?: string;
   clinicFolderId?: string;
   settings?: ClinicSettings;
 }
 
 export interface ClinicSetupInput {
+  spreadsheetId?: string;
   clinicName: string;
   address: string;
   clinicPhone?: string;
@@ -184,6 +192,13 @@ export const pmsApi = {
     return apiFetch('/api/clinic/discover');
   },
 
+  connectSpreadsheet(spreadsheetId: string): Promise<DiscoverClinicResponse> {
+    return apiFetch('/api/clinic/connect-spreadsheet', {
+      method: 'POST',
+      body: JSON.stringify({ spreadsheetId }),
+    });
+  },
+
   setupClinic(input: ClinicSetupInput): Promise<{ dataset: ClinicDataset }> {
     return apiFetch('/api/clinic/setup', {
       method: 'POST',
@@ -208,7 +223,7 @@ export const pmsApi = {
       entityId: string;
       summary: string;
     };
-  }): Promise<{ ok: true; duplicateSkipped?: boolean }> {
+  }): Promise<{ ok: true; duplicateSkipped?: boolean; durationMs?: number }> {
     return apiFetch('/api/clinic/append', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -236,6 +251,29 @@ export const pmsApi = {
     previousSnapshot: Record<string, unknown>;
   }): Promise<{ ok: true }> {
     return apiFetch('/api/clinic/delete-catalog', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deletePatient(payload: {
+    spreadsheetId: string;
+    patientId: string;
+    auditSummary: string;
+    previousSnapshot: Record<string, unknown>;
+  }): Promise<{ ok: true }> {
+    return apiFetch('/api/clinic/delete-patient', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  resetTestData(payload: {
+    spreadsheetId: string;
+    backupsFolderId?: string;
+    confirmationText: string;
+  }): Promise<{ ok: true; clearedTabs: string[]; safetyBackupName?: string }> {
+    return apiFetch('/api/clinic/reset-test-data', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -326,7 +364,7 @@ export const pmsApi = {
     treatments: Array<{
       treatmentName: string;
       toothNumbers: string[];
-      status: 'Advised' | 'Done';
+      status: 'Planned' | 'Advised' | 'In Progress' | 'Done';
       category: string;
       baselineInstructions: string[];
     }>;
@@ -350,6 +388,57 @@ export const pmsApi = {
     summary: string;
   }): Promise<{ ok: true }> {
     return apiFetch('/api/clinic/audit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  bulkImportPatients(payload: {
+    spreadsheetId: string;
+    batchId: string;
+    requestId: string;
+    totalRowsInFile: number;
+    invalidCount: number;
+    skippedDuplicatesFromPreview: number;
+    patients: PatientRecord[];
+  }): Promise<{
+    ok: boolean;
+    duplicateBatchSkipped?: boolean;
+    batchId: string;
+    importedCount: number;
+    importedPatients: PatientRecord[];
+    skippedDuplicates: number;
+    failedCount: number;
+    failedPatients: Array<{ name: string; phone: string; reason: string }>;
+    status: BulkImportBatchStatus;
+    syncError?: string;
+    historyRecord?: BulkImportHistoryRecord;
+  }> {
+    return apiFetch('/api/clinic/patients/bulk-import', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  logWhatsAppQuotaAttempt(payload: {
+    spreadsheetId: string;
+    clinicId: string;
+    patientId: string;
+    patientName: string;
+    patientPhone: string;
+    messageType: WhatsAppMessageType;
+    status: WhatsAppSendStatus;
+    attemptKey: string;
+    timeZone: string;
+  }): Promise<{
+    ok: true;
+    duplicateSkipped?: boolean;
+    entry?: WhatsAppQuotaLogRecord;
+    usedToday: number;
+    remaining: number;
+    date: string;
+  }> {
+    return apiFetch('/api/clinic/whatsapp/quota-log', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

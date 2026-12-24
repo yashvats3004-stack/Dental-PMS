@@ -1,4 +1,5 @@
 import type { jsPDF as JsPDFClass } from 'jspdf';
+import { parsePostOpInstructionString } from './dentalPostOpTemplates';
 import { formatDisplayDate } from './utils';
 import type {
   BillingRecord,
@@ -341,8 +342,28 @@ async function createPrescriptionPdfDocument(
     y += 4.8;
 
     if (treatmentItems.length > 0) {
-      const tColWidths = [9, 78, 22, 26, 20, 27]; // sum = 182mm
-      const tHeaders = ['#', 'Procedure & Description', 'Tooth No.', 'Charges', 'Status', 'Notes'];
+      const hasAnyTeeth = treatmentItems.some(
+        (t) => Array.isArray(t.toothNumbers) && t.toothNumbers.length > 0
+      );
+      const hasAnyNotes = treatmentItems.some(
+        (t) => typeof t.notes === 'string' && t.notes.trim().length > 0
+      );
+
+      type TColKey = 'treatment' | 'tooth' | 'charges' | 'status' | 'notes';
+      const cols: Array<{ key: TColKey; header: string; width: number }> = [
+        {
+          key: 'treatment',
+          header: 'Treatment / Procedure',
+          width:
+            (hasAnyTeeth ? 0 : 24) +
+            (hasAnyNotes ? 0 : 34) +
+            75,
+        },
+        ...(hasAnyTeeth ? [{ key: 'tooth' as TColKey, header: 'Tooth (FDI)', width: 24 }] : []),
+        { key: 'charges', header: 'Charges', width: 25 },
+        { key: 'status', header: 'Status', width: 24 },
+        ...(hasAnyNotes ? [{ key: 'notes' as TColKey, header: 'Additional Notes', width: 34 }] : []),
+      ]; // sum is always 182mm (CONTENT_W)
 
       const drawTreatmentHeader = (currY: number) => {
         doc.setFillColor(240, 253, 250);
@@ -352,9 +373,9 @@ async function createPrescriptionPdfDocument(
         doc.setFontSize(7.8);
         doc.setTextColor(15, 118, 110);
         let cx = MARGIN + 2;
-        tHeaders.forEach((h, idx) => {
-          doc.text(h, cx, currY + 5);
-          cx += tColWidths[idx];
+        cols.forEach((col) => {
+          doc.text(col.header, cx, currY + 5);
+          cx += col.width;
         });
         return currY + 7.5;
       };
@@ -362,23 +383,36 @@ async function createPrescriptionPdfDocument(
       y = drawTreatmentHeader(y);
 
       let totalTreatmentCharges = 0;
-      treatmentItems.forEach((item, idx) => {
+      treatmentItems.forEach((item) => {
         const chargeNum = Number.isFinite(Number(item.charges)) ? Number(item.charges) : 0;
         totalTreatmentCharges += chargeNum;
+        const statusText =
+          item.status === 'Planned' ||
+          item.status === 'Advised' ||
+          item.status === 'In Progress' ||
+          item.status === 'Done'
+            ? item.status
+            : 'Advised';
         const toothDisplay =
-          item.toothNumbers && item.toothNumbers.length > 0 ? item.toothNumbers.join(', ') : '—';
+          item.toothNumbers && item.toothNumbers.length > 0 ? item.toothNumbers.join(', ') : '';
         const descText = item.description?.trim()
           ? `${item.treatmentName}\n${item.description.trim()}`
           : item.treatmentName;
 
-        const colTexts = [
-          doc.splitTextToSize(`${idx + 1}`, tColWidths[0] - 2),
-          doc.splitTextToSize(descText, tColWidths[1] - 3),
-          doc.splitTextToSize(toothDisplay, tColWidths[2] - 3),
-          doc.splitTextToSize(pdfCurrency(chargeNum, settings.currencySymbol), tColWidths[3] - 3),
-          doc.splitTextToSize(item.status || 'Advised', tColWidths[4] - 2),
-          doc.splitTextToSize(item.notes?.trim() || '—', tColWidths[5] - 3),
-        ];
+        const colTexts = cols.map((col) => {
+          switch (col.key) {
+            case 'treatment':
+              return doc.splitTextToSize(descText, col.width - 3);
+            case 'tooth':
+              return doc.splitTextToSize(toothDisplay, col.width - 3);
+            case 'charges':
+              return doc.splitTextToSize(pdfCurrency(chargeNum, settings.currencySymbol), col.width - 3);
+            case 'status':
+              return doc.splitTextToSize(statusText, col.width - 2);
+            case 'notes':
+              return doc.splitTextToSize(item.notes?.trim() || '', col.width - 3);
+          }
+        });
 
         const maxLines = Math.max(...colTexts.map((arr) => arr.length));
         const rowH = Math.max(8, maxLines * 3.9 + 3.5);
@@ -393,17 +427,22 @@ async function createPrescriptionPdfDocument(
         doc.setFontSize(8);
 
         let cx = MARGIN + 2;
-        colTexts.forEach((lines, cIdx) => {
-          if (cIdx === 1 || cIdx === 4) doc.setFont('helvetica', 'bold');
+        cols.forEach((col, cIdx) => {
+          const lines = colTexts[cIdx];
+          if (col.key === 'treatment' || col.key === 'status') doc.setFont('helvetica', 'bold');
           else doc.setFont('helvetica', 'normal');
-          if (cIdx === 4) {
-            if (item.status === 'Done') doc.setTextColor(5, 150, 105);
+          if (col.key === 'status') {
+            if (statusText === 'Done') doc.setTextColor(5, 150, 105);
+            else if (statusText === 'In Progress') doc.setTextColor(3, 105, 161);
+            else if (statusText === 'Planned') doc.setTextColor(71, 85, 105);
             else doc.setTextColor(180, 83, 9);
           } else {
             doc.setTextColor(15, 23, 42);
           }
-          doc.text(lines, cx, y + 4.4);
-          cx += tColWidths[cIdx];
+          if (lines.length > 0 && (lines.length > 1 || lines[0])) {
+            doc.text(lines, cx, y + 4.4);
+          }
+          cx += col.width;
         });
         y += rowH;
       });
@@ -449,8 +488,8 @@ async function createPrescriptionPdfDocument(
     doc.text('No medications prescribed.', MARGIN, y + 3);
     y += 10;
   } else {
-    const colWidths = [46, 22, 20, 24, 20, 14, 36]; // sum = 182mm
-    const headers = ['Medicine & Strength', 'Dosage', 'Route', 'Frequency', 'Duration', 'Qty', 'Instructions'];
+    const colWidths = [46, 20, 14, 34, 20, 12, 36]; // sum = 182mm
+    const headers = ['Medicine & Strength', 'Dosage', 'Route', 'Frequency', 'Duration', 'Qty', 'Food / Instructions'];
 
     const drawRxTableHeader = (currY: number) => {
       doc.setFillColor(241, 245, 249);
@@ -506,9 +545,15 @@ async function createPrescriptionPdfDocument(
     y += 5;
   }
 
-  // 10. Post-Operative Instructions / Patient Advice (only approved groups + general text)
+  // 10. POST-OPERATIVE INSTRUCTIONS (only approved, included groups + optional legacy notes)
   const approvedPostOpGroups = Array.isArray(rx.postOpInstructions)
-    ? rx.postOpInstructions.filter((g) => g.approved && g.instructions && g.instructions.length > 0)
+    ? rx.postOpInstructions.filter(
+        (g) =>
+          g.approved &&
+          !g.excludedFromPrescription &&
+          Array.isArray(g.instructions) &&
+          g.instructions.some((s) => s && s.trim().length > 0)
+      )
     : [];
 
   if (
@@ -516,33 +561,79 @@ async function createPrescriptionPdfDocument(
     rx.postTreatmentAdvice?.trim() ||
     rx.oralHygieneAdvice?.trim()
   ) {
-    y = ensureSpace(doc, y, 16);
+    y = ensureSpace(doc, y, 18);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(15, 23, 42);
-    doc.text('Post-Operative Instructions / Patient Advice', MARGIN, y);
-    y += 5;
+    doc.text('POST-OPERATIVE INSTRUCTIONS', MARGIN, y);
+    y += 1.8;
+    doc.setDrawColor(13, 148, 136);
+    doc.setLineWidth(0.45);
+    doc.line(MARGIN, y, MARGIN + 58, y);
+    doc.setLineWidth(0.2);
+    y += 4.5;
 
     for (const group of approvedPostOpGroups) {
-      y = ensureSpace(doc, y, 12);
+      y = ensureSpace(doc, y, 14);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.8);
+      doc.setFontSize(9.2);
       doc.setTextColor(13, 148, 136);
-      doc.text(group.treatmentLabel || group.category, MARGIN, y);
-      y += 4.2;
+      const groupTitleLines = doc.splitTextToSize(
+        group.treatmentLabel || group.category,
+        CONTENT_W
+      );
+      doc.text(groupTitleLines, MARGIN, y);
+      y += groupTitleLines.length * 4 + 1.2;
 
-      for (const instr of group.instructions) {
-        if (!instr.trim()) continue;
-        const bulletLines = doc.splitTextToSize(`• ${instr.trim()}`, CONTENT_W - 6);
-        const h = bulletLines.length * 4 + 1.2;
-        y = ensureSpace(doc, y, h);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.5);
-        doc.setTextColor(51, 65, 85);
-        doc.text(bulletLines, MARGIN + 3, y);
-        y += h;
+      let itemNumber = 1;
+      for (const rawInstr of group.instructions) {
+        const trimmed = (rawInstr || '').trim();
+        if (!trimmed) continue;
+        const parsed = parsePostOpInstructionString(trimmed);
+        const prefix = parsed.heading ? `${itemNumber}. ${parsed.heading}: ` : `${itemNumber}. `;
+        const fullText = `${prefix}${parsed.text}`;
+        const wrappedLines = doc.splitTextToSize(fullText, CONTENT_W - 4);
+        const lineH = 3.85;
+        const blockH = wrappedLines.length * lineH + 1.8;
+
+        y = ensureSpace(doc, y, blockH);
+
+        if (parsed.heading) {
+          // Print bold heading prefix on line 1, wrap remaining text cleanly
+          const firstLineFull = wrappedLines[0] || '';
+          const boldLen = Math.min(prefix.length, firstLineFull.length);
+          const boldPart = firstLineFull.slice(0, boldLen);
+          const restFirstLine = firstLineFull.slice(boldLen);
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.2);
+          doc.setTextColor(15, 23, 42);
+          doc.text(boldPart, MARGIN + 2, y);
+
+          if (restFirstLine) {
+            const boldWidth = doc.getTextWidth(boldPart);
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(51, 65, 85);
+            doc.text(restFirstLine, MARGIN + 2 + boldWidth, y);
+          }
+
+          if (wrappedLines.length > 1) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.2);
+            doc.setTextColor(51, 65, 85);
+            doc.text(wrappedLines.slice(1), MARGIN + 2, y + lineH);
+          }
+        } else {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.2);
+          doc.setTextColor(51, 65, 85);
+          doc.text(wrappedLines, MARGIN + 2, y);
+        }
+
+        y += blockH;
+        itemNumber += 1;
       }
-      y += 2;
+      y += 2.6;
     }
 
     const legacyAdviceBlocks: Array<[string, string]> = [
@@ -611,7 +702,10 @@ export async function buildPrescriptionPdfFile(
   rx: PrescriptionRecord,
   settings: ClinicSettings
 ): Promise<{ file: File; filename: string }> {
-  const cacheKey = `rx:${rx.id}:${rx.version || 1}:${rx.updatedAt || ''}:${settings.clinicName}:${settings.ownerName}`;
+  const postOpSig = (rx.postOpInstructions || [])
+    .map((g) => `${g.id}:${g.approved ? 1 : 0}:${g.excludedFromPrescription ? 1 : 0}:${(g.instructions || []).length}`)
+    .join('|');
+  const cacheKey = `rx:${rx.id}:${rx.version || 1}:${rx.updatedAt || ''}:${postOpSig}:${settings.clinicName}:${settings.ownerName}`;
   const cached = readCachedPdf(cacheKey);
   if (cached) return cached;
   const { doc, filename } = await createPrescriptionPdfDocument(rx, settings);
@@ -716,7 +810,11 @@ async function createInvoicePdfDocument(
         ];
 
   lineItems.forEach((item) => {
-    const nameLines = doc.splitTextToSize(item.name || 'Dental Procedure', colWidths[0] - 4);
+    const baseName = item.name || 'Dental Procedure';
+    const tooth = (item.toothNumber || '').trim();
+    const displayLabel =
+      tooth && !baseName.includes(tooth) ? `${baseName} (Tooth ${tooth})` : baseName;
+    const nameLines = doc.splitTextToSize(displayLabel, colWidths[0] - 4);
     const rowH = Math.max(8, nameLines.length * 4 + 3.5);
     if (y + rowH > BOTTOM_LIMIT) {
       doc.addPage();
@@ -783,20 +881,25 @@ async function createInvoicePdfDocument(
     sy += bold ? 5.8 : 4.8;
   });
 
-  // Payment History on Left if present
-  if (payments.length > 0) {
+  // Payment History on Left if present (deduplicated, showing every transaction exactly once)
+  const uniquePayments = payments.filter(
+    (p, idx, arr) => p && p.id && arr.findIndex((x) => x.id === p.id) === idx
+  );
+  if (uniquePayments.length > 0) {
     let py = y;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(15, 23, 42);
-    doc.text('Payment Transactions', MARGIN, py);
+    doc.text(`Payment Transactions (${uniquePayments.length})`, MARGIN, py);
     py += 4.5;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105);
-    for (const p of payments.slice(0, 6)) {
+    for (const p of uniquePayments) {
+      py = ensureSpace(doc, py, 5);
+      const modeLabel = p.paymentMode || 'Not Specified';
       doc.text(
-        `${formatDisplayDate(p.paymentDate)} · ${p.paymentMode} · ${pdfCurrency(p.amount, sym)} (${p.id})`,
+        `${formatDisplayDate(p.paymentDate)} · ${modeLabel} · ${pdfCurrency(p.amount, sym)} (${p.id})`,
         MARGIN,
         py
       );
@@ -861,16 +964,54 @@ export async function downloadPaymentReceiptPdf(
   totalPaidOnInvoice: number,
   settings: ClinicSettings
 ): Promise<void> {
+  await downloadStandaloneReceiptPdf({
+    receiptId: payment.id,
+    referenceLabel: 'Invoice #',
+    referenceValue: invoice.invoiceNumber || invoice.id,
+    patientName: invoice.patientName || payment.patientName,
+    patientId: invoice.patientId || payment.patientId,
+    patientPhone: invoice.patientPhone || '',
+    treatmentLabel: invoice.treatmentName || payment.treatmentName || 'Dental Treatment',
+    amountReceived: payment.amount,
+    paymentDate: payment.paymentDate,
+    paymentMode: payment.paymentMode || 'Not Specified',
+    totalCharges: invoice.totalAmount,
+    totalPaid: totalPaidOnInvoice,
+    remainingBalance: Math.max(0, invoice.totalAmount - totalPaidOnInvoice),
+    notes: payment.notes,
+    settings,
+  });
+}
+
+export async function downloadStandaloneReceiptPdf(params: {
+  receiptId: string;
+  referenceLabel?: string;
+  referenceValue?: string;
+  patientName: string;
+  patientId: string;
+  patientPhone?: string;
+  treatmentLabel: string;
+  amountReceived: number;
+  paymentDate: string;
+  paymentMode: string;
+  totalCharges: number;
+  totalPaid: number;
+  remainingBalance: number;
+  notes?: string;
+  settings: ClinicSettings;
+}): Promise<void> {
   const JsPDF = await getJsPDF();
   const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const { settings } = params;
   const sym = settings.currencySymbol;
-  const remainingBalance = Math.max(0, invoice.totalAmount - totalPaidOnInvoice);
 
-  let y = drawClinicHeader(doc, settings, 'PAYMENT RECEIPT', [
-    `Receipt #: ${payment.id}`,
-    `Invoice #: ${invoice.invoiceNumber || invoice.id}`,
-    `Date: ${formatDisplayDate(payment.paymentDate)}`,
-  ]);
+  const metaRight = [
+    `Receipt #: ${params.receiptId}`,
+    ...(params.referenceValue ? [`${params.referenceLabel || 'Ref'}: ${params.referenceValue}`] : []),
+    `Date: ${formatDisplayDate(params.paymentDate)}`,
+  ];
+
+  let y = drawClinicHeader(doc, settings, 'PAYMENT RECEIPT', metaRight);
 
   doc.setFillColor(240, 253, 250);
   doc.setDrawColor(153, 246, 228);
@@ -884,25 +1025,30 @@ export async function downloadPaymentReceiptPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(17);
   doc.setTextColor(15, 23, 42);
-  doc.text(pdfCurrency(payment.amount, sym), MARGIN + 6, y + 16);
+  doc.text(pdfCurrency(params.amountReceived, sym), MARGIN + 6, y + 16);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(51, 65, 85);
-  doc.text(`Payment Mode: ${payment.paymentMode}`, PAGE_W - MARGIN - 6, y + 9, { align: 'right' });
-  doc.text(`Payment Date: ${formatDisplayDate(payment.paymentDate)}`, PAGE_W - MARGIN - 6, y + 16, {
+  doc.text(
+    `Payment Mode: ${params.paymentMode || 'Not Specified'}`,
+    PAGE_W - MARGIN - 6,
+    y + 9,
+    { align: 'right' }
+  );
+  doc.text(`Payment Date: ${formatDisplayDate(params.paymentDate)}`, PAGE_W - MARGIN - 6, y + 16, {
     align: 'right',
   });
   y += 32;
 
   const details: Array<[string, string]> = [
-    ['Received From', `${invoice.patientName || payment.patientName} (${invoice.patientId})`],
-    ['Phone Number', invoice.patientPhone || '—'],
-    ['Treatment / Invoice Description', invoice.treatmentName || 'Dental Treatment'],
-    ['Invoice Total Amount', pdfCurrency(invoice.totalAmount, sym)],
-    ['Cumulative Amount Paid', pdfCurrency(totalPaidOnInvoice, sym)],
-    ['Remaining Invoice Balance', pdfCurrency(remainingBalance, sym)],
-    ...(payment.notes ? [['Payment Reference / Notes', payment.notes] as [string, string]] : []),
+    ['Received From', `${params.patientName} (${params.patientId})`],
+    ['Phone Number', params.patientPhone || '—'],
+    ['Related Treatment', params.treatmentLabel || 'Dental Treatment'],
+    ['Total Charges', pdfCurrency(params.totalCharges, sym)],
+    ['Total Paid to Date', pdfCurrency(params.totalPaid, sym)],
+    ['Remaining Balance', pdfCurrency(Math.max(0, params.remainingBalance), sym)],
+    ...(params.notes ? [['Payment Notes', params.notes] as [string, string]] : []),
   ];
 
   details.forEach(([label, val]) => {
@@ -929,5 +1075,5 @@ export async function downloadPaymentReceiptPdf(
     footerNote: settings.invoiceFooterText,
   });
 
-  doc.save(`Receipt_${payment.id}_${safeFilePart(invoice.patientName)}.pdf`);
+  doc.save(`Receipt_${params.receiptId}_${safeFilePart(params.patientName)}.pdf`);
 }

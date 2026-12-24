@@ -1,20 +1,60 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Calendar,
+  CreditCard,
   Edit3,
+  FileSpreadsheet,
   FileText,
+  MessageSquare,
   Pill,
   Plus,
   Search,
+  ShieldAlert,
   Smile,
   Stethoscope,
+  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
+const BulkPatientImportModal = lazy(() =>
+  import('./BulkPatientImportModal').then((m) => ({ default: m.BulkPatientImportModal }))
+);
+import {
+  BulkWhatsAppQueueModal,
+  WhatsAppQuotaExceededModal,
+  WhatsAppSafetyNoticeModal,
+} from './BulkWhatsAppModal';
 import { LoadMoreBar } from './LoadMoreBar';
-import { CallNowAction, WhatsAppAction } from './WhatsAppAction';
+import { ChiefComplaintSelector, MedicalHistorySelector } from './MedicalHistorySelector';
+import { PatientCommGroup } from './WhatsAppAction';
+import { VoiceInputField, VoiceLanguageToggle } from './VoiceInputButton';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { buildAppointmentSmsMessage } from '../lib/communication';
+import { pmsApi } from '../lib/apiClient';
+import {
+  buildPaymentsDashboard,
+  getPaymentsForInvoice,
+  roundMoney,
+} from '../lib/treatmentLedger';
+import {
+  type PendingWhatsAppRecipient,
+  acknowledgeSafetyToday,
+  computeDailyQuotaSnapshot,
+  getClinicDateISO,
+  getPendingQueueStorageKey,
+  getQuotaStorageKey,
+  hasAcknowledgedSafetyToday,
+  isPatientWhatsAppOptedOut,
+  mergeQuotaLogs,
+  readLocalQuotaLog,
+  readPendingQueue,
+  resolveClinicTimeZone,
+  setPatientOptOutInNotes,
+  writeLocalQuotaLog,
+  writePendingQueue,
+} from '../lib/whatsappBulkQuota';
 import {
   buildAppointmentConfirmationMessage,
   formatCurrency,
@@ -28,42 +68,63 @@ import type {
   Gender,
   PatientRecord,
   PatientType,
+  WhatsAppMessageType,
+  WhatsAppQuotaLogRecord,
+  WhatsAppSendStatus,
 } from '../types/pms';
 
 interface PatientsViewProps {
   dataset: ClinicDataset;
+  initialSelectedPatientId?: string | null;
+  onClearInitialPatientId?: () => void;
   onCreatePatient: (patient: PatientRecord, requestId: string) => Promise<void>;
   onUpdatePatient: (
     updated: PatientRecord,
     previous: PatientRecord,
     summary: string
   ) => Promise<void>;
+  onDeletePatient?: (patient: PatientRecord) => Promise<void>;
   onOpenDentalChart: (patientId: string) => void;
   onBookForPatient: (patientId: string) => void;
   onGeneratePrescription: (patientId: string) => void;
   onOpenPrescription?: (prescriptionId: string) => void;
   onGenerateInvoice: (patientId: string) => void;
+  onRefreshDataset?: () => Promise<void>;
 }
 
 export function PatientsView({
   dataset,
+  initialSelectedPatientId = null,
+  onClearInitialPatientId,
   onCreatePatient,
   onUpdatePatient,
+  onDeletePatient,
   onOpenDentalChart,
   onBookForPatient,
   onGeneratePrescription,
   onOpenPrescription,
   onGenerateInvoice,
+  onRefreshDataset,
 }: PatientsViewProps) {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 180);
   const [typeFilter, setTypeFilter] = useState<'All' | PatientType>('All');
   const [visibleCount, setVisibleCount] = useState(35);
   const [showAddForm, setShowAddForm] = useState(false);
-  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(
+    initialSelectedPatientId || null
+  );
 
-  // Add patient state (Patient Name, Age, Gender required; Phone, Medical History, Address, Email, Notes optional)
+  useEffect(() => {
+    if (!initialSelectedPatientId) return;
+    setSelectedPatientId(initialSelectedPatientId);
+    setShowAddForm(false);
+    onClearInitialPatientId?.();
+  }, [initialSelectedPatientId, onClearInitialPatientId]);
+
+  // Add patient state (Patient Name, Age, Gender required; DOB, Phone, Chief Complaint, Medical History, Address, Email, Notes optional)
   const [name, setName] = useState('');
+  const [dob, setDob] = useState('');
   const [age, setAge] = useState('');
   const [gender, setGender] = useState<Gender>('Male');
   const [phone, setPhone] = useState('');
@@ -78,12 +139,184 @@ export function PatientsView({
   const [formError, setFormError] = useState<string | null>(null);
   const addReqIdRef = useRef<string>(generateRequestId());
 
-  // Edit state
+  // Edit / Delete state
   const [editingPatient, setEditingPatient] = useState<PatientRecord | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmEditOpen, setConfirmEditOpen] = useState(false);
+  const [deleteTargetPatient, setDeleteTargetPatient] = useState<PatientRecord | null>(null);
+  const [deletingPatient, setDeletingPatient] = useState(false);
 
   const currency = dataset.settings.currencySymbol || '₹';
+  const clinicId = dataset.settings.clinicId || dataset.settings.spreadsheetId || 'default';
+  const clinicTimeZone = resolveClinicTimeZone(dataset.settings.timeZone);
+
+  // Bulk Patient Import modal
+  const [showBulkImport, setShowBulkImport] = useState(false);
+
+  // Bulk WhatsApp Quota & Safety state (persistent local + Google Sheets + cross-tab sync)
+  const [localQuotaLog, setLocalQuotaLog] = useState<WhatsAppQuotaLogRecord[]>(() =>
+    readLocalQuotaLog(clinicId)
+  );
+  const [pendingQueue, setPendingQueue] = useState<PendingWhatsAppRecipient[]>(() =>
+    readPendingQueue(clinicId)
+  );
+  const [clockTick, setClockTick] = useState(0);
+  const [safetyModalOpen, setSafetyModalOpen] = useState(false);
+  const [quotaExceededOpen, setQuotaExceededOpen] = useState(false);
+  const [bulkQueueType, setBulkQueueType] = useState<WhatsAppMessageType | null>(null);
+  const [pendingQueueTypeAfterSafety, setPendingQueueTypeAfterSafety] =
+    useState<WhatsAppMessageType | null>(null);
+
+  // Re-sync local quota log & pending queue across browser tabs and clinic switches
+  useEffect(() => {
+    setLocalQuotaLog(readLocalQuotaLog(clinicId));
+    setPendingQueue(readPendingQueue(clinicId));
+  }, [clinicId]);
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === getQuotaStorageKey(clinicId)) {
+        setLocalQuotaLog(readLocalQuotaLog(clinicId));
+      } else if (e.key === getPendingQueueStorageKey(clinicId)) {
+        setPendingQueue(readPendingQueue(clinicId));
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    // Check for 12:00 AM clinic-timezone rollover once per minute
+    const timer = window.setInterval(() => setClockTick((t) => t + 1), 60000);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.clearInterval(timer);
+    };
+  }, [clinicId]);
+
+  const mergedQuotaLog = useMemo(
+    () => mergeQuotaLogs(dataset.whatsappQuotaLog || [], localQuotaLog),
+    [dataset.whatsappQuotaLog, localQuotaLog]
+  );
+
+  // Persist merged view back to localStorage so server updates also stay cached locally
+  useEffect(() => {
+    if (mergedQuotaLog.length > 0) {
+      writeLocalQuotaLog(clinicId, mergedQuotaLog);
+    }
+  }, [clinicId, mergedQuotaLog]);
+
+  const clinicDateISO = useMemo(
+    () => getClinicDateISO(clinicTimeZone, new Date()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [clinicTimeZone, clockTick]
+  );
+
+  const quotaSnapshot = useMemo(
+    () =>
+      computeDailyQuotaSnapshot({
+        entries: mergedQuotaLog,
+        clinicId,
+        date: clinicDateISO,
+        timeZone: clinicTimeZone,
+      }),
+    [mergedQuotaLog, clinicId, clinicDateISO, clinicTimeZone]
+  );
+
+  const todayQuotaLogs = useMemo(
+    () => mergedQuotaLog.filter((entry) => entry.date === clinicDateISO),
+    [mergedQuotaLog, clinicDateISO]
+  );
+
+  const handleOpenBulkWhatsApp = (messageType: WhatsAppMessageType) => {
+    // Re-read localStorage immediately before opening to defeat stale tabs
+    const freshLocal = readLocalQuotaLog(clinicId);
+    const freshMerged = mergeQuotaLogs(dataset.whatsappQuotaLog || [], freshLocal);
+    setLocalQuotaLog(freshLocal);
+    const freshSnapshot = computeDailyQuotaSnapshot({
+      entries: freshMerged,
+      clinicId,
+      date: getClinicDateISO(clinicTimeZone, new Date()),
+      timeZone: clinicTimeZone,
+    });
+    if (freshSnapshot.remaining <= 0) {
+      setQuotaExceededOpen(true);
+      return;
+    }
+    if (!hasAcknowledgedSafetyToday(clinicId, freshSnapshot.date)) {
+      setPendingQueueTypeAfterSafety(messageType);
+      setSafetyModalOpen(true);
+      return;
+    }
+    setBulkQueueType(messageType);
+  };
+
+  const handleSafetyNoticeContinue = () => {
+    const today = getClinicDateISO(clinicTimeZone, new Date());
+    acknowledgeSafetyToday(clinicId, today);
+    setSafetyModalOpen(false);
+    if (pendingQueueTypeAfterSafety) {
+      if (quotaSnapshot.remaining <= 0) {
+        setQuotaExceededOpen(true);
+      } else {
+        setBulkQueueType(pendingQueueTypeAfterSafety);
+      }
+      setPendingQueueTypeAfterSafety(null);
+    }
+  };
+
+  const handleRecordWhatsAppAttempt = async (params: {
+    patientId: string;
+    patientName: string;
+    patientPhone: string;
+    messageType: WhatsAppMessageType;
+    status: WhatsAppSendStatus;
+    attemptKey: string;
+  }): Promise<{ ok: boolean; quotaExceeded?: boolean; error?: string }> => {
+    try {
+      const res = await pmsApi.logWhatsAppQuotaAttempt({
+        spreadsheetId: dataset.settings.spreadsheetId,
+        clinicId,
+        patientId: params.patientId,
+        patientName: params.patientName,
+        patientPhone: params.patientPhone,
+        messageType: params.messageType,
+        status: params.status,
+        attemptKey: params.attemptKey,
+        timeZone: clinicTimeZone,
+      });
+
+      if (res.entry) {
+        const nextMerged = mergeQuotaLogs(localQuotaLog, [res.entry]);
+        setLocalQuotaLog(nextMerged);
+        writeLocalQuotaLog(clinicId, nextMerged);
+      }
+      if (onRefreshDataset) {
+        onRefreshDataset().catch(() => {});
+      }
+      return { ok: true };
+    } catch (err: any) {
+      if (err?.code === 'QUOTA_EXCEEDED' || err?.status === 429) {
+        setQuotaExceededOpen(true);
+        return { ok: false, quotaExceeded: true, error: err?.message };
+      }
+      return {
+        ok: false,
+        error: err?.message || 'Could not record WhatsApp sending status in Google Sheets.',
+      };
+    }
+  };
+
+  const handleSavePendingQueue = (items: PendingWhatsAppRecipient[]) => {
+    setPendingQueue(items);
+    writePendingQueue(clinicId, items);
+  };
+
+  const handleTogglePatientWhatsAppOptOut = async (patient: PatientRecord) => {
+    const currentlyOptedOut = isPatientWhatsAppOptedOut(patient);
+    const updatedNotes = setPatientOptOutInNotes(patient.notes || '', !currentlyOptedOut);
+    await onUpdatePatient(
+      { ...patient, notes: updatedNotes },
+      patient,
+      `${!currentlyOptedOut ? 'Opted out' : 'Re-enabled'} WhatsApp bulk communications for ${patient.name}`
+    );
+  };
 
   const duplicateCandidate = useMemo(() => {
     const cleanName = name.trim().toLowerCase();
@@ -105,22 +338,25 @@ export function PatientsView({
     setVisibleCount(35);
   }, [debouncedSearch, typeFilter]);
 
-  const filteredPatients = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase();
+  const sortedPatientIndex = useMemo(() => {
     return [...dataset.patients]
       .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
-      .filter((p) => {
-        if (typeFilter !== 'All' && p.patientType !== typeFilter) return false;
+      .map((p) => ({
+        patient: p,
+        searchKey: `${p.name || ''} ${p.phone || ''} ${p.id || ''} ${p.chiefComplaint || ''} ${p.email || ''}`.toLowerCase(),
+      }));
+  }, [dataset.patients]);
+
+  const filteredPatients = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    return sortedPatientIndex
+      .filter((entry) => {
+        if (typeFilter !== 'All' && entry.patient.patientType !== typeFilter) return false;
         if (!q) return true;
-        return (
-          p.name.toLowerCase().includes(q) ||
-          p.phone.toLowerCase().includes(q) ||
-          p.id.toLowerCase().includes(q) ||
-          p.chiefComplaint.toLowerCase().includes(q) ||
-          p.email.toLowerCase().includes(q)
-        );
-      });
-  }, [dataset.patients, debouncedSearch, typeFilter]);
+        return entry.searchKey.includes(q);
+      })
+      .map((entry) => entry.patient);
+  }, [sortedPatientIndex, debouncedSearch, typeFilter]);
 
   const visiblePatients = useMemo(
     () => filteredPatients.slice(0, visibleCount),
@@ -155,26 +391,46 @@ export function PatientsView({
       )
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const chartEntries = dataset.dentalChart.filter((c) => c.patientId === pid);
-    const invoices = dataset.billing.filter((b) => b.patientId === pid);
-    const payments = dataset.payments.filter((p) => p.patientId === pid);
-    const totalBilled = invoices.reduce((s, i) => s + i.totalAmount, 0);
-    const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
+    const dashboard = buildPaymentsDashboard({
+      patients: [selectedPatient],
+      treatments,
+      billing: dataset.billing.filter((b) => b.patientId === pid),
+      payments: dataset.payments.filter((p) => p.patientId === pid),
+    });
+    const invoices = dataset.billing
+      .filter((b) => b.patientId === pid)
+      .sort((a, b) => `${b.billingDate} ${b.createdAt}`.localeCompare(`${a.billingDate} ${a.createdAt}`));
+    const payments = dashboard.uniquePayments;
+    const enrichedInvoices = invoices.map((inv) => {
+      const txns = getPaymentsForInvoice(inv, payments);
+      const paid = roundMoney(txns.reduce((s, p) => s + (Number(p.amount) || 0), 0));
+      const balance = roundMoney(Math.max(0, inv.totalAmount - paid));
+      const status: 'Paid' | 'Partial' | 'Pending' =
+        balance <= 0 ? 'Paid' : paid > 0 ? 'Partial' : 'Pending';
+      return { ...inv, paid, balance, status };
+    });
+    const totalBilled = roundMoney(
+      dashboard.items.reduce((s, item) => s + item.totalCharges, 0)
+    );
+    const totalPaid = dashboard.totalCollected;
     return {
       appointments,
       treatments,
+      treatmentLedgerMap: dashboard.treatmentLedgerMap,
       prescriptions,
       rxTreatmentHistory,
       chartEntries,
-      invoices,
+      invoices: enrichedInvoices,
       payments,
       totalBilled,
       totalPaid,
-      pending: Math.max(0, totalBilled - totalPaid),
+      pending: dashboard.totalOutstanding,
     };
   }, [dataset, selectedPatient]);
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setFormError(null);
 
     if (!name.trim()) {
@@ -184,7 +440,7 @@ export function PatientsView({
 
     const numericAge = Number(age);
     if (!age.trim() || !Number.isFinite(numericAge) || numericAge <= 0 || numericAge > 120) {
-      setFormError('Please enter a valid numeric Age between 1 and 120.');
+      setFormError('Please enter a valid numeric Age between 1 and 120 (or pick Date of Birth).');
       return;
     }
 
@@ -192,6 +448,14 @@ export function PatientsView({
       setFormError('Please select a Gender (Male, Female, or Other).');
       return;
     }
+
+    const cleanNotes = notes.trim();
+    const notesWithDob =
+      dob && !cleanNotes.includes(`DOB: ${dob}`)
+        ? cleanNotes
+          ? `DOB: ${dob} | ${cleanNotes}`
+          : `DOB: ${dob}`
+        : cleanNotes;
 
     const now = new Date().toISOString();
     const record: PatientRecord = {
@@ -206,7 +470,7 @@ export function PatientsView({
       patientType,
       address: address.trim(),
       email: email.trim(),
-      notes: notes.trim(),
+      notes: notesWithDob,
       createdAt: now,
       updatedAt: now,
     };
@@ -215,6 +479,7 @@ export function PatientsView({
     try {
       await onCreatePatient(record, addReqIdRef.current);
       setName('');
+      setDob('');
       setAge('');
       setGender('Male');
       setPhone('');
@@ -313,17 +578,86 @@ export function PatientsView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setFormError(null);
-            setShowAddForm((prev) => !prev);
-          }}
-          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition-colors whitespace-nowrap shrink-0"
-        >
-          <UserPlus className="h-4 w-4" />
-          <span>{showAddForm ? 'Close Form' : 'Add Patient'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowBulkImport(true)}
+            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-100 transition-colors whitespace-nowrap"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            <span>Bulk Add Patients</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setShowAddForm((prev) => !prev);
+            }}
+            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition-colors whitespace-nowrap"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>{showAddForm ? 'Close Form' : 'Add Patient'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Bulk WhatsApp Daily Quota Bar */}
+      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex items-center gap-2 font-bold text-slate-900">
+            <MessageSquare className="h-4 w-4 text-emerald-600" />
+            <span>Bulk WhatsApp Quota</span>
+          </div>
+          <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono font-semibold text-slate-800">
+            Daily Limit: {quotaSnapshot.dailyLimit}
+          </span>
+          <span className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 font-mono font-semibold text-amber-900">
+            Used Today: {quotaSnapshot.usedToday}
+          </span>
+          <span
+            className={`rounded-lg border px-2.5 py-1 font-mono font-semibold ${
+              quotaSnapshot.remaining > 0
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-rose-50 border-rose-200 text-rose-900'
+            }`}
+          >
+            Remaining: {quotaSnapshot.remaining}
+          </span>
+          <span className="text-[11px] text-slate-500">
+            Resets 12:00 AM ({clinicTimeZone})
+            {pendingQueue.length > 0 ? ` · ${pendingQueue.length} in Pending Queue` : ''}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleOpenBulkWhatsApp('Greetings')}
+            className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 whitespace-nowrap"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span>Send Greetings</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleOpenBulkWhatsApp('Updates')}
+            className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 hover:bg-teal-100 whitespace-nowrap"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span>Send Updates</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPendingQueueTypeAfterSafety(null);
+              setSafetyModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1 min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap"
+          >
+            <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+            <span>Safety Notice</span>
+          </button>
+        </div>
       </div>
 
       {/* Add Patient Form — Patient Name, Age, Gender clearly visible & required */}
@@ -383,15 +717,20 @@ export function PatientsView({
               >
                 Patient Name <span className="text-rose-600">*</span>
               </label>
-              <input
-                id="add-patient-name"
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter patient full name"
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
-              />
+              <VoiceInputField value={name} onChangeValue={setName} label="Patient name">
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    id="add-patient-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Enter patient full name"
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm text-slate-900 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                  />
+                )}
+              </VoiceInputField>
             </div>
 
             <div>
@@ -401,16 +740,55 @@ export function PatientsView({
               >
                 Age (Years) <span className="text-rose-600">*</span>
               </label>
+              <VoiceInputField value={age} onChangeValue={setAge} mode="age" label="Patient age">
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    id="add-patient-age"
+                    type="number"
+                    required
+                    min={1}
+                    max={120}
+                    value={age}
+                    onChange={(e) => setAge(e.target.value)}
+                    placeholder="e.g., 32"
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm font-mono text-slate-900 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                  />
+                )}
+              </VoiceInputField>
+            </div>
+
+            <div>
+              <label
+                htmlFor="add-patient-dob"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Date of Birth (Optional)
+              </label>
               <input
-                id="add-patient-age"
-                type="number"
-                required
-                min={1}
-                max={120}
-                value={age}
-                onChange={(e) => setAge(e.target.value)}
-                placeholder="e.g., 32"
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-mono text-slate-900 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                id="add-patient-dob"
+                type="date"
+                max={getTodayISO()}
+                value={dob}
+                onChange={(e) => {
+                  const nextDob = e.target.value;
+                  setDob(nextDob);
+                  if (nextDob) {
+                    const birth = new Date(nextDob);
+                    if (!Number.isNaN(birth.getTime())) {
+                      const today = new Date();
+                      let calc = today.getFullYear() - birth.getFullYear();
+                      const mDiff = today.getMonth() - birth.getMonth();
+                      if (mDiff < 0 || (mDiff === 0 && today.getDate() < birth.getDate())) {
+                        calc -= 1;
+                      }
+                      if (calc >= 1 && calc <= 120) {
+                        setAge(String(calc));
+                      }
+                    }
+                  }
+                }}
+                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
               />
             </div>
 
@@ -438,13 +816,18 @@ export function PatientsView({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Phone Number (Optional)
               </label>
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="e.g., +91 9876543210"
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm"
-              />
+              <VoiceInputField value={phone} onChangeValue={setPhone} mode="phone" label="Phone number">
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g., +91 9876543210"
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
 
             <div>
@@ -478,38 +861,32 @@ export function PatientsView({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Referral Source (Optional)
               </label>
-              <input
-                type="text"
-                value={referralSource}
-                onChange={(e) => setReferralSource(e.target.value)}
-                placeholder="Walk-in, Google Maps, Friend"
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm"
-              />
+              <VoiceInputField value={referralSource} onChangeValue={setReferralSource} label="Referral source">
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    type="text"
+                    value={referralSource}
+                    onChange={(e) => setReferralSource(e.target.value)}
+                    placeholder="Walk-in, Google Maps, Friend"
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <div className="sm:col-span-2 lg:col-span-4">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Chief Complaint (Optional)
               </label>
-              <input
-                type="text"
-                value={chiefComplaint}
-                onChange={(e) => setChiefComplaint(e.target.value)}
-                placeholder="e.g., Toothache, sensitivity, routine checkup"
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm"
-              />
+              <ChiefComplaintSelector value={chiefComplaint} onChange={setChiefComplaint} />
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Medical History / Allergies (Optional)
-              </label>
-              <input
-                type="text"
+            <div className="sm:col-span-2 lg:col-span-4">
+              <MedicalHistorySelector
                 value={medicalHistory}
-                onChange={(e) => setMedicalHistory(e.target.value)}
-                placeholder="e.g., Diabetes, Hypertension, Drug allergy, or None"
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm"
+                onChange={setMedicalHistory}
+                defaultExpanded={false}
               />
             </div>
 
@@ -517,26 +894,39 @@ export function PatientsView({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Address (Optional)
               </label>
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Residential area / street / city"
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm"
-              />
+              <VoiceInputField value={address} onChangeValue={setAddress} label="Patient address">
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    type="text"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="Residential area / street / city"
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Additional Notes (Optional)
-              </label>
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Preferred timings, dental anxiety note, etc."
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm"
-              />
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Additional Notes (Optional)
+                </label>
+                <VoiceLanguageToggle />
+              </div>
+              <VoiceInputField value={notes} onChangeValue={setNotes} label="Additional notes">
+                {(ref) => (
+                  <input
+                    ref={ref}
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Preferred timings, dental anxiety note, etc."
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm"
+                  />
+                )}
+              </VoiceInputField>
             </div>
           </div>
 
@@ -646,17 +1036,26 @@ export function PatientsView({
                         >
                           Rx
                         </button>
-                        <CallNowAction phone={p.phone} label="Call" />
-                        <WhatsAppAction
+                        <PatientCommGroup
                           phone={p.phone}
-                          label="WhatsApp"
-                          message={buildAppointmentConfirmationMessage({
+                          whatsappMessage={buildAppointmentConfirmationMessage({
                             clinic: dataset.settings,
                             patientName: p.name,
                             date: getTodayISO(),
                             time: dataset.settings.openingTime || '10:00',
+                            doctorName: dataset.settings.ownerName,
                             purpose: p.chiefComplaint || 'Dental Consultation',
                           })}
+                          smsMessage={buildAppointmentSmsMessage({
+                            clinic: dataset.settings,
+                            patientName: p.name,
+                            date: getTodayISO(),
+                            time: dataset.settings.openingTime || '10:00',
+                            doctorName: dataset.settings.ownerName,
+                          })}
+                          whatsappTooltip="Send message on WhatsApp"
+                          callTooltip="Call patient"
+                          smsTooltip="Send SMS to patient"
                         />
                       </div>
                     </div>
@@ -776,9 +1175,21 @@ export function PatientsView({
                   }}
                   className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                   title="Edit patient details"
+                  aria-label="Edit patient details"
                 >
                   <Edit3 className="h-4 w-4" />
                 </button>
+                {onDeletePatient && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTargetPatient(selectedPatient)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    title="Delete patient"
+                    aria-label="Delete patient"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -807,29 +1218,48 @@ export function PatientsView({
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       Patient Name <span className="text-rose-600">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <VoiceInputField
                       value={editingPatient.name}
-                      onChange={(e) =>
-                        setEditingPatient({ ...editingPatient, name: e.target.value })
-                      }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-                    />
+                      onChangeValue={(next) => setEditingPatient({ ...editingPatient, name: next })}
+                      label="Patient name"
+                    >
+                      {(ref) => (
+                        <input
+                          ref={ref}
+                          type="text"
+                          value={editingPatient.name}
+                          onChange={(e) =>
+                            setEditingPatient({ ...editingPatient, name: e.target.value })
+                          }
+                          className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-1.5 text-sm"
+                        />
+                      )}
+                    </VoiceInputField>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       Age <span className="text-rose-600">*</span>
                     </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={120}
+                    <VoiceInputField
                       value={editingPatient.age}
-                      onChange={(e) =>
-                        setEditingPatient({ ...editingPatient, age: e.target.value })
-                      }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-mono"
-                    />
+                      onChangeValue={(next) => setEditingPatient({ ...editingPatient, age: next })}
+                      mode="age"
+                      label="Patient age"
+                    >
+                      {(ref) => (
+                        <input
+                          ref={ref}
+                          type="number"
+                          min={1}
+                          max={120}
+                          value={editingPatient.age}
+                          onChange={(e) =>
+                            setEditingPatient({ ...editingPatient, age: e.target.value })
+                          }
+                          className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-1.5 text-sm font-mono"
+                        />
+                      )}
+                    </VoiceInputField>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -849,14 +1279,24 @@ export function PatientsView({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1">Phone</label>
-                    <input
-                      type="tel"
+                    <VoiceInputField
                       value={editingPatient.phone}
-                      onChange={(e) =>
-                        setEditingPatient({ ...editingPatient, phone: e.target.value })
-                      }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-                    />
+                      onChangeValue={(next) => setEditingPatient({ ...editingPatient, phone: next })}
+                      mode="phone"
+                      label="Patient phone"
+                    >
+                      {(ref) => (
+                        <input
+                          ref={ref}
+                          type="tel"
+                          value={editingPatient.phone}
+                          onChange={(e) =>
+                            setEditingPatient({ ...editingPatient, phone: e.target.value })
+                          }
+                          className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-1.5 text-sm"
+                        />
+                      )}
+                    </VoiceInputField>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1">Email</label>
@@ -870,54 +1310,69 @@ export function PatientsView({
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
                       Chief Complaint
                     </label>
-                    <input
-                      type="text"
+                    <ChiefComplaintSelector
                       value={editingPatient.chiefComplaint}
-                      onChange={(e) =>
-                        setEditingPatient({ ...editingPatient, chiefComplaint: e.target.value })
+                      onChange={(nextVal) =>
+                        setEditingPatient({ ...editingPatient, chiefComplaint: nextVal })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Medical History
-                    </label>
-                    <input
-                      type="text"
+                    <MedicalHistorySelector
                       value={editingPatient.medicalHistory}
-                      onChange={(e) =>
-                        setEditingPatient({ ...editingPatient, medicalHistory: e.target.value })
+                      onChange={(nextVal) =>
+                        setEditingPatient({ ...editingPatient, medicalHistory: nextVal })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      defaultExpanded={Boolean(editingPatient.medicalHistory?.trim())}
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
                     <label className="block text-xs font-medium text-slate-600 mb-1">Address</label>
-                    <input
-                      type="text"
+                    <VoiceInputField
                       value={editingPatient.address}
-                      onChange={(e) =>
-                        setEditingPatient({ ...editingPatient, address: e.target.value })
-                      }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-                    />
+                      onChangeValue={(next) => setEditingPatient({ ...editingPatient, address: next })}
+                      label="Patient address"
+                    >
+                      {(ref) => (
+                        <input
+                          ref={ref}
+                          type="text"
+                          value={editingPatient.address}
+                          onChange={(e) =>
+                            setEditingPatient({ ...editingPatient, address: e.target.value })
+                          }
+                          className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-1.5 text-sm"
+                        />
+                      )}
+                    </VoiceInputField>
                   </div>
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Additional Notes
-                    </label>
-                    <input
-                      type="text"
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-medium text-slate-600">
+                        Additional Notes
+                      </label>
+                      <VoiceLanguageToggle />
+                    </div>
+                    <VoiceInputField
                       value={editingPatient.notes}
-                      onChange={(e) =>
-                        setEditingPatient({ ...editingPatient, notes: e.target.value })
-                      }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-                    />
+                      onChangeValue={(next) => setEditingPatient({ ...editingPatient, notes: next })}
+                      label="Additional notes"
+                    >
+                      {(ref) => (
+                        <input
+                          ref={ref}
+                          type="text"
+                          value={editingPatient.notes}
+                          onChange={(e) =>
+                            setEditingPatient({ ...editingPatient, notes: e.target.value })
+                          }
+                          className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-1.5 text-sm"
+                        />
+                      )}
+                    </VoiceInputField>
                   </div>
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
@@ -971,9 +1426,22 @@ export function PatientsView({
                     </dd>
                   </div>
                   <div className="col-span-2">
-                    <dt className="text-slate-500">Medical History</dt>
-                    <dd className="mt-0.5 text-slate-700">
-                      {selectedPatient.medicalHistory || 'None recorded'}
+                    <dt className="text-slate-500">Medical History & Allergies</dt>
+                    <dd className="mt-1">
+                      {!selectedPatient.medicalHistory?.trim() ? (
+                        <span className="text-slate-500">None recorded</span>
+                      ) : selectedPatient.medicalHistory.trim().toLowerCase() === 'none of the above' ? (
+                        <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                          None of the Above
+                        </span>
+                      ) : (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-2 text-xs text-amber-950 flex items-start gap-2">
+                          <AlertTriangle className="h-3.5 w-3.5 text-amber-700 shrink-0 mt-0.5" />
+                          <span className="leading-relaxed font-medium">
+                            {selectedPatient.medicalHistory}
+                          </span>
+                        </div>
+                      )}
                     </dd>
                   </div>
                   {selectedPatient.notes && (
@@ -1018,18 +1486,40 @@ export function PatientsView({
                     <Smile className="h-3.5 w-3.5 text-teal-600" />
                     Dental Chart ({patientHistory.chartEntries.length})
                   </button>
-                  <CallNowAction phone={selectedPatient.phone} label="Call Now" />
-                  <WhatsAppAction
+                  <PatientCommGroup
                     phone={selectedPatient.phone}
-                    label="WhatsApp"
-                    message={buildAppointmentConfirmationMessage({
+                    whatsappMessage={buildAppointmentConfirmationMessage({
                       clinic: dataset.settings,
                       patientName: selectedPatient.name,
                       date: getTodayISO(),
                       time: dataset.settings.openingTime || '10:00',
+                      doctorName: dataset.settings.ownerName,
                       purpose: selectedPatient.chiefComplaint || 'Dental Follow-up',
                     })}
+                    smsMessage={buildAppointmentSmsMessage({
+                      clinic: dataset.settings,
+                      patientName: selectedPatient.name,
+                      date: getTodayISO(),
+                      time: dataset.settings.openingTime || '10:00',
+                      doctorName: dataset.settings.ownerName,
+                    })}
+                    whatsappTooltip="Message patient on WhatsApp"
+                    callTooltip="Call patient"
+                    smsTooltip="Send SMS to patient"
                   />
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePatientWhatsAppOptOut(selectedPatient)}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors ${
+                      isPatientWhatsAppOptedOut(selectedPatient)
+                        ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {isPatientWhatsAppOptedOut(selectedPatient)
+                      ? 'WhatsApp Opted Out (Re-enable)'
+                      : 'Opt Out of Bulk WhatsApp'}
+                  </button>
                 </div>
 
                 {/* Financial Summary */}
@@ -1052,6 +1542,62 @@ export function PatientsView({
                       {formatCurrency(patientHistory.pending, currency)}
                     </p>
                   </div>
+                </div>
+
+                {/* Invoice History */}
+                <div className="border-t border-slate-100 pt-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                      <CreditCard className="h-3.5 w-3.5 text-teal-600" />
+                      <span>Invoice History ({patientHistory.invoices.length})</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onGenerateInvoice(selectedPatient.id)}
+                      className="text-[11px] font-semibold text-teal-700 hover:underline"
+                    >
+                      + Generate Invoice
+                    </button>
+                  </div>
+                  {patientHistory.invoices.length === 0 ? (
+                    <p className="text-xs text-slate-500">No invoices generated yet.</p>
+                  ) : (
+                    <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                      {patientHistory.invoices.map((inv) => {
+                        const statusStyle =
+                          inv.status === 'Paid'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : inv.status === 'Partial'
+                              ? 'border-amber-200 bg-amber-50 text-amber-800'
+                              : 'border-rose-200 bg-rose-50 text-rose-800';
+                        return (
+                          <div
+                            key={inv.id}
+                            className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono font-semibold text-teal-800">
+                                {inv.invoiceNumber || inv.id}
+                              </span>
+                              <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${statusStyle}`}>
+                                {inv.status}
+                              </span>
+                            </div>
+                            <p className="text-slate-700 truncate">
+                              {inv.treatmentName || 'Dental Invoice'}
+                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600">
+                              <span>{formatDisplayDate(inv.billingDate)}</span>
+                              <span>
+                                Total: <strong className="text-slate-900">{formatCurrency(inv.totalAmount, currency)}</strong>
+                                {inv.balance > 0 ? ` · Due: ${formatCurrency(inv.balance, currency)}` : ''}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Detailed Treatment History (From Prescriptions & Treatment Log) */}
@@ -1119,26 +1665,50 @@ export function PatientsView({
                         </div>
                       ))}
 
-                      {patientHistory.treatments.map((t) => (
-                        <div
-                          key={t.id}
-                          className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
-                        >
-                          <div className="flex justify-between gap-2">
-                            <span className="font-semibold text-slate-900">
-                              {t.treatmentName}
-                              {t.toothNumber ? ` (Tooth ${t.toothNumber})` : ''}
-                            </span>
-                            <span className="font-mono text-slate-700 tabular-nums">
-                              {formatCurrency(t.totalCost, currency)}
-                            </span>
+                      {patientHistory.treatments.map((t) => {
+                        const ledgerEntry = patientHistory.treatmentLedgerMap.get(t.id);
+                        return (
+                          <div
+                            key={t.id}
+                            className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs space-y-0.5"
+                          >
+                            <div className="flex justify-between gap-2">
+                              <span className="font-semibold text-slate-900">
+                                {t.treatmentName}
+                                {t.toothNumber ? ` (Tooth ${t.toothNumber})` : ''}
+                              </span>
+                              <span className="font-mono text-slate-700 tabular-nums shrink-0">
+                                {formatCurrency(t.totalCost, currency)}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              <p className="text-slate-500">
+                                {formatDisplayDate(t.treatmentDate)}
+                                {ledgerEntry ? ` · ${ledgerEntry.status}` : ''}
+                                {t.details ? ` · ${t.details}` : ''}
+                              </p>
+                              {ledgerEntry && ledgerEntry.isBillable && (
+                                <p className="font-mono tabular-nums">
+                                  <span className="text-emerald-700">
+                                    Paid {formatCurrency(ledgerEntry.totalPaid, currency)}
+                                  </span>
+                                  {ledgerEntry.remainingBalance > 0 ? (
+                                    <span className="text-amber-700 font-semibold">
+                                      {' '}
+                                      · Bal {formatCurrency(ledgerEntry.remainingBalance, currency)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-emerald-700 font-semibold"> · Paid</span>
+                                  )}
+                                </p>
+                              )}
+                              {ledgerEntry && !ledgerEntry.isBillable && (
+                                <span className="text-amber-700 font-medium">No payment due</span>
+                              )}
+                            </div>
                           </div>
-                          <p className="text-slate-500 mt-0.5">
-                            {formatDisplayDate(t.treatmentDate)}
-                            {t.details ? ` · ${t.details}` : ''}
-                          </p>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -1225,6 +1795,92 @@ export function PatientsView({
         onConfirm={handleConfirmUpdate}
         onCancel={() => setConfirmEditOpen(false)}
       />
+
+      <ConfirmDialog
+        open={Boolean(deleteTargetPatient)}
+        title="Delete patient record from Google Sheets?"
+        description="This removes this patient row from the Patients tab and logs the deletion in AuditLog. Linked historical appointments, prescriptions, and invoices remain preserved in their own tabs for clinical audit integrity."
+        details={
+          deleteTargetPatient
+            ? [
+                `Patient ID: ${deleteTargetPatient.id}`,
+                `Name: ${deleteTargetPatient.name}`,
+                `Phone: ${deleteTargetPatient.phone || 'Not provided'}`,
+              ]
+            : undefined
+        }
+        confirmLabel="Delete Patient"
+        tone="danger"
+        busy={deletingPatient}
+        onCancel={() => setDeleteTargetPatient(null)}
+        onConfirm={async () => {
+          if (!deleteTargetPatient || !onDeletePatient) return;
+          setDeletingPatient(true);
+          try {
+            await onDeletePatient(deleteTargetPatient);
+            if (selectedPatientId === deleteTargetPatient.id) {
+              setSelectedPatientId(null);
+              setEditingPatient(null);
+            }
+            setDeleteTargetPatient(null);
+          } finally {
+            setDeletingPatient(false);
+          }
+        }}
+      />
+
+      {/* Bulk Add Patients Modal (lazy-loaded on demand) */}
+      {showBulkImport && (
+        <Suspense fallback={null}>
+          <BulkPatientImportModal
+            open={showBulkImport}
+            spreadsheetId={dataset.settings.spreadsheetId}
+            existingPatients={dataset.patients}
+            importHistory={dataset.bulkImportHistory || []}
+            onClose={() => setShowBulkImport(false)}
+            onImportComplete={async () => {
+              if (onRefreshDataset) await onRefreshDataset();
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* WhatsApp Safety Notice Popup */}
+      <WhatsAppSafetyNoticeModal
+        open={safetyModalOpen}
+        onContinue={handleSafetyNoticeContinue}
+        onCancel={() => {
+          setSafetyModalOpen(false);
+          setPendingQueueTypeAfterSafety(null);
+        }}
+      />
+
+      {/* Daily WhatsApp Limit Reached Popup */}
+      <WhatsAppQuotaExceededModal
+        open={quotaExceededOpen}
+        onClose={() => setQuotaExceededOpen(false)}
+      />
+
+      {/* Semi-Automatic Bulk WhatsApp Queue Modal */}
+      {bulkQueueType && (
+        <BulkWhatsAppQueueModal
+          open={bulkQueueType !== null}
+          messageType={bulkQueueType}
+          settings={dataset.settings}
+          patients={dataset.patients}
+          quotaSnapshot={quotaSnapshot}
+          todayLogs={todayQuotaLogs}
+          pendingQueue={pendingQueue}
+          onClose={() => setBulkQueueType(null)}
+          onRecordAttempt={handleRecordWhatsAppAttempt}
+          onSavePendingQueue={handleSavePendingQueue}
+          onReviewSafetyNotice={() => setSafetyModalOpen(true)}
+          onQuotaExceeded={() => {
+            setBulkQueueType(null);
+            setQuotaExceededOpen(true);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,21 +1,123 @@
 import { ALL_TEETH_MAP } from './fdiData';
+import { EXTRACTIONS_AND_SURGERY_TEMPLATES } from './postOpLibrary/extractionsAndSurgery';
+import { PREVENTIVE_ORTHO_COSMETIC_TEMPLATES } from './postOpLibrary/preventiveOrthoCosmetic';
+import { RESTORATIVE_AND_PROSTHO_TEMPLATES } from './postOpLibrary/restorativeAndProsthodontics';
+import type {
+  PostOpAddOnDefinition,
+  PostOpCategory,
+  PostOpInstructionEntry,
+  PostOpLibraryGroup,
+  PostOpTemplateDefinition,
+} from './postOpLibrary/types';
 import type {
   PrescriptionPostOpGroup,
+  PrescriptionPostOpItem,
   PrescriptionTreatmentItem,
   TreatmentCatalogItem,
 } from '../types/pms';
 
-export type PostOpCategory =
-  | 'Tooth Extraction'
-  | 'Surgical Extraction'
-  | 'Dental Implant Placement'
-  | 'Root Canal Treatment'
-  | 'Re-RCT'
-  | 'Dental Filling'
-  | 'Crown Preparation'
-  | 'Crown Placement'
-  | 'Scaling and Polishing'
-  | 'Other dental procedures';
+export type {
+  PostOpAddOnDefinition,
+  PostOpCategory,
+  PostOpInstructionEntry,
+  PostOpLibraryGroup,
+  PostOpTemplateDefinition,
+};
+
+export const POST_OP_LIBRARY_LIST: PostOpTemplateDefinition[] = [
+  ...EXTRACTIONS_AND_SURGERY_TEMPLATES,
+  ...RESTORATIVE_AND_PROSTHO_TEMPLATES,
+  ...PREVENTIVE_ORTHO_COSMETIC_TEMPLATES,
+];
+
+export const POST_OP_TEMPLATE_MAP: Record<PostOpCategory, PostOpTemplateDefinition> =
+  POST_OP_LIBRARY_LIST.reduce(
+    (acc, tpl) => {
+      acc[tpl.category] = tpl;
+      return acc;
+    },
+    {} as Record<PostOpCategory, PostOpTemplateDefinition>
+  );
+
+export const POST_OP_LIBRARY_GROUPS: PostOpLibraryGroup[] = [
+  'Extractions & Implants',
+  'Minor Oral Surgery',
+  'Root Canal & Restorative',
+  'Crowns & Veneers',
+  'Dentures',
+  'Preventive & Whitening',
+  'Orthodontics',
+  'General',
+];
+
+export function formatPostOpInstructionString(heading: string | undefined, text: string): string {
+  const cleanText = text.trim();
+  const cleanHeading = (heading || '').trim().replace(/:+$/, '');
+  if (!cleanText) return '';
+  if (!cleanHeading) return cleanText;
+  return `${cleanHeading}: ${cleanText}`;
+}
+
+export function parsePostOpInstructionString(raw: string): { heading: string; text: string } {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return { heading: '', text: '' };
+  // Split only when prefix looks like a short descriptive heading (<= 75 chars before colon)
+  const colonIdx = trimmed.indexOf(': ');
+  if (colonIdx > 0 && colonIdx <= 75) {
+    const candidate = trimmed.slice(0, colonIdx).trim();
+    const rest = trimmed.slice(colonIdx + 2).trim();
+    // Avoid splitting normal sentences that happen to contain a colon mid-clause
+    if (rest && !candidate.includes('.')) {
+      return { heading: candidate, text: rest };
+    }
+  }
+  return { heading: '', text: trimmed };
+}
+
+export function buildInstructionStringsFromItems(items: PrescriptionPostOpItem[]): string[] {
+  return items
+    .filter((item) => item.selected && item.text.trim().length > 0)
+    .map((item) => formatPostOpInstructionString(item.heading, item.text));
+}
+
+export function ensureGroupItems(group: PrescriptionPostOpGroup): PrescriptionPostOpItem[] {
+  if (Array.isArray(group.items) && group.items.length > 0) {
+    return group.items;
+  }
+  return (group.instructions || [])
+    .filter((s) => typeof s === 'string' && s.trim().length > 0)
+    .map((raw, idx) => {
+      const parsed = parsePostOpInstructionString(raw);
+      return {
+        id: `${group.id}-I${idx}`,
+        heading: parsed.heading,
+        text: parsed.text,
+        selected: true,
+      };
+    });
+}
+
+export function syncGroupInstructionsFromItems(
+  group: PrescriptionPostOpGroup,
+  nextItems: PrescriptionPostOpItem[]
+): PrescriptionPostOpGroup {
+  return {
+    ...group,
+    items: nextItems,
+    instructions: buildInstructionStringsFromItems(nextItems),
+  };
+}
+
+export const CLINICALLY_REVIEWED_POST_OP_TEMPLATES: Record<PostOpCategory, string[]> =
+  POST_OP_LIBRARY_LIST.reduce(
+    (acc, tpl) => {
+      acc[tpl.category] = tpl.instructions.map((entry) =>
+        formatPostOpInstructionString(entry.heading, entry.text)
+      );
+      return acc;
+    },
+    {} as Record<PostOpCategory, string[]>
+  );
 
 export const STANDARD_PROCEDURE_FALLBACKS: Array<{
   name: string;
@@ -24,23 +126,36 @@ export const STANDARD_PROCEDURE_FALLBACKS: Array<{
   description: string;
 }> = [
   { name: 'Consultation', category: 'Consultation', defaultCharge: 300, description: 'Routine oral examination and treatment planning' },
-  { name: 'Root Canal Treatment', category: 'Endodontics', defaultCharge: 4500, description: 'Root canal biomechanical preparation and obturation' },
-  { name: 'Re-RCT', category: 'Endodontics', defaultCharge: 5500, description: 'Endodontic retreatment of previously treated tooth' },
   { name: 'Tooth Extraction', category: 'Oral Surgery', defaultCharge: 1000, description: 'Simple tooth extraction under local anesthesia' },
-  { name: 'Surgical Extraction', category: 'Oral Surgery', defaultCharge: 3500, description: 'Surgical extraction of impacted or fractured tooth' },
+  { name: 'Surgical Extraction', category: 'Oral Surgery', defaultCharge: 3500, description: 'Surgical extraction of fractured or complex tooth' },
+  { name: 'Impacted Tooth Removal', category: 'Oral Surgery', defaultCharge: 4500, description: 'Surgical removal of impacted / wisdom tooth' },
+  { name: 'Incision and Drainage', category: 'Oral Surgery', defaultCharge: 2000, description: 'Surgical incision and drainage of dental abscess' },
+  { name: 'Oral Biopsy', category: 'Oral Surgery', defaultCharge: 3500, description: 'Incisional or excisional soft-tissue biopsy' },
+  { name: 'Frenectomy', category: 'Oral Surgery', defaultCharge: 4000, description: 'Labial or lingual frenectomy release procedure' },
+  { name: 'Alveoloplasty', category: 'Oral Surgery', defaultCharge: 3500, description: 'Surgical ridge bone contouring and smoothing' },
+  { name: 'Minor Oral Surgery', category: 'Oral Surgery', defaultCharge: 3000, description: 'Minor intraoral surgical procedure' },
   { name: 'Dental Implant', category: 'Implantology', defaultCharge: 22000, description: 'Dental implant fixture placement' },
   { name: 'Implant Crown', category: 'Implantology', defaultCharge: 9000, description: 'Prosthetic crown placement over dental implant' },
+  { name: 'Root Canal Treatment', category: 'Endodontics', defaultCharge: 4500, description: 'Root canal biomechanical preparation and obturation' },
+  { name: 'Re-RCT', category: 'Endodontics', defaultCharge: 5500, description: 'Endodontic retreatment of previously treated tooth' },
   { name: 'Scaling and Polishing', category: 'Preventive', defaultCharge: 1200, description: 'Ultrasonic scaling and polishing' },
+  { name: 'Deep Scaling and Root Planing', category: 'Preventive', defaultCharge: 2500, description: 'Subgingival scaling and root planing (SRP)' },
   { name: 'Composite Filling', category: 'Restorative', defaultCharge: 1500, description: 'Tooth-colored composite restoration' },
   { name: 'GIC Filling', category: 'Restorative', defaultCharge: 1000, description: 'Glass ionomer cement restoration' },
-  { name: 'Zirconia Crown', category: 'Prosthodontics', defaultCharge: 8500, description: 'Zirconia ceramic crown preparation / placement' },
-  { name: 'PFM Crown', category: 'Prosthodontics', defaultCharge: 4500, description: 'Porcelain fused to metal crown preparation / placement' },
+  { name: 'Zirconia Crown', category: 'Prosthodontics', defaultCharge: 8500, description: 'Zirconia ceramic crown cementation' },
+  { name: 'PFM Crown', category: 'Prosthodontics', defaultCharge: 4500, description: 'Porcelain fused to metal crown cementation' },
+  { name: 'Metal Crown', category: 'Prosthodontics', defaultCharge: 3000, description: 'Full-metal / alloy crown cementation' },
+  { name: 'Temporary Crown', category: 'Prosthodontics', defaultCharge: 1000, description: 'Interim provisional crown placement' },
+  { name: 'Ceramic / E.max Crown', category: 'Prosthodontics', defaultCharge: 11000, description: 'All-ceramic / E.max crown cementation' },
   { name: 'Crown Preparation', category: 'Prosthodontics', defaultCharge: 2500, description: 'Tooth preparation and temporary crown placement' },
   { name: 'Crown Placement', category: 'Prosthodontics', defaultCharge: 5000, description: 'Final crown cementation and occlusal adjustment' },
-  { name: 'Veneers', category: 'Cosmetic', defaultCharge: 9500, description: 'Aesthetic dental veneer placement' },
-  { name: 'Whitening', category: 'Cosmetic', defaultCharge: 6000, description: 'In-office clinical teeth whitening' },
-  { name: 'Denture', category: 'Prosthodontics', defaultCharge: 15000, description: 'Complete or partial denture prosthesis' },
-  { name: 'Orthodontic Treatment', category: 'Orthodontics', defaultCharge: 28000, description: 'Orthodontic alignment / appliance therapy' },
+  { name: 'Porcelain Veneers', category: 'Cosmetic', defaultCharge: 12000, description: 'Bonded ceramic / porcelain labial veneer' },
+  { name: 'Composite Veneers', category: 'Cosmetic', defaultCharge: 4500, description: 'Direct sculpted composite resin veneer' },
+  { name: 'Tooth Whitening', category: 'Cosmetic', defaultCharge: 6000, description: 'In-office clinical teeth whitening' },
+  { name: 'Complete Denture', category: 'Prosthodontics', defaultCharge: 18000, description: 'Full removable complete denture prosthesis' },
+  { name: 'Removable Partial Denture', category: 'Prosthodontics', defaultCharge: 8000, description: 'Removable partial denture prosthesis (RPD)' },
+  { name: 'Fixed Braces', category: 'Orthodontics', defaultCharge: 28000, description: 'Fixed bracket orthodontic appliance therapy' },
+  { name: 'Clear Aligners', category: 'Orthodontics', defaultCharge: 65000, description: 'Removable clear aligner orthodontic therapy' },
   { name: 'Other', category: 'General', defaultCharge: 500, description: 'Custom dental procedure' },
 ];
 
@@ -97,7 +212,6 @@ export function normalizeToothTokens(input: string): string[] {
   for (const tok of rawTokens) {
     const cleaned = tok.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
     if (!cleaned || seen.has(cleaned)) continue;
-    // Prefer canonical FDI codes (11-48, 51-85), while still allowing custom entries if valid alphanumeric
     if (ALL_TEETH_MAP[cleaned] || /^\d{2}$/.test(cleaned)) {
       seen.add(cleaned);
       unique.push(cleaned);
@@ -121,107 +235,241 @@ export function generateTreatmentDescription(treatmentName: string, toothNumbers
 export function mapTreatmentToPostOpCategory(treatmentName: string): PostOpCategory {
   const n = treatmentName.trim().toLowerCase();
   if (!n) return 'Other dental procedures';
+
+  // Minor oral surgery & impacted teeth
+  if (
+    n.includes('impacted') ||
+    (n.includes('wisdom') && (n.includes('extract') || n.includes('remov') || n.includes('surg') || n.includes('tooth')))
+  ) {
+    return 'Impacted Tooth Removal';
+  }
   if (n.includes('surgical') && n.includes('extract')) return 'Surgical Extraction';
-  if (n.includes('wisdom') && (n.includes('extract') || n.includes('remov'))) return 'Surgical Extraction';
+  if (n.includes('transalveolar') || n.includes('disimpaction')) return 'Impacted Tooth Removal';
+  if ((n.includes('incision') && n.includes('drain')) || n.includes('i&d') || n.includes('abscess drain')) {
+    return 'Incision and Drainage';
+  }
+  if (n.includes('biopsy')) return 'Oral Biopsy';
+  if (n.includes('frenect') || n.includes('tongue tie') || n.includes('lip tie')) return 'Frenectomy';
+  if (n.includes('alveoloplast') || n.includes('bone contour') || n.includes('ridge smooth')) {
+    return 'Alveoloplasty';
+  }
+  if (n.includes('minor oral surg') || n.includes('apicoect') || n.includes('cyst') || n.includes('opercul')) {
+    return 'Minor Oral Surgery';
+  }
   if (n.includes('extract') || n.includes('exo')) return 'Tooth Extraction';
-  if (n.includes('implant crown')) return 'Crown Placement';
-  if (n.includes('implant')) return 'Dental Implant Placement';
-  if (n.includes('re-rct') || n.includes('rerct') || n.includes('retreat')) return 'Re-RCT';
-  if (n.includes('root canal') || n.includes('rct') || n.includes('endodont')) return 'Root Canal Treatment';
-  if (n.includes('filling') || n.includes('composite') || n.includes('gic') || n.includes('restor')) {
-    return 'Dental Filling';
-  }
-  if (n.includes('crown prep') || n.includes('preparation') || n.includes('temp crown')) {
-    return 'Crown Preparation';
-  }
-  if (n.includes('crown') || n.includes('cap') || n.includes('zirconia') || n.includes('pfm') || n.includes('bridge')) {
+
+  // Implants (implant crown handled as crown placement below)
+  if (n.includes('implant') && (n.includes('crown') || n.includes('cap'))) {
+    if (n.includes('zircon')) return 'Zirconia Crown';
+    if (n.includes('pfm')) return 'PFM Crown';
+    if (n.includes('e.max') || n.includes('emax') || n.includes('ceramic')) return 'Ceramic / E.max Crown';
+    if (n.includes('metal')) return 'Metal Crown';
+    if (n.includes('temp')) return 'Temporary Crown';
     return 'Crown Placement';
+  }
+  if (n.includes('implant')) return 'Dental Implant Placement';
+
+  // Endodontics
+  if (n.includes('re-rct') || n.includes('rerct') || n.includes('retreat')) return 'Re-RCT';
+  if (n.includes('root canal') || n.includes('rct') || n.includes('endodont') || n.includes('post and core') || n.includes('post & core')) {
+    return 'Root Canal Treatment';
+  }
+
+  // Veneers (before composite/ceramic generic checks)
+  if (n.includes('composite veneer')) return 'Composite Veneers';
+  if (n.includes('veneer') || n.includes('laminate')) return 'Porcelain Veneers';
+
+  // Crowns (5 specific types + prep + generic)
+  if (n.includes('temp') && (n.includes('crown') || n.includes('cap') || n.includes('provisional'))) {
+    return 'Temporary Crown';
+  }
+  if (n.includes('crown prep') || n.includes('tooth prep')) return 'Crown Preparation';
+  if (n.includes('zircon')) return 'Zirconia Crown';
+  if (n.includes('pfm') || n.includes('porcelain fused')) return 'PFM Crown';
+  if (n.includes('e.max') || n.includes('emax') || n.includes('lithium disilicate') || n.includes('all-ceramic') || n.includes('all ceramic') || (n.includes('ceramic') && (n.includes('crown') || n.includes('cap')))) {
+    return 'Ceramic / E.max Crown';
+  }
+  if ((n.includes('metal') || n.includes('ss crown') || n.includes('stainless steel')) && (n.includes('crown') || n.includes('cap'))) {
+    return 'Metal Crown';
+  }
+  if (n.includes('crown') || n.includes('cap') || n.includes('bridge')) return 'Crown Placement';
+
+  // Fillings
+  if (n.includes('gic') || n.includes('glass ionomer')) return 'GIC Filling';
+  if (n.includes('composite')) return 'Composite Filling';
+  if (n.includes('filling') || n.includes('restor')) return 'Dental Filling';
+
+  // Dentures
+  if (n.includes('partial denture') || n.includes('rpd') || n.includes('flipper')) {
+    return 'Removable Partial Dentures';
+  }
+  if (n.includes('complete denture') || n.includes('full denture') || n.includes('denture')) {
+    return 'Complete Dentures';
+  }
+
+  // Orthodontics
+  if (n.includes('aligner') || n.includes('invisalign')) return 'Clear Aligners';
+  if (n.includes('brace') || n.includes('bracket') || n.includes('orthodont')) return 'Fixed Braces';
+
+  // Preventive & Whitening
+  if (n.includes('deep scal') || n.includes('root plan') || n.includes('srp') || n.includes('curett')) {
+    return 'Deep Scaling and Root Planing';
   }
   if (n.includes('scal') || n.includes('polish') || n.includes('clean') || n.includes('prophylax')) {
     return 'Scaling and Polishing';
   }
+  if (n.includes('whiten') || n.includes('bleach')) return 'Tooth Whitening';
+
   return 'Other dental procedures';
 }
 
-export const CLINICALLY_REVIEWED_POST_OP_TEMPLATES: Record<PostOpCategory, string[]> = {
-  'Tooth Extraction': [
-    'Bite firmly on the sterile gauze pack placed over the extraction site for 30–45 minutes to control bleeding.',
-    'Do not spit forcefully, rinse vigorously, or drink through a straw for the first 24 hours so the healing blood clot stays undisturbed.',
-    'Eat soft, cool or lukewarm foods today; avoid hot, spicy, crunchy, or hard foods on the extraction side.',
-    'Avoid smoking, tobacco, and alcohol for at least 48–72 hours after extraction.',
-    'After 24 hours, rinse gently with warm salt water (1/2 teaspoon salt in a glass of lukewarm water) 2–3 times daily after meals.',
-    'Contact the clinic promptly if heavy bleeding persists, severe pain worsens after 2–3 days, or swelling increases significantly.',
-  ],
-  'Surgical Extraction': [
-    'Keep firm, steady pressure on the gauze pack for 45–60 minutes; replace with fresh sterile gauze if slight oozing continues.',
-    'Apply an external ice pack wrapped in a cloth over the cheek (15 minutes on, 15 minutes off) during the first 6–8 hours to minimize swelling.',
-    'Do not spit, rinse vigorously, or use a straw for the first 24 hours to protect the blood clot and sutures.',
-    'Follow a soft, cool-to-lukewarm diet for 2–3 days and chew on the opposite side.',
-    'Avoid smoking, tobacco, alcohol, and strenuous physical exertion for 48–72 hours.',
-    'Starting after 24 hours, perform gentle warm saline rinses after meals; attend suture removal/review as scheduled.',
-  ],
-  'Dental Implant Placement': [
-    'Apply an external cold compress on the cheek over the implant site (15 minutes on, 15 minutes off) for the first 6–8 hours.',
-    'Do not disturb the surgical site or healing abutment with your tongue or fingers, and avoid chewing over the implant area.',
-    'Consume soft, nutritious, lukewarm foods for the first 3–5 days; avoid hard, sticky, or seedy foods near the surgical site.',
-    'Do not spit forcefully or use a drinking straw for 24 hours; avoid smoking and alcohol to protect osseointegration and healing.',
-    'Use prescribed antimicrobial mouthwash gently (swish softly without vigorous gargling) starting 24 hours post-surgery, unless advised otherwise.',
-    'Keep scheduled follow-up visits for suture review and healing check; report persistent fever, severe throbbing pain, or mobility immediately.',
-  ],
-  'Root Canal Treatment': [
-    'Avoid chewing or biting on the treated tooth until numbness wears off completely and until the final permanent restoration/crown is placed.',
-    'Mild tenderness or discomfort while biting for 2–4 days is normal; take only the prescribed medications if advised.',
-    'Maintain normal brushing and flossing gently around the treated tooth without dislodging any temporary filling.',
-    'Do not delay the follow-up appointment for permanent restoration or protective crown placement, as the tooth can fracture without final coverage.',
-    'Contact the clinic if you notice severe swelling, fever, a high bite feeling, or if the temporary filling falls out.',
-  ],
-  'Re-RCT': [
-    'Avoid biting hard foods on the retreated tooth while healing is underway and until permanent crown/restoration coverage is completed.',
-    'Mild post-operative soreness or bite sensitivity may occur for a few days; follow the prescribed medication schedule if provided.',
-    'Keep the area clean with gentle brushing and warm water rinses; avoid picking at the temporary seal.',
-    'Report promptly if swelling develops, pain intensifies after 72 hours, or the temporary dressing loosens.',
-  ],
-  'Dental Filling': [
-    'If local anesthesia was used, wait until full lip/tongue sensation returns before eating or drinking hot beverages to avoid accidental cheek/lip biting.',
-    'For tooth-colored composite fillings, you may chew gently once numbness fades; for GIC fillings, avoid hard chewing on that side for 24 hours.',
-    'Mild sensitivity to cold or pressure for a few days is common and usually settles gradually.',
-    'Contact the clinic if your bite feels uneven/high when closing your teeth or if sensitivity persists beyond 1–2 weeks.',
-  ],
-  'Crown Preparation': [
-    'Take extra care around the temporary crown: avoid sticky, chewy foods (caramel, chewing gum) and hard crunchy foods on that side.',
-    'Brush gently around the temporary crown; when flossing, slide the floss out sideways rather than pulling upward so the temporary crown does not loosen.',
-    'Mild gum or temperature sensitivity around the prepared tooth is normal while the final crown is being fabricated.',
-    'If the temporary crown loosens or comes off, keep it safe and contact the clinic promptly to have it re-cemented.',
-  ],
-  'Crown Placement': [
-    'Avoid sticky or very hard foods for the first 24 hours while final luting cement reaches full strength.',
-    'Once numbness subsides, chew normally and check how your teeth meet; contact the clinic for a quick bite adjustment if the crown feels high.',
-    'Brush twice daily and floss carefully around the crown margins to keep the surrounding gums healthy.',
-  ],
-  'Scaling and Polishing': [
-    'Mild gum tenderness or slight sensitivity to cold water for 24–48 hours after scaling is common and temporary.',
-    'Wait 30–60 minutes after polishing before eating or drinking dark-staining items (tea, coffee, turmeric, red sauces) for the rest of the day.',
-    'Brush twice daily with a soft-bristled toothbrush, floss/use interdental aids as advised, and use a desensitizing toothpaste if recommended.',
-    'Warm saline rinses once or twice daily for 2–3 days help soothe mildly inflamed gums.',
-  ],
-  'Other dental procedures': [
-    'Wait until any local anesthesia numbness wears off completely before eating or drinking hot liquids.',
-    'Keep the treated area clean with gentle brushing and lukewarm rinses unless specifically instructed otherwise.',
-    'Take prescribed medications only as directed and contact the clinic if unusual swelling, bleeding, or severe pain occurs.',
-  ],
-};
-
 function isSurgicalSiteCategory(cat: PostOpCategory): boolean {
-  return (
-    cat === 'Tooth Extraction' ||
-    cat === 'Surgical Extraction' ||
-    cat === 'Dental Implant Placement'
-  );
+  return Boolean(POST_OP_TEMPLATE_MAP[cat]?.isSurgical);
+}
+
+export function createGroupFromTemplate(
+  category: PostOpCategory,
+  treatmentLabel?: string,
+  options?: {
+    id?: string;
+    selectedAddOns?: string[];
+    approved?: boolean;
+    skipDedupeTags?: Set<string>;
+    hasSurgicalSiteOnVisit?: boolean;
+    excludedFromPrescription?: boolean;
+  }
+): PrescriptionPostOpGroup {
+  const tpl = POST_OP_TEMPLATE_MAP[category] || POST_OP_TEMPLATE_MAP['Other dental procedures'];
+  const groupId = options?.id || `POSTOP-${category.replace(/[^A-Z0-9]+/gi, '-').toUpperCase()}`;
+  const skipTags = options?.skipDedupeTags;
+  const activeAddOns = options?.selectedAddOns || [];
+
+  const items: PrescriptionPostOpItem[] = [];
+
+  for (const entry of tpl.instructions) {
+    // Conflict guard: when a surgical procedure is also present in the same visit,
+    // skip generic restorative "chew normally" or "chew gently once numbness fades" wording
+    if (
+      options?.hasSurgicalSiteOnVisit &&
+      !tpl.isSurgical &&
+      /chew normally|chew gently once numbness fades|gradually chew normally/i.test(entry.text)
+    ) {
+      continue;
+    }
+    if (skipTags && entry.dedupeTag && skipTags.has(entry.dedupeTag)) {
+      continue;
+    }
+    if (skipTags && entry.dedupeTag) {
+      skipTags.add(entry.dedupeTag);
+    }
+    items.push({
+      id: `${groupId}-${entry.key}`,
+      heading: entry.heading,
+      text: entry.text,
+      selected: entry.defaultSelected !== false,
+      dedupeTag: entry.dedupeTag,
+    });
+  }
+
+  // Harmonize non-surgical crown/filling groups when paired with a surgical extraction/implant
+  if (
+    options?.hasSurgicalSiteOnVisit &&
+    !tpl.isSurgical &&
+    (category === 'Dental Filling' ||
+      category === 'Composite Filling' ||
+      category === 'GIC Filling' ||
+      category === 'Crown Placement' ||
+      category === 'Zirconia Crown' ||
+      category === 'PFM Crown' ||
+      category === 'Metal Crown' ||
+      category === 'Ceramic / E.max Crown')
+  ) {
+    items.unshift({
+      id: `${groupId}-harmonized-soft-diet`,
+      heading: 'Follow Surgical Soft-Diet Precautions First',
+      text: 'Because you also had a surgical procedure today, follow the soft-diet and chewing precautions listed under your surgical instructions above and avoid chewing near the surgical site.',
+      selected: true,
+    });
+  }
+
+  // Append explicitly enabled optional add-on instructions
+  if (tpl.addOns && activeAddOns.length > 0) {
+    for (const addOn of tpl.addOns) {
+      if (!activeAddOns.includes(addOn.key)) continue;
+      for (const entry of addOn.instructions) {
+        items.push({
+          id: `${groupId}-${addOn.key}-${entry.key}`,
+          heading: entry.heading,
+          text: entry.text,
+          selected: true,
+          addOnKey: addOn.key,
+          addOnLabel: addOn.label,
+          dedupeTag: entry.dedupeTag,
+        });
+      }
+    }
+  }
+
+  return {
+    id: groupId,
+    category: tpl.category,
+    treatmentLabel: treatmentLabel || tpl.displayName,
+    items,
+    instructions: buildInstructionStringsFromItems(items),
+    approved: options?.approved ?? true,
+    source: 'template',
+    templateKey: tpl.category,
+    selectedAddOns: [...activeAddOns],
+    excludedFromPrescription: options?.excludedFromPrescription,
+  };
+}
+
+export function toggleTemplateAddOnInGroup(
+  group: PrescriptionPostOpGroup,
+  addOnKey: string,
+  enabled: boolean
+): PrescriptionPostOpGroup {
+  const cat = (group.templateKey || group.category) as PostOpCategory;
+  const tpl = POST_OP_TEMPLATE_MAP[cat];
+  if (!tpl || !tpl.addOns) return group;
+  const addOn = tpl.addOns.find((a) => a.key === addOnKey);
+  if (!addOn) return group;
+
+  const prevAddOns = new Set(group.selectedAddOns || []);
+  const currentItems = ensureGroupItems(group);
+
+  let nextItems: PrescriptionPostOpItem[];
+  if (enabled) {
+    prevAddOns.add(addOnKey);
+    const existingKeys = new Set(currentItems.map((i) => i.id));
+    const additions: PrescriptionPostOpItem[] = addOn.instructions
+      .map((entry) => ({
+        id: `${group.id}-${addOnKey}-${entry.key}`,
+        heading: entry.heading,
+        text: entry.text,
+        selected: true,
+        addOnKey,
+        addOnLabel: addOn.label,
+        dedupeTag: entry.dedupeTag,
+      }))
+      .filter((item) => !existingKeys.has(item.id));
+    nextItems = [...currentItems, ...additions];
+  } else {
+    prevAddOns.delete(addOnKey);
+    nextItems = currentItems.filter((item) => item.addOnKey !== addOnKey);
+  }
+
+  return {
+    ...group,
+    selectedAddOns: Array.from(prevAddOns),
+    items: nextItems,
+    instructions: buildInstructionStringsFromItems(nextItems),
+  };
 }
 
 /**
  * Generates grouped, deduplicated, non-contradictory post-op instructions from the prescription's treatments.
- * Preserves existing dentist-edited/approved groups where labels match.
+ * Preserves dentist edits, unchecked items, enabled add-ons, AI drafts, and custom groups.
  */
 export function buildMergedPostOpGroups(
   treatments: PrescriptionTreatmentItem[],
@@ -236,13 +484,17 @@ export function buildMergedPostOpGroups(
     isSurgicalSiteCategory(mapTreatmentToPostOpCategory(t.treatmentName))
   );
 
-  // Deduplicate by (category + tooth list or treatment label) so identical category items merge cleanly
-  const groupedByCategory = new Map<
-    PostOpCategory,
-    { labels: string[]; teeth: string[] }
-  >();
+  // Order surgical categories first so primary surgical precautions (no spit/rinse, cold compress, emergency warning)
+  // are placed at the top and deduplicated cleanly across secondary procedures.
+  const groupedByCategory = new Map<PostOpCategory, { labels: string[]; teeth: string[] }>();
 
-  for (const item of validTreatments) {
+  const sortedTreatments = [...validTreatments].sort((a, b) => {
+    const aSurg = isSurgicalSiteCategory(mapTreatmentToPostOpCategory(a.treatmentName)) ? 0 : 1;
+    const bSurg = isSurgicalSiteCategory(mapTreatmentToPostOpCategory(b.treatmentName)) ? 0 : 1;
+    return aSurg - bSurg;
+  });
+
+  for (const item of sortedTreatments) {
     const cat = mapTreatmentToPostOpCategory(item.treatmentName);
     const toothSuffix =
       item.toothNumbers.length > 0 ? `Tooth ${item.toothNumbers.join(', ')}` : '';
@@ -262,70 +514,55 @@ export function buildMergedPostOpGroups(
     }
   }
 
-  const seenRules = new Set<string>();
+  const masterExcluded = existingGroups.some((g) => g.excludedFromPrescription);
+  const usedDedupeTags = new Set<string>();
   const result: PrescriptionPostOpGroup[] = [];
 
   for (const [category, info] of groupedByCategory.entries()) {
     const treatmentLabel = info.labels.join(' · ');
     const prev = existingByCat.get(category);
-    if (prev && (prev.source === 'ai' || prev.approved)) {
+
+    if (prev) {
+      const prevItems = ensureGroupItems(prev);
+      for (const it of prevItems) {
+        if (it.selected && it.dedupeTag) {
+          usedDedupeTags.add(it.dedupeTag);
+        }
+      }
       result.push({
         ...prev,
         treatmentLabel,
+        items: prevItems,
+        instructions: buildInstructionStringsFromItems(prevItems),
       });
-      prev.instructions.forEach((line) => seenRules.add(line.trim().toLowerCase()));
       continue;
     }
 
-    const rawTemplateLines = CLINICALLY_REVIEWED_POST_OP_TEMPLATES[category] || [];
-    const filteredLines: string[] = [];
-
-    for (const line of rawTemplateLines) {
-      const normalized = line.trim().toLowerCase();
-      // Conflict avoidance: when an extraction or implant surgery is also on the same prescription,
-      // omit "chew normally" or immediate vigorous brushing instructions from restorative/crown/scaling templates.
-      if (
-        hasSurgicalSite &&
-        !isSurgicalSiteCategory(category) &&
-        (normalized.includes('chew normally') ||
-          normalized.includes('chew gently once numbness fades'))
-      ) {
-        continue;
-      }
-      if (seenRules.has(normalized)) continue;
-      seenRules.add(normalized);
-      filteredLines.push(line);
-    }
-
-    // If surgical site conflicted out normal chewing on restoration, inject a harmonious reminder
+    // Automatically enable optional surgical add-on ONLY when the user explicitly chose a surgical/wisdom extraction label
+    const autoAddOns: string[] = [];
+    const joinedLabelsLower = info.labels.join(' ').toLowerCase();
     if (
-      hasSurgicalSite &&
-      !isSurgicalSiteCategory(category) &&
-      (category === 'Dental Filling' || category === 'Crown Placement')
+      category === 'Tooth Extraction' &&
+      (joinedLabelsLower.includes('wisdom') || joinedLabelsLower.includes('surgical'))
     ) {
-      const harmonized =
-        'Follow the surgical soft-diet precautions above and avoid chewing near the surgical site on the first day.';
-      if (!seenRules.has(harmonized.toLowerCase())) {
-        seenRules.add(harmonized.toLowerCase());
-        filteredLines.unshift(harmonized);
-      }
+      autoAddOns.push('surgical_wisdom_ext');
     }
 
-    result.push({
-      id: prev?.id || `POSTOP-${category.replace(/[^A-Z0-9]+/gi, '-').toUpperCase()}`,
-      category,
-      treatmentLabel,
-      instructions:
-        filteredLines.length > 0
-          ? filteredLines
-          : ['Follow the primary post-surgical care instructions listed above.'],
-      approved: prev?.approved ?? false,
-      source: 'template',
+    const built = createGroupFromTemplate(category, treatmentLabel, {
+      selectedAddOns: autoAddOns,
+      approved: true,
+      skipDedupeTags: usedDedupeTags,
+      hasSurgicalSiteOnVisit: hasSurgicalSite,
+      excludedFromPrescription: masterExcluded || undefined,
     });
+    result.push(built);
   }
 
-  for (const custom of existingGroups.filter((g) => g.source === 'custom')) {
-    result.push(custom);
+  // Keep manually added library templates and custom groups intact
+  for (const extra of existingGroups.filter(
+    (g) => g.source === 'custom' || (g.id.startsWith('POSTOP-LIB-') && !groupedByCategory.has(g.category as PostOpCategory))
+  )) {
+    result.push(extra);
   }
 
   return result;

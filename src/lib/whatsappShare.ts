@@ -1,4 +1,6 @@
+import { parsePostOpInstructionString } from './dentalPostOpTemplates';
 import { formatCurrency, formatDisplayDate } from './utils';
+import type { PrescriptionPostOpGroup } from '../types/pms';
 
 export interface PatientPhoneValidationResult {
   valid: boolean;
@@ -61,7 +63,10 @@ export function validatePatientWhatsAppPhone(rawPhone?: string | null): PatientP
     };
   }
 
-  if (/^(\d)\1+$/.test(digits)) {
+  if (
+    /^(\d)\1+$/.test(digits) ||
+    (digits.length === 12 && digits.startsWith('91') && /^(\d)\1+$/.test(digits.slice(2)))
+  ) {
     return {
       valid: false,
       digits: '',
@@ -82,25 +87,62 @@ export function buildPrescriptionWhatsAppMessage(params: {
   patientName: string;
   prescriptionDate: string;
   doctorName: string;
+  postOpInstructions?: PrescriptionPostOpGroup[];
+  includePostOp?: boolean;
 }): string {
-  const clinic = params.clinicName?.trim() || 'Our Dental Clinic';
+  const clinic = params.clinicName?.trim() || 'Oracle Dental Clinic';
   const patient = params.patientName?.trim() || 'Patient';
   const doctor = params.doctorName?.trim() || 'Attending Dentist';
   const dateText = formatDisplayDate(params.prescriptionDate);
 
-  return [
+  const lines: string[] = [
     `Dear ${patient},`,
     '',
     `Please find attached your prescription from ${clinic}.`,
     '',
     `Prescription Date: ${dateText}`,
     `Doctor: ${doctor}`,
+  ];
+
+  const approvedGroups =
+    params.includePostOp === false
+      ? []
+      : (params.postOpInstructions || []).filter(
+          (g) =>
+            g.approved &&
+            !g.excludedFromPrescription &&
+            Array.isArray(g.instructions) &&
+            g.instructions.some((s) => s.trim().length > 0)
+        );
+
+  if (approvedGroups.length > 0) {
+    lines.push('', '*POST-OPERATIVE INSTRUCTIONS*');
+    for (const group of approvedGroups) {
+      const label = (group.treatmentLabel || group.category || 'Care Instructions').trim();
+      lines.push('', `*${label}*`);
+      let num = 1;
+      for (const raw of group.instructions) {
+        if (!raw || !raw.trim()) continue;
+        const parsed = parsePostOpInstructionString(raw);
+        if (parsed.heading) {
+          lines.push(`${num}. *${parsed.heading}:* ${parsed.text}`);
+        } else {
+          lines.push(`${num}. ${parsed.text}`);
+        }
+        num += 1;
+      }
+    }
+  }
+
+  lines.push(
     '',
     'For any clarification or appointment-related assistance, please contact our clinic.',
     '',
     'Thank you,',
-    clinic,
-  ].join('\n');
+    clinic
+  );
+
+  return lines.join('\n');
 }
 
 export function buildInvoiceWhatsAppMessage(params: {
@@ -113,7 +155,7 @@ export function buildInvoiceWhatsAppMessage(params: {
   balanceDue: number;
   currencySymbol?: string;
 }): string {
-  const clinic = params.clinicName?.trim() || 'Our Dental Clinic';
+  const clinic = params.clinicName?.trim() || 'Oracle Dental Clinic';
   const patient = params.patientName?.trim() || 'Patient';
   const sym = params.currencySymbol || '₹';
 

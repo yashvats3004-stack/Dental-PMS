@@ -7,7 +7,6 @@ import {
   Receipt,
   ShieldCheck,
   Smile,
-  Sparkles,
   Stethoscope,
   Table2,
   Users,
@@ -270,20 +269,6 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                   pre-restore safety snapshot, and review timestamped changes in the AuditLog tab.
                 </p>
               </article>
-
-              <article className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 space-y-3">
-                <div className="flex items-center gap-2.5 text-teal-700">
-                  <Sparkles className="h-5 w-5 shrink-0" />
-                  <span className="text-xs font-semibold">07. Optional AI Support</span>
-                </div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  Opt-in AI Dental Assistant
-                </h3>
-                <p className="text-sm leading-relaxed text-slate-600">
-                  When enabled and consented by the clinic, sends de-identified clinical text for
-                  decision-support drafts only. All core workflows operate without AI enabled.
-                </p>
-              </article>
             </div>
           </div>
         </section>
@@ -333,8 +318,9 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 <span>03. 12-tab Google Spreadsheet</span>
               </div>
               <p className="text-sm leading-relaxed text-slate-600">
-                Using the <span className="font-mono text-xs text-slate-800">spreadsheets</span>{' '}
-                scope, clinic records are stored in 12 structured tabs inside your Google Drive,
+                Using the same non-sensitive{' '}
+                <span className="font-mono text-xs text-slate-800">drive.file</span> scope with
+                Google Picker, clinic records stay in a spreadsheet you create or explicitly select,
                 verified for account ownership before every backend read or write.
               </p>
             </div>

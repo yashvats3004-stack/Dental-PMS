@@ -9,18 +9,25 @@ import { ApiError, pmsApi, type ClinicSetupInput } from './lib/apiClient';
 import {
   clearAccessToken,
   formatFirebaseAuthError,
+  getAccessToken,
   googleSignIn,
   initAuth,
   logoutGoogle,
 } from './lib/googleAuth';
+import {
+  clearSpreadsheetSelection,
+  getSavedSpreadsheetSelection,
+  saveSpreadsheetSelection,
+} from './lib/spreadsheetSelection';
+import {
+  normalizePaymentMode,
+  planPrescriptionTreatmentSync,
+} from './lib/treatmentLedger';
 
 const AppointmentBookingModal = lazy(() =>
   import('./components/AppointmentBookingModal').then((m) => ({
     default: m.AppointmentBookingModal,
   }))
-);
-const AiAssistantView = lazy(() =>
-  import('./components/AiAssistantView').then((m) => ({ default: m.AiAssistantView }))
 );
 const AppointmentsView = lazy(() =>
   import('./components/AppointmentsView').then((m) => ({ default: m.AppointmentsView }))
@@ -71,6 +78,7 @@ import type {
   PaymentRecord,
   PrescriptionDraftContext,
   PrescriptionRecord,
+  PrescriptionTreatmentItem,
   TreatmentCatalogItem,
   TreatmentRecord,
   UserProfile,
@@ -152,6 +160,10 @@ export default function App() {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [needsDriveRetry, setNeedsDriveRetry] = useState(false);
+  const [linkedSpreadsheet, setLinkedSpreadsheet] = useState<{
+    id: string;
+    name?: string;
+  } | null>(null);
 
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -159,15 +171,19 @@ export default function App() {
   // Unified Appointment Booking Modal state across all entry points
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [bookForPatientId, setBookForPatientId] = useState<string | null>(null);
+  const [editingAppointment, setEditingAppointment] = useState<AppointmentRecord | null>(null);
   const [recentlyBookedAppt, setRecentlyBookedAppt] = useState<AppointmentRecord | null>(null);
 
   // Cross-section navigation context
   const [chartPatientId, setChartPatientId] = useState<string | null>(null);
+  const [profilePatientId, setProfilePatientId] = useState<string | null>(null);
   const [rxContext, setRxContext] = useState<PrescriptionDraftContext | null>(null);
   const [invoiceContext, setInvoiceContext] = useState<{
     patientId?: string;
     appointmentId?: string;
     treatmentId?: string;
+    prescriptionId?: string;
+    treatmentItems?: PrescriptionTreatmentItem[];
   } | null>(null);
 
   // Toast feedback (shown ONLY after confirmed Google Sheets responses)
@@ -184,7 +200,14 @@ export default function App() {
   }, [toast]);
 
   const openBookingModal = useCallback((patientId?: string) => {
+    setEditingAppointment(null);
     setBookForPatientId(patientId || null);
+    setBookingModalOpen(true);
+  }, []);
+
+  const openEditAppointmentModal = useCallback((appointment: AppointmentRecord) => {
+    setBookForPatientId(null);
+    setEditingAppointment(appointment);
     setBookingModalOpen(true);
   }, []);
 
@@ -194,8 +217,22 @@ export default function App() {
   }, []);
 
   const openInvoiceFor = useCallback(
-    (patientId: string, appointmentId?: string, treatmentId?: string) => {
-      setInvoiceContext({ patientId, appointmentId, treatmentId });
+    (
+      patientId: string,
+      appointmentId?: string,
+      treatmentId?: string,
+      extra?: {
+        prescriptionId?: string;
+        treatmentItems?: PrescriptionTreatmentItem[];
+      }
+    ) => {
+      setInvoiceContext({
+        patientId,
+        appointmentId,
+        treatmentId,
+        prescriptionId: extra?.prescriptionId,
+        treatmentItems: extra?.treatmentItems,
+      });
       setActiveSection('billing');
     },
     []
@@ -224,14 +261,15 @@ export default function App() {
       setStage('discovering');
       setAuthError(null);
       setNeedsDriveRetry(false);
+      setLinkedSpreadsheet(null);
 
       try {
         const verified = await pmsApi.verifyAuth();
-        if (!verified.hasDriveAccess || !verified.hasSheetsAccess) {
+        if (!verified.hasDriveAccess) {
           clearAccessToken();
           setNeedsDriveRetry(true);
           setAuthError(
-            'Google Drive and Google Sheets permissions were not both granted. Please retry and check both boxes on Google’s consent screen so your clinic can store its spreadsheet and folders.'
+            'Google Drive file permission (drive.file) was not granted. Please retry and approve file access on Google’s consent screen so DentFlow PMS can manage your selected clinic spreadsheet.'
           );
           setStage('login');
           navigate('/login', { replace: true });
@@ -246,8 +284,58 @@ export default function App() {
         };
         setUser(hydratedUser);
 
+        // 1. Prefer the user's saved spreadsheet ID if still accessible under drive.file.
+        const saved = getSavedSpreadsheetSelection(hydratedUser.email);
+        if (saved?.spreadsheetId) {
+          try {
+            const connected = await pmsApi.connectSpreadsheet(saved.spreadsheetId);
+            if (connected.spreadsheetId) {
+              saveSpreadsheetSelection(hydratedUser.email, {
+                spreadsheetId: connected.spreadsheetId,
+                spreadsheetName: connected.spreadsheetName || saved.spreadsheetName,
+              });
+              if (!connected.needsSetup) {
+                const { dataset: loaded } = await pmsApi.loadDataset(connected.spreadsheetId);
+                setDataset(loaded);
+                setStage('ready');
+                navigate('/app', { replace: true });
+                return;
+              }
+              setLinkedSpreadsheet({
+                id: connected.spreadsheetId,
+                name: connected.spreadsheetName || saved.spreadsheetName,
+              });
+              setStage('setup');
+              navigate('/app', { replace: true });
+              return;
+            }
+          } catch (savedErr: any) {
+            if (savedErr instanceof ApiError && savedErr.status === 401) {
+              throw savedErr;
+            }
+            // Stale, trashed, or revoked file reference — clear and fall back to discovery.
+            clearSpreadsheetSelection(hydratedUser.email);
+          }
+        }
+
+        // 2. Discover spreadsheets already created by or granted to DentFlow PMS.
         const discovered = await pmsApi.discoverClinic();
-        if (discovered.needsSetup || !discovered.spreadsheetId) {
+        if (!discovered.spreadsheetId) {
+          setStage('setup');
+          navigate('/app', { replace: true });
+          return;
+        }
+
+        saveSpreadsheetSelection(hydratedUser.email, {
+          spreadsheetId: discovered.spreadsheetId,
+          spreadsheetName: discovered.spreadsheetName,
+        });
+
+        if (discovered.needsSetup) {
+          setLinkedSpreadsheet({
+            id: discovered.spreadsheetId,
+            name: discovered.spreadsheetName,
+          });
           setStage('setup');
           navigate('/app', { replace: true });
           return;
@@ -262,6 +350,13 @@ export default function App() {
           clearAccessToken();
           setNeedsDriveRetry(true);
           setAuthError(err.message);
+          setStage('login');
+          navigate('/login', { replace: true });
+          return;
+        }
+        if (err instanceof ApiError && err.status === 401) {
+          clearAccessToken();
+          setAuthError('Your Google session expired. Please sign in again.');
           setStage('login');
           navigate('/login', { replace: true });
           return;
@@ -349,18 +444,72 @@ export default function App() {
     setSignedInEmailHint(null);
     setAuthError(null);
     setNeedsDriveRetry(false);
+    setLinkedSpreadsheet(null);
     setActiveSection('dashboard');
     setStage('login');
     navigate('/login', { replace: true });
   };
 
+  const handleConnectSpreadsheet = useCallback(
+    async (spreadsheetId: string, spreadsheetName?: string) => {
+      try {
+        const connected = await pmsApi.connectSpreadsheet(spreadsheetId);
+        const resolvedId = connected.spreadsheetId || spreadsheetId;
+        const resolvedName = connected.spreadsheetName || spreadsheetName;
+
+        if (user?.email) {
+          saveSpreadsheetSelection(user.email, {
+            spreadsheetId: resolvedId,
+            spreadsheetName: resolvedName,
+          });
+        }
+
+        if (connected.needsSetup) {
+          setLinkedSpreadsheet({ id: resolvedId, name: resolvedName });
+          setStage('setup');
+          notify(
+            'success',
+            `Linked "${resolvedName || 'selected spreadsheet'}". Complete your clinic profile below to start using it without overwriting existing rows.`
+          );
+          return;
+        }
+
+        const { dataset: loaded } = await pmsApi.loadDataset(resolvedId);
+        setLinkedSpreadsheet(null);
+        setDataset(loaded);
+        setStage('ready');
+        navigate('/app', { replace: true });
+        notify(
+          'success',
+          `Connected to "${resolvedName || loaded.settings.clinicName}" successfully.`
+        );
+      } catch (err) {
+        handleApiError(err, 'Unable to connect to the selected Google Spreadsheet.');
+        throw err;
+      }
+    },
+    [user?.email, navigate, notify, handleApiError]
+  );
+
   const handleSetupComplete = async (input: ClinicSetupInput) => {
-    const { dataset: created } = await pmsApi.setupClinic(input);
+    const { dataset: created } = await pmsApi.setupClinic({
+      ...input,
+      ...(linkedSpreadsheet?.id ? { spreadsheetId: linkedSpreadsheet.id } : {}),
+    });
+    if (user?.email && created.settings.spreadsheetId) {
+      saveSpreadsheetSelection(user.email, {
+        spreadsheetId: created.settings.spreadsheetId,
+        spreadsheetName: linkedSpreadsheet?.name || `${created.settings.clinicName} - Dental PMS`,
+      });
+    }
+    setLinkedSpreadsheet(null);
     setDataset(created);
     setStage('ready');
     notify(
       'success',
-      `Clinic "${created.settings.clinicName}" initialized with your Google Drive folders and 12-tab Spreadsheet.`
+      linkedSpreadsheet?.id
+        ? `Clinic "${created.settings.clinicName}" connected to your selected Google Spreadsheet.`
+        : `Clinic "${created.settings.clinicName}" initialized with your Google Drive folders and 12-tab Spreadsheet.`
     );
   };
 
@@ -378,6 +527,17 @@ export default function App() {
   }, [dataset?.settings.spreadsheetId, handleApiError]);
 
   // --- Confirmed Google Sheets Persistence Handlers ---
+  // After Google Sheets confirms a write, patch local state immediately (deduped by ID)
+  // instead of blocking every save with a full 14-tab download. Full sync remains available
+  // via the "Sync Sheet" button, backup restore, and bulk patient import.
+
+  const upsertById = <T extends { id: string }>(list: T[], item: T): T[] => {
+    const idx = list.findIndex((existing) => existing.id === item.id);
+    if (idx === -1) return [...list, item];
+    const next = list.slice();
+    next[idx] = item;
+    return next;
+  };
 
   const handleCreatePatient = async (patient: PatientRecord, requestId: string) => {
     if (!dataset) return;
@@ -393,7 +553,9 @@ export default function App() {
           summary: `Added patient ${patient.name} (${patient.id})`,
         },
       });
-      await refreshDataset();
+      setDataset((prev) =>
+        prev ? { ...prev, patients: upsertById(prev.patients, patient) } : prev
+      );
       notify('success', `Patient ${patient.name} saved to Google Sheets.`);
     } catch (err) {
       handleApiError(err, 'Failed to save patient to Google Sheets.');
@@ -416,10 +578,31 @@ export default function App() {
         previousSnapshot: previous as unknown as Record<string, unknown>,
         auditSummary: summary,
       });
-      await refreshDataset();
+      setDataset((prev) =>
+        prev ? { ...prev, patients: upsertById(prev.patients, updated) } : prev
+      );
       notify('success', 'Patient profile updated and recorded in AuditLog.');
     } catch (err) {
       handleApiError(err, 'Could not update patient record.');
+      throw err;
+    }
+  };
+
+  const handleDeletePatient = async (patient: PatientRecord) => {
+    if (!dataset) return;
+    try {
+      await pmsApi.deletePatient({
+        spreadsheetId: dataset.settings.spreadsheetId,
+        patientId: patient.id,
+        previousSnapshot: patient as unknown as Record<string, unknown>,
+        auditSummary: `Deleted patient ${patient.name} (${patient.id})`,
+      });
+      setDataset((prev) =>
+        prev ? { ...prev, patients: prev.patients.filter((p) => p.id !== patient.id) } : prev
+      );
+      notify('success', `Patient ${patient.name} removed from Patients tab and logged in AuditLog.`);
+    } catch (err) {
+      handleApiError(err, 'Could not delete patient record.');
       throw err;
     }
   };
@@ -455,7 +638,17 @@ export default function App() {
           summary: `Booked appointment ${params.appointment.id} for ${params.appointment.patientName}`,
         },
       });
-      await refreshDataset();
+      // Immediately reflect confirmed appointment (& new patient) in UI with zero duplicates
+      setDataset((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          patients: params.newPatient
+            ? upsertById(prev.patients, params.newPatient)
+            : prev.patients,
+          appointments: upsertById(prev.appointments, params.appointment),
+        };
+      });
       setRecentlyBookedAppt(params.appointment);
       setActiveSection('appointments');
       notify('success', `Appointment ${params.appointment.id} saved to Google Sheets.`);
@@ -480,7 +673,9 @@ export default function App() {
         previousSnapshot: previous as unknown as Record<string, unknown>,
         auditSummary: summary,
       });
-      await refreshDataset();
+      setDataset((prev) =>
+        prev ? { ...prev, appointments: upsertById(prev.appointments, updated) } : prev
+      );
       notify('success', `Appointment ${updated.id} updated (${updated.status}).`);
     } catch (err) {
       handleApiError(err, 'Could not update appointment status.');
@@ -502,7 +697,9 @@ export default function App() {
           summary: `Charted FDI #${entry.toothNumber} (${entry.condition}) for patient ${entry.patientId}`,
         },
       });
-      await refreshDataset();
+      setDataset((prev) =>
+        prev ? { ...prev, dentalChart: upsertById(prev.dentalChart, entry) } : prev
+      );
       notify(
         'success',
         `Tooth #${entry.toothNumber} (${entry.condition}) appended to patient dental chart.`
@@ -527,7 +724,9 @@ export default function App() {
           summary: `Scheduled follow-up ${record.id} for ${record.patientName || record.patientId}`,
         },
       });
-      await refreshDataset();
+      setDataset((prev) =>
+        prev ? { ...prev, followUps: upsertById(prev.followUps, record) } : prev
+      );
       notify('success', `Follow-up ${record.id} saved to Google Sheets.`);
     } catch (err) {
       handleApiError(err, 'Could not save follow-up.');
@@ -550,7 +749,9 @@ export default function App() {
         previousSnapshot: previous as unknown as Record<string, unknown>,
         auditSummary: summary,
       });
-      await refreshDataset();
+      setDataset((prev) =>
+        prev ? { ...prev, followUps: upsertById(prev.followUps, updated) } : prev
+      );
       notify('success', `Follow-up ${updated.id} status updated to ${updated.status}.`);
     } catch (err) {
       handleApiError(err, 'Could not update follow-up status.');
@@ -597,10 +798,97 @@ export default function App() {
           }`,
         },
       });
-      await refreshDataset();
+      setDataset((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          treatments: upsertById(prev.treatments, params.treatment),
+          billing: params.billing ? upsertById(prev.billing, params.billing) : prev.billing,
+          followUps: params.followUp ? upsertById(prev.followUps, params.followUp) : prev.followUps,
+        };
+      });
       notify('success', 'Treatment saved to Google Sheets.');
     } catch (err) {
       handleApiError(err, 'Failed to save treatment.');
+      throw err;
+    }
+  };
+
+  const handleUpdateTreatment = async (
+    updated: TreatmentRecord,
+    previous: TreatmentRecord,
+    summary: string
+  ) => {
+    if (!dataset) return;
+    try {
+      await pmsApi.updateRecord({
+        spreadsheetId: dataset.settings.spreadsheetId,
+        tab: 'Treatments',
+        recordId: updated.id,
+        updatedRecord: updated as unknown as Record<string, unknown>,
+        previousSnapshot: previous as unknown as Record<string, unknown>,
+        auditSummary: summary,
+      });
+      setDataset((prev) =>
+        prev ? { ...prev, treatments: upsertById(prev.treatments, updated) } : prev
+      );
+      notify('success', `Treatment "${updated.treatmentName}" updated.`);
+    } catch (err) {
+      handleApiError(err, 'Could not update treatment.');
+      throw err;
+    }
+  };
+
+  const handleRecordTreatmentPayment = async (params: {
+    payment: PaymentRecord;
+    updatedTreatment?: TreatmentRecord;
+    previousTreatment?: TreatmentRecord;
+    requestId: string;
+    auditSummary: string;
+  }) => {
+    if (!dataset) return;
+    const normalizedPayment: PaymentRecord = {
+      ...params.payment,
+      paymentMode: normalizePaymentMode(params.payment.paymentMode),
+    };
+    try {
+      // 1. Always append the immutable payment record first
+      await pmsApi.appendRecords({
+        spreadsheetId: dataset.settings.spreadsheetId,
+        requestId: params.requestId,
+        operations: [
+          { tab: 'Payments', record: normalizedPayment as unknown as Record<string, unknown> },
+        ],
+        audit: {
+          action: 'PAYMENT_RECORDED',
+          entityType: 'Payments',
+          entityId: normalizedPayment.id,
+          summary: `${params.auditSummary} (${normalizedPayment.paymentMode})`,
+        },
+      });
+      setDataset((prev) =>
+        prev ? { ...prev, payments: upsertById(prev.payments, normalizedPayment) } : prev
+      );
+
+      // 2. If a visit/status update came with the payment, update the treatment row next
+      if (params.updatedTreatment && params.previousTreatment) {
+        await pmsApi.updateRecord({
+          spreadsheetId: dataset.settings.spreadsheetId,
+          tab: 'Treatments',
+          recordId: params.updatedTreatment.id,
+          updatedRecord: params.updatedTreatment as unknown as Record<string, unknown>,
+          previousSnapshot: params.previousTreatment as unknown as Record<string, unknown>,
+          auditSummary: `Updated "${params.updatedTreatment.treatmentName}" with visit/payment ${normalizedPayment.id}`,
+        });
+        setDataset((prev) =>
+          prev
+            ? { ...prev, treatments: upsertById(prev.treatments, params.updatedTreatment!) }
+            : prev
+        );
+      }
+      notify('success', `Payment ${normalizedPayment.id} recorded in Google Sheets.`);
+    } catch (err) {
+      handleApiError(err, 'Could not record payment.');
       throw err;
     }
   };
@@ -619,7 +907,9 @@ export default function App() {
           summary: `Added treatment "${item.name}" to Treatment Master`,
         },
       });
-      await refreshDataset();
+      setDataset((prev) =>
+        prev ? { ...prev, treatmentCatalog: upsertById(prev.treatmentCatalog, item) } : prev
+      );
       notify('success', `"${item.name}" added to Treatment Master.`);
     } catch (err) {
       handleApiError(err, 'Could not add treatment to catalog.');
@@ -642,7 +932,9 @@ export default function App() {
         previousSnapshot: previous as unknown as Record<string, unknown>,
         auditSummary: summary,
       });
-      await refreshDataset();
+      setDataset((prev) =>
+        prev ? { ...prev, treatmentCatalog: upsertById(prev.treatmentCatalog, updated) } : prev
+      );
       notify('success', `Treatment Master "${updated.name}" updated.`);
     } catch (err) {
       handleApiError(err, 'Could not update catalog item.');
@@ -659,7 +951,11 @@ export default function App() {
         previousSnapshot: item as unknown as Record<string, unknown>,
         auditSummary: `Deleted treatment "${item.name}" (${item.id}) from Treatment Master`,
       });
-      await refreshDataset();
+      setDataset((prev) =>
+        prev
+          ? { ...prev, treatmentCatalog: prev.treatmentCatalog.filter((c) => c.id !== item.id) }
+          : prev
+      );
       notify('success', `"${item.name}" removed from Treatment Master.`);
     } catch (err) {
       handleApiError(err, 'Could not delete treatment catalog entry.');
@@ -669,20 +965,65 @@ export default function App() {
 
   const handleCreatePrescription = async (rx: PrescriptionRecord, requestId: string) => {
     if (!dataset) return;
+    const syncPlan = planPrescriptionTreatmentSync({
+      prescription: rx,
+      items: rx.treatmentItems || [],
+      existingTreatments: dataset.treatments,
+    });
+    const syncedRx: PrescriptionRecord = {
+      ...rx,
+      treatmentItems: syncPlan.updatedItems.length > 0 ? syncPlan.updatedItems : rx.treatmentItems,
+    };
+
+    const operations: Array<{
+      tab: 'Prescriptions' | 'Treatments';
+      record: Record<string, unknown>;
+    }> = [
+      { tab: 'Prescriptions', record: syncedRx as unknown as Record<string, unknown> },
+      ...syncPlan.toCreate.map((tr) => ({
+        tab: 'Treatments' as const,
+        record: tr as unknown as Record<string, unknown>,
+      })),
+    ];
+
     try {
       await pmsApi.appendRecords({
         spreadsheetId: dataset.settings.spreadsheetId,
         requestId,
-        operations: [{ tab: 'Prescriptions', record: rx as unknown as Record<string, unknown> }],
+        operations,
         audit: {
           action: 'PRESCRIPTION_CREATED',
           entityType: 'Prescriptions',
-          entityId: rx.id,
-          summary: `Generated prescription ${rx.id} (v${rx.version}) for ${rx.patientName}`,
+          entityId: syncedRx.id,
+          summary: `Generated prescription ${syncedRx.id} (v${syncedRx.version}) for ${syncedRx.patientName}`,
         },
       });
-      await refreshDataset();
-      notify('success', `Prescription ${rx.id} saved to Google Sheets.`);
+      for (const pair of syncPlan.toUpdate) {
+        await pmsApi.updateRecord({
+          spreadsheetId: dataset.settings.spreadsheetId,
+          tab: 'Treatments',
+          recordId: pair.updated.id,
+          updatedRecord: pair.updated as unknown as Record<string, unknown>,
+          previousSnapshot: pair.previous as unknown as Record<string, unknown>,
+          auditSummary: `Synced treatment "${pair.updated.treatmentName}" from Rx ${syncedRx.id}`,
+        });
+      }
+      setDataset((prev) => {
+        if (!prev) return prev;
+        let nextTreatments = prev.treatments;
+        for (const tr of syncPlan.toCreate) {
+          nextTreatments = upsertById(nextTreatments, tr);
+        }
+        for (const pair of syncPlan.toUpdate) {
+          nextTreatments = upsertById(nextTreatments, pair.updated);
+        }
+        return {
+          ...prev,
+          prescriptions: upsertById(prev.prescriptions, syncedRx),
+          treatments: nextTreatments,
+        };
+      });
+      notify('success', `Prescription ${syncedRx.id} saved to Google Sheets.`);
     } catch (err) {
       handleApiError(err, 'Failed to save prescription.');
       throw err;
@@ -695,17 +1036,68 @@ export default function App() {
     summary: string
   ) => {
     if (!dataset) return;
+    const syncPlan = planPrescriptionTreatmentSync({
+      prescription: updated,
+      items: updated.treatmentItems || [],
+      existingTreatments: dataset.treatments,
+    });
+    const syncedRx: PrescriptionRecord = {
+      ...updated,
+      treatmentItems:
+        syncPlan.updatedItems.length > 0 ? syncPlan.updatedItems : updated.treatmentItems,
+    };
+
     try {
       await pmsApi.updateRecord({
         spreadsheetId: dataset.settings.spreadsheetId,
         tab: 'Prescriptions',
-        recordId: updated.id,
-        updatedRecord: updated as unknown as Record<string, unknown>,
+        recordId: syncedRx.id,
+        updatedRecord: syncedRx as unknown as Record<string, unknown>,
         previousSnapshot: previous as unknown as Record<string, unknown>,
         auditSummary: summary,
       });
-      await refreshDataset();
-      notify('success', `Prescription ${updated.id} updated in Google Sheets.`);
+      if (syncPlan.toCreate.length > 0) {
+        await pmsApi.appendRecords({
+          spreadsheetId: dataset.settings.spreadsheetId,
+          requestId: `${syncedRx.id}-tr-${Date.now()}`,
+          operations: syncPlan.toCreate.map((tr) => ({
+            tab: 'Treatments' as const,
+            record: tr as unknown as Record<string, unknown>,
+          })),
+          audit: {
+            action: 'TREATMENT_SYNCED',
+            entityType: 'Treatments',
+            entityId: syncedRx.id,
+            summary: `Added ${syncPlan.toCreate.length} treatment(s) from Rx ${syncedRx.id}`,
+          },
+        });
+      }
+      for (const pair of syncPlan.toUpdate) {
+        await pmsApi.updateRecord({
+          spreadsheetId: dataset.settings.spreadsheetId,
+          tab: 'Treatments',
+          recordId: pair.updated.id,
+          updatedRecord: pair.updated as unknown as Record<string, unknown>,
+          previousSnapshot: pair.previous as unknown as Record<string, unknown>,
+          auditSummary: `Synced treatment "${pair.updated.treatmentName}" from Rx ${syncedRx.id}`,
+        });
+      }
+      setDataset((prev) => {
+        if (!prev) return prev;
+        let nextTreatments = prev.treatments;
+        for (const tr of syncPlan.toCreate) {
+          nextTreatments = upsertById(nextTreatments, tr);
+        }
+        for (const pair of syncPlan.toUpdate) {
+          nextTreatments = upsertById(nextTreatments, pair.updated);
+        }
+        return {
+          ...prev,
+          prescriptions: upsertById(prev.prescriptions, syncedRx),
+          treatments: nextTreatments,
+        };
+      });
+      notify('success', `Prescription ${syncedRx.id} updated in Google Sheets.`);
     } catch (err) {
       handleApiError(err, 'Failed to update prescription.');
       throw err;
@@ -740,7 +1132,16 @@ export default function App() {
           summary: `Created invoice ${params.invoice.id} (${params.invoice.treatmentName})`,
         },
       });
-      await refreshDataset();
+      setDataset((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          billing: upsertById(prev.billing, params.invoice),
+          payments: params.initialPayment
+            ? upsertById(prev.payments, params.initialPayment)
+            : prev.payments,
+        };
+      });
       notify('success', `Invoice ${params.invoice.id} saved to Google Sheets.`);
     } catch (err) {
       handleApiError(err, 'Could not create invoice.');
@@ -748,22 +1149,55 @@ export default function App() {
     }
   };
 
+  const handleUpdateInvoice = async (
+    updated: BillingRecord,
+    previous: BillingRecord,
+    summary: string
+  ) => {
+    if (!dataset) return;
+    try {
+      await pmsApi.updateRecord({
+        spreadsheetId: dataset.settings.spreadsheetId,
+        tab: 'Billing',
+        recordId: updated.id,
+        updatedRecord: updated as unknown as Record<string, unknown>,
+        previousSnapshot: previous as unknown as Record<string, unknown>,
+        auditSummary: summary,
+      });
+      setDataset((prev) =>
+        prev ? { ...prev, billing: upsertById(prev.billing, updated) } : prev
+      );
+      notify('success', `Invoice ${updated.invoiceNumber || updated.id} updated in Google Sheets.`);
+    } catch (err) {
+      handleApiError(err, 'Could not update invoice.');
+      throw err;
+    }
+  };
+
   const handleAddPayment = async (payment: PaymentRecord, requestId: string) => {
     if (!dataset) return;
+    const normalizedPayment: PaymentRecord = {
+      ...payment,
+      paymentMode: normalizePaymentMode(payment.paymentMode),
+    };
     try {
       await pmsApi.appendRecords({
         spreadsheetId: dataset.settings.spreadsheetId,
         requestId,
-        operations: [{ tab: 'Payments', record: payment as unknown as Record<string, unknown> }],
+        operations: [
+          { tab: 'Payments', record: normalizedPayment as unknown as Record<string, unknown> },
+        ],
         audit: {
           action: 'PAYMENT_RECORDED',
           entityType: 'Payments',
-          entityId: payment.id,
-          summary: `Recorded payment ${payment.id} for invoice ${payment.invoiceId} (${payment.paymentMode})`,
+          entityId: normalizedPayment.id,
+          summary: `Recorded payment ${normalizedPayment.id} for invoice ${normalizedPayment.invoiceId} (${normalizedPayment.paymentMode})`,
         },
       });
-      await refreshDataset();
-      notify('success', `Payment ${payment.id} recorded in Google Sheets.`);
+      setDataset((prev) =>
+        prev ? { ...prev, payments: upsertById(prev.payments, normalizedPayment) } : prev
+      );
+      notify('success', `Payment ${normalizedPayment.id} recorded in Google Sheets.`);
     } catch (err) {
       handleApiError(err, 'Could not record payment.');
       throw err;
@@ -784,7 +1218,9 @@ export default function App() {
           summary: `Recorded ${expense.category} expense (${expense.id})`,
         },
       });
-      await refreshDataset();
+      setDataset((prev) =>
+        prev ? { ...prev, expenses: upsertById(prev.expenses, expense) } : prev
+      );
       notify('success', `Expense ${expense.id} saved to Google Sheets.`);
     } catch (err) {
       handleApiError(err, 'Could not save expense.');
@@ -800,26 +1236,12 @@ export default function App() {
         settings: nextSettings,
         previousSummary,
       });
-      await refreshDataset();
+      setDataset((prev) => (prev ? { ...prev, settings: nextSettings } : prev));
       notify('success', 'Clinic settings updated in Google Sheets.');
     } catch (err) {
       handleApiError(err, 'Could not update clinic settings.');
       throw err;
     }
-  };
-
-  const handleConfirmAiPrivacyConsent = async () => {
-    if (!dataset) return;
-    await handleUpdateSettings(
-      {
-        ...dataset.settings,
-        aiEnabled: true,
-        aiProvider: 'gemini',
-        aiPrivacyConsentConfirmed: true,
-        aiDeidentifyPatientData: dataset.settings.aiDeidentifyPatientData !== false,
-      },
-      `AI privacy consent confirmed: ${Boolean(dataset.settings.aiPrivacyConsentConfirmed)}`
-    );
   };
 
   // --- Route & Stage Rendering ---
@@ -879,6 +1301,13 @@ export default function App() {
         >
           <ClinicSetupWizard
             user={user}
+            linkedSpreadsheet={linkedSpreadsheet}
+            onClearLinkedSpreadsheet={() => {
+              setLinkedSpreadsheet(null);
+              if (user?.email) clearSpreadsheetSelection(user.email);
+            }}
+            onConnectExistingSpreadsheet={handleConnectSpreadsheet}
+            getAccessToken={getAccessToken}
             onComplete={handleSetupComplete}
             onLogout={handleLogout}
           />
@@ -930,7 +1359,12 @@ export default function App() {
             recentlyBooked={recentlyBookedAppt}
             onDismissRecentlyBooked={() => setRecentlyBookedAppt(null)}
             onOpenBookingModal={(pid) => openBookingModal(pid)}
+            onEditAppointment={openEditAppointmentModal}
             onUpdateAppointment={handleUpdateAppointment}
+            onOpenPatientProfile={(pid) => {
+              setProfilePatientId(pid);
+              setActiveSection('patients');
+            }}
             onOpenDentalChart={(pid) => {
               setChartPatientId(pid);
               setActiveSection('dental-chart');
@@ -943,8 +1377,11 @@ export default function App() {
         {activeSection === 'patients' && (
           <PatientsView
             dataset={dataset}
+            initialSelectedPatientId={profilePatientId}
+            onClearInitialPatientId={() => setProfilePatientId(null)}
             onCreatePatient={handleCreatePatient}
             onUpdatePatient={handleUpdatePatient}
+            onDeletePatient={handleDeletePatient}
             onOpenDentalChart={(pid) => {
               setChartPatientId(pid);
               setActiveSection('dental-chart');
@@ -956,6 +1393,7 @@ export default function App() {
               setActiveSection('prescriptions');
             }}
             onGenerateInvoice={(pid) => openInvoiceFor(pid)}
+            onRefreshDataset={refreshDataset}
           />
         )}
 
@@ -973,22 +1411,16 @@ export default function App() {
             dataset={dataset}
             initialContext={rxContext}
             onClearInitialContext={() => setRxContext(null)}
-            onConfirmPrivacyConsent={handleConfirmAiPrivacyConsent}
-            onOpenAiSettings={() => setActiveSection('settings')}
             onCreatePrescription={handleCreatePrescription}
             onUpdatePrescription={handleUpdatePrescription}
-          />
-        )}
-
-        {activeSection === 'ai-assistant' && (
-          <AiAssistantView
-            dataset={dataset}
-            onConfirmPrivacyConsent={handleConfirmAiPrivacyConsent}
-            onOpenAiSettings={() => setActiveSection('settings')}
-            onTransferToPrescription={(draft) => {
-              setRxContext(draft);
-              setActiveSection('prescriptions');
-            }}
+            onUpdateTreatment={handleUpdateTreatment}
+            onRecordTreatmentPayment={handleRecordTreatmentPayment}
+            onGenerateInvoice={(ctx) =>
+              openInvoiceFor(ctx.patientId, ctx.appointmentId, undefined, {
+                prescriptionId: ctx.prescriptionId,
+                treatmentItems: ctx.treatmentItems,
+              })
+            }
           />
         )}
 
@@ -1004,6 +1436,8 @@ export default function App() {
           <TreatmentsView
             dataset={dataset}
             onCreateTreatment={handleCreateTreatment}
+            onUpdateTreatment={handleUpdateTreatment}
+            onRecordTreatmentPayment={handleRecordTreatmentPayment}
             onCreateCatalogItem={handleCreateCatalogItem}
             onUpdateCatalogItem={handleUpdateCatalogItem}
             onDeleteCatalogItem={handleDeleteCatalogItem}
@@ -1018,7 +1452,11 @@ export default function App() {
             initialContext={invoiceContext}
             onClearInitialContext={() => setInvoiceContext(null)}
             onCreateInvoice={handleCreateInvoice}
+            onUpdateInvoice={handleUpdateInvoice}
             onAddPayment={handleAddPayment}
+            onUpdateTreatment={handleUpdateTreatment}
+            onRecordTreatmentPayment={handleRecordTreatmentPayment}
+            onGeneratePrescription={(pid, aid) => openPrescriptionFor(pid, aid)}
           />
         )}
 
@@ -1034,6 +1472,8 @@ export default function App() {
         {activeSection === 'settings' && (
           <SettingsView
             dataset={dataset}
+            getAccessToken={getAccessToken}
+            onSwitchSpreadsheet={handleConnectSpreadsheet}
             onUpdateSettings={handleUpdateSettings}
             onRestoreCompleted={refreshDataset}
             onNotify={notify}
@@ -1055,15 +1495,18 @@ export default function App() {
             open={bookingModalOpen}
             dataset={dataset}
             initialPatientId={bookForPatientId}
+            editingAppointment={editingAppointment}
             onClose={() => {
               setBookingModalOpen(false);
               setBookForPatientId(null);
+              setEditingAppointment(null);
             }}
             onBooked={(apt) => {
               setRecentlyBookedAppt(apt);
               setActiveSection('appointments');
             }}
             onCreateAppointment={handleCreateAppointment}
+            onUpdateAppointment={handleUpdateAppointment}
           />
         </Suspense>
       )}

@@ -11,7 +11,21 @@ import {
   serializeRecord,
   settingsToRows,
 } from '../src/lib/sheetSchema.ts';
-import type { ClinicSettings, SheetTabName } from '../src/types/pms.ts';
+import type {
+  BulkImportBatchStatus,
+  BulkImportHistoryRecord,
+  ClinicSettings,
+  PatientRecord,
+  SheetTabName,
+  WhatsAppMessageType,
+  WhatsAppQuotaLogRecord,
+  WhatsAppSendStatus,
+} from '../src/types/pms.ts';
+import {
+  DAILY_WHATSAPP_QUOTA_LIMIT,
+  getClinicDateISO,
+} from '../src/lib/whatsappBulkQuota.ts';
+import { normalizeIndianMobileNumber } from '../src/lib/bulkPatientImport.ts';
 import { AiProviderError, getAiDentalProvider } from './aiDentalProvider.ts';
 
 interface VerifiedUser {
@@ -30,7 +44,10 @@ interface AuthedRequest extends Request {
 
 const tokenCache = new Map<string, { user: VerifiedUser; expiresAt: number }>();
 const ownershipCache = new Map<string, { verifiedAt: number }>();
+const ensuredTabsCache = new Map<string, number>();
 const processedRequestIds = new Map<string, number>();
+
+const ENSURED_TABS_TTL_MS = 15 * 60 * 1000;
 
 function cleanupCaches() {
   const now = Date.now();
@@ -39,6 +56,9 @@ function cleanupCaches() {
   }
   for (const [k, v] of ownershipCache.entries()) {
     if (now - v.verifiedAt > 5 * 60 * 1000) ownershipCache.delete(k);
+  }
+  for (const [k, ts] of ensuredTabsCache.entries()) {
+    if (now - ts > ENSURED_TABS_TTL_MS) ensuredTabsCache.delete(k);
   }
   for (const [k, ts] of processedRequestIds.entries()) {
     if (now - ts > 15 * 60 * 1000) processedRequestIds.delete(k);
@@ -81,6 +101,21 @@ async function googleFetch(
   return json;
 }
 
+export function evaluateWorkspaceScopes(scopes: string[]): {
+  hasDriveAccess: boolean;
+  hasSheetsAccess: boolean;
+} {
+  const hasDriveAccess =
+    scopes.includes('https://www.googleapis.com/auth/drive.file') ||
+    scopes.includes('https://www.googleapis.com/auth/drive');
+  // Google Sheets API v4 operates natively on app-created and Picker-selected spreadsheets
+  // under the non-sensitive drive.file scope — no broad spreadsheets scope is requested or required.
+  return {
+    hasDriveAccess,
+    hasSheetsAccess: hasDriveAccess,
+  };
+}
+
 async function verifyBearerToken(accessToken: string): Promise<VerifiedUser> {
   const cached = tokenCache.get(accessToken);
   if (cached && cached.expiresAt > Date.now()) {
@@ -110,12 +145,7 @@ async function verifyBearerToken(accessToken: string): Promise<VerifiedUser> {
   };
 
   const scopes = (tokenInfo.scope || '').split(/\s+/).filter(Boolean);
-  const hasDriveAccess =
-    scopes.includes('https://www.googleapis.com/auth/drive.file') ||
-    scopes.includes('https://www.googleapis.com/auth/drive');
-  const hasSheetsAccess =
-    scopes.includes('https://www.googleapis.com/auth/spreadsheets') ||
-    scopes.includes('https://www.googleapis.com/auth/drive');
+  const { hasDriveAccess, hasSheetsAccess } = evaluateWorkspaceScopes(scopes);
 
   let email = tokenInfo.email || '';
   let name = '';
@@ -182,10 +212,10 @@ async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction
 
 function requireWorkspaceScopes(req: AuthedRequest, res: Response, next: NextFunction) {
   const user = req.authedUser;
-  if (!user || !user.hasDriveAccess || !user.hasSheetsAccess) {
+  if (!user || !user.hasDriveAccess) {
     res.status(403).json({
       error:
-        'Google Drive and Google Sheets permissions are required to store and manage your clinic data. Please re-authorize and allow both permissions.',
+        'Google Drive file permission (drive.file) is required to access your clinic spreadsheet and folders. Please re-authorize and allow file access.',
       code: 'MISSING_SCOPES',
     });
     return;
@@ -212,10 +242,13 @@ async function verifySpreadsheetOwnership(user: VerifiedUser, spreadsheetId: str
       user.accessToken
     );
   } catch (err: any) {
-    const wrapped = new Error(
-      'Access denied: This clinic spreadsheet was not found in your authenticated Google Drive.'
-    ) as Error & { status?: number };
-    wrapped.status = err?.status === 401 ? 401 : 403;
+    const status = err?.status === 401 ? 401 : err?.status === 404 ? 404 : 403;
+    const message =
+      status === 401
+        ? 'Your Google session expired. Please sign in again.'
+        : 'Access denied: DentFlow PMS does not currently have access to this spreadsheet. Please select it using Google Picker to grant single-file access.';
+    const wrapped = new Error(message) as Error & { status?: number };
+    wrapped.status = status;
     throw wrapped;
   }
 
@@ -375,7 +408,18 @@ function buildDefaultCatalogRows(): string[][] {
   ]);
 }
 
-async function ensureAllTabsExist(accessToken: string, spreadsheetId: string): Promise<void> {
+async function ensureAllTabsExist(
+  accessToken: string,
+  spreadsheetId: string,
+  force = false
+): Promise<void> {
+  if (!force) {
+    const verifiedAt = ensuredTabsCache.get(spreadsheetId);
+    if (verifiedAt && Date.now() - verifiedAt < ENSURED_TABS_TTL_MS) {
+      return;
+    }
+  }
+
   const meta = await googleFetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=sheets(properties(title))`,
     accessToken
@@ -384,7 +428,10 @@ async function ensureAllTabsExist(accessToken: string, spreadsheetId: string): P
     (meta.sheets || []).map((s: any) => s.properties?.title).filter(Boolean)
   );
   const missingTabs = SHEET_TABS.filter((tab) => !existingTitles.has(tab));
-  if (missingTabs.length === 0) return;
+  if (missingTabs.length === 0) {
+    ensuredTabsCache.set(spreadsheetId, Date.now());
+    return;
+  }
 
   await googleFetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
@@ -428,6 +475,8 @@ async function ensureAllTabsExist(accessToken: string, spreadsheetId: string): P
       }),
     }
   );
+
+  ensuredTabsCache.set(spreadsheetId, Date.now());
 }
 
 async function appendRowToSheet(
@@ -436,13 +485,23 @@ async function appendRowToSheet(
   tab: SheetTabName,
   row: string[]
 ): Promise<void> {
+  await appendRowsBatchToSheet(accessToken, spreadsheetId, tab, [row]);
+}
+
+async function appendRowsBatchToSheet(
+  accessToken: string,
+  spreadsheetId: string,
+  tab: SheetTabName,
+  rows: string[][]
+): Promise<void> {
+  if (!rows.length) return;
   await googleFetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`'${tab}'!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     accessToken,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ values: [row] }),
+      body: JSON.stringify({ values: rows }),
     }
   );
 }
@@ -535,6 +594,7 @@ export function createApiRouter(): express.Router {
       res.json({
         needsSetup: !settings.clinicName,
         spreadsheetId: ownedSheet.id,
+        spreadsheetName: ownedSheet.name || '',
         clinicFolderId: settings.clinicFolderId || ownedSheet.appProperties?.clinicFolderId || '',
         settings,
       });
@@ -545,11 +605,115 @@ export function createApiRouter(): express.Router {
     }
   });
 
+  // 2b. Connect an existing Google Spreadsheet selected via Google Picker (drive.file compliant)
+  router.post(
+    '/clinic/connect-spreadsheet',
+    requireAuth,
+    requireWorkspaceScopes,
+    async (req: AuthedRequest, res) => {
+      try {
+        const user = req.authedUser!;
+        const spreadsheetId = String(req.body?.spreadsheetId || '').trim();
+        if (!spreadsheetId || !/^[a-zA-Z0-9_-]{10,}$/.test(spreadsheetId)) {
+          res.status(400).json({ error: 'Invalid Google Spreadsheet ID.' });
+          return;
+        }
+
+        let meta: any;
+        try {
+          meta = await googleFetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?fields=id,name,mimeType,trashed,owners(me,emailAddress),appProperties,parents`,
+            user.accessToken
+          );
+        } catch (err: any) {
+          const status = err?.status === 401 ? 401 : err?.status === 404 ? 404 : 403;
+          res.status(status).json({
+            error:
+              status === 401
+                ? 'Your Google session expired. Please sign in again.'
+                : 'DentFlow PMS cannot access this spreadsheet yet. Please choose it using "Select Existing Google Spreadsheet" (Google Picker) to grant access to this file.',
+            code: status === 401 ? 'AUTH_INVALID' : 'FILE_ACCESS_REQUIRED',
+          });
+          return;
+        }
+
+        if (meta.trashed) {
+          res.status(404).json({
+            error: 'The selected Google Spreadsheet is in Trash. Please restore it or pick another spreadsheet.',
+          });
+          return;
+        }
+
+        if (meta.mimeType !== 'application/vnd.google-apps.spreadsheet') {
+          res.status(400).json({
+            error: 'Please select a Google Spreadsheet file (not a document, PDF, or folder).',
+          });
+          return;
+        }
+
+        const isOwner = Array.isArray(meta.owners) && meta.owners.some((o: any) => o.me === true);
+        if (!isOwner) {
+          res.status(403).json({
+            error:
+              'Ownership verification failed. Please select a Google Spreadsheet owned by your signed-in Google account.',
+          });
+          return;
+        }
+
+        // Tag the explicitly selected spreadsheet so subsequent ownership checks pass under drive.file.
+        if (meta.appProperties?.dentalPmsRole !== 'clinic_spreadsheet') {
+          await googleFetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?fields=id,appProperties`,
+            user.accessToken,
+            {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                appProperties: {
+                  ...(meta.appProperties || {}),
+                  dentalPmsRole: 'clinic_spreadsheet',
+                  dentalPmsOwner: user.email,
+                },
+              }),
+            }
+          );
+        }
+
+        // Non-destructive: only adds missing DentFlow tabs/headers, never overwrites existing rows.
+        await ensureAllTabsExist(user.accessToken, spreadsheetId);
+
+        const settingsRes = await googleFetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent("'Settings'!A1:C80")}`,
+          user.accessToken
+        );
+        const settings = parseSettingsRows(settingsRes.values || []);
+        if (!settings.spreadsheetId) settings.spreadsheetId = spreadsheetId;
+        if (!settings.ownerEmail) settings.ownerEmail = user.email;
+
+        ownershipCache.set(`${user.email}::${spreadsheetId}`, { verifiedAt: Date.now() });
+
+        res.json({
+          needsSetup: !settings.clinicName,
+          spreadsheetId,
+          spreadsheetName: meta.name || '',
+          clinicFolderId: settings.clinicFolderId || meta.appProperties?.clinicFolderId || '',
+          settings,
+        });
+      } catch (err: any) {
+        res.status(err?.status || 500).json({
+          error:
+            err?.message || 'Unable to connect to the selected Google Spreadsheet. Please retry.',
+        });
+      }
+    }
+  );
+
   // 3. First-Time Clinic Setup
   router.post('/clinic/setup', requireAuth, requireWorkspaceScopes, async (req: AuthedRequest, res) => {
     try {
       const user = req.authedUser!;
       const {
+        spreadsheetId: requestedSpreadsheetId = '',
         clinicName,
         address,
         clinicPhone = '',
@@ -598,20 +762,29 @@ export function createApiRouter(): express.Router {
         return;
       }
 
-      const existingQ = `mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and appProperties has { key='dentalPmsRole' and value='clinic_spreadsheet' }`;
-      const existingCheck = await googleFetch(
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(existingQ)}&fields=files(id,owners(me))`,
-        user.accessToken
-      );
-      const alreadyOwned = (existingCheck.files || []).find(
-        (f: any) => Array.isArray(f.owners) && f.owners.some((o: any) => o.me === true)
-      );
-      if (alreadyOwned) {
-        await ensureAllTabsExist(user.accessToken, alreadyOwned.id);
-        const ranges = await readAllTabs(user.accessToken, alreadyOwned.id);
-        const dataset = parseDatasetFromValueRanges(ranges);
-        res.json({ dataset });
-        return;
+      const linkedSpreadsheetId =
+        typeof requestedSpreadsheetId === 'string' && requestedSpreadsheetId.trim()
+          ? requestedSpreadsheetId.trim()
+          : '';
+
+      if (linkedSpreadsheetId) {
+        await verifySpreadsheetOwnership(user, linkedSpreadsheetId);
+      } else {
+        const existingQ = `mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and appProperties has { key='dentalPmsRole' and value='clinic_spreadsheet' }`;
+        const existingCheck = await googleFetch(
+          `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(existingQ)}&fields=files(id,owners(me))`,
+          user.accessToken
+        );
+        const alreadyOwned = (existingCheck.files || []).find(
+          (f: any) => Array.isArray(f.owners) && f.owners.some((o: any) => o.me === true)
+        );
+        if (alreadyOwned) {
+          await ensureAllTabsExist(user.accessToken, alreadyOwned.id);
+          const ranges = await readAllTabs(user.accessToken, alreadyOwned.id);
+          const dataset = parseDatasetFromValueRanges(ranges);
+          res.json({ dataset });
+          return;
+        }
       }
 
       const cleanClinicName = clinicName.trim();
@@ -631,50 +804,71 @@ export function createApiRouter(): express.Router {
           findOrCreateFolder(user.accessToken, 'Backups', 'backups_folder', clinicFolderId),
         ]);
 
-      const sheetCreated = await googleFetch('https://sheets.googleapis.com/v4/spreadsheets', user.accessToken, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          properties: {
-            title: `${cleanClinicName} - Dental PMS`,
-          },
-          sheets: SHEET_TABS.map((title) => ({
-            properties: {
-              title,
-              gridProperties: { frozenRowCount: 1 },
-            },
-          })),
-        }),
-      });
-
-      const spreadsheetId: string = sheetCreated.spreadsheetId;
-
-      const fileMeta = await googleFetch(
-        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?fields=parents`,
-        user.accessToken
-      );
-      const prevParents = Array.isArray(fileMeta.parents) ? fileMeta.parents.join(',') : '';
-      const moveQuery = new URLSearchParams({
-        addParents: clinicFolderId,
-        ...(prevParents ? { removeParents: prevParents } : {}),
-        fields: 'id,parents,appProperties',
-      });
-
-      await googleFetch(
-        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?${moveQuery.toString()}`,
-        user.accessToken,
-        {
-          method: 'PATCH',
+      let spreadsheetId: string;
+      if (linkedSpreadsheetId) {
+        spreadsheetId = linkedSpreadsheetId;
+        await ensureAllTabsExist(user.accessToken, spreadsheetId, true);
+        await googleFetch(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?fields=id,appProperties`,
+          user.accessToken,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              appProperties: {
+                dentalPmsRole: 'clinic_spreadsheet',
+                dentalPmsOwner: user.email,
+                clinicFolderId,
+              },
+            }),
+          }
+        );
+      } else {
+        const sheetCreated = await googleFetch('https://sheets.googleapis.com/v4/spreadsheets', user.accessToken, {
+          method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            appProperties: {
-              dentalPmsRole: 'clinic_spreadsheet',
-              dentalPmsOwner: user.email,
-              clinicFolderId,
+            properties: {
+              title: `${cleanClinicName} - Dental PMS`,
             },
+            sheets: SHEET_TABS.map((title) => ({
+              properties: {
+                title,
+                gridProperties: { frozenRowCount: 1 },
+              },
+            })),
           }),
-        }
-      );
+        });
+
+        spreadsheetId = sheetCreated.spreadsheetId;
+
+        const fileMeta = await googleFetch(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?fields=parents`,
+          user.accessToken
+        );
+        const prevParents = Array.isArray(fileMeta.parents) ? fileMeta.parents.join(',') : '';
+        const moveQuery = new URLSearchParams({
+          addParents: clinicFolderId,
+          ...(prevParents ? { removeParents: prevParents } : {}),
+          fields: 'id,parents,appProperties',
+        });
+
+        await googleFetch(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?${moveQuery.toString()}`,
+          user.accessToken,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              appProperties: {
+                dentalPmsRole: 'clinic_spreadsheet',
+                dentalPmsOwner: user.email,
+                clinicFolderId,
+              },
+            }),
+          }
+        );
+      }
 
       if (logoDataUrl && typeof logoDataUrl === 'string' && logoDataUrl.startsWith('data:image/')) {
         try {
@@ -744,37 +938,53 @@ export function createApiRouter(): express.Router {
         summary: `Initialized clinic "${settings.clinicName}" and Google Drive folder hierarchy`,
       });
 
-      const batchData = SHEET_TABS.map((tab) => {
-        if (tab === 'Settings') {
-          return { range: `'Settings'!A1`, values: settingsToRows(settings) };
-        }
-        if (tab === 'AuditLog') {
-          return { range: `'AuditLog'!A1`, values: [SHEET_HEADERS.AuditLog, initAuditRow] };
-        }
-        if (tab === 'TreatmentCatalog') {
-          return {
-            range: `'TreatmentCatalog'!A1`,
-            values: [SHEET_HEADERS.TreatmentCatalog, ...buildDefaultCatalogRows()],
-          };
-        }
-        return { range: `'${tab}'!A1`, values: [SHEET_HEADERS[tab]] };
-      });
+      if (linkedSpreadsheetId) {
+        // Non-destructive setup on a user-selected spreadsheet: only write Settings and append AuditLog.
+        const settingsRows = settingsToRows(settings);
+        await googleFetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`'Settings'!A1:C${settingsRows.length}`)}?valueInputOption=RAW`,
+          user.accessToken,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ values: settingsRows }),
+          }
+        );
+        await appendRowToSheet(user.accessToken, spreadsheetId, 'AuditLog', initAuditRow);
+      } else {
+        const batchData = SHEET_TABS.map((tab) => {
+          if (tab === 'Settings') {
+            return { range: `'Settings'!A1`, values: settingsToRows(settings) };
+          }
+          if (tab === 'AuditLog') {
+            return { range: `'AuditLog'!A1`, values: [SHEET_HEADERS.AuditLog, initAuditRow] };
+          }
+          if (tab === 'TreatmentCatalog') {
+            return {
+              range: `'TreatmentCatalog'!A1`,
+              values: [SHEET_HEADERS.TreatmentCatalog, ...buildDefaultCatalogRows()],
+            };
+          }
+          return { range: `'${tab}'!A1`, values: [SHEET_HEADERS[tab]] };
+        });
 
-      await googleFetch(
-        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`,
-        user.accessToken,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            valueInputOption: 'RAW',
-            data: batchData,
-          }),
-        }
-      );
+        await googleFetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`,
+          user.accessToken,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              valueInputOption: 'RAW',
+              data: batchData,
+            }),
+          }
+        );
+      }
 
       if (requestId) processedRequestIds.set(`${user.email}::${requestId}`, Date.now());
       ownershipCache.set(`${user.email}::${spreadsheetId}`, { verifiedAt: Date.now() });
+      ensuredTabsCache.set(spreadsheetId, Date.now());
 
       const ranges = await readAllTabs(user.accessToken, spreadsheetId);
       const dataset = parseDatasetFromValueRanges(ranges);
@@ -788,17 +998,33 @@ export function createApiRouter(): express.Router {
 
   // 4. Load complete clinic dataset
   router.get('/clinic/data', requireAuth, requireWorkspaceScopes, async (req: AuthedRequest, res) => {
+    const startedAt = Date.now();
     try {
       const user = req.authedUser!;
       const spreadsheetId = String(req.query.spreadsheetId || '');
       await verifySpreadsheetOwnership(user, spreadsheetId);
       await ensureAllTabsExist(user.accessToken, spreadsheetId);
 
-      const ranges = await readAllTabs(user.accessToken, spreadsheetId);
+      let ranges: Record<SheetTabName, string[][]>;
+      try {
+        ranges = await readAllTabs(user.accessToken, spreadsheetId);
+      } catch (readErr: any) {
+        if (
+          readErr?.status === 400 &&
+          String(readErr?.message || '').toLowerCase().includes('unable to parse range')
+        ) {
+          ensuredTabsCache.delete(spreadsheetId);
+          await ensureAllTabsExist(user.accessToken, spreadsheetId, true);
+          ranges = await readAllTabs(user.accessToken, spreadsheetId);
+        } else {
+          throw readErr;
+        }
+      }
       const dataset = parseDatasetFromValueRanges(ranges);
       if (!dataset.settings.spreadsheetId) dataset.settings.spreadsheetId = spreadsheetId;
       if (!dataset.settings.ownerEmail) dataset.settings.ownerEmail = user.email;
 
+      res.setHeader('Server-Timing', `sheets-load;dur=${Date.now() - startedAt}`);
       res.json({ dataset });
     } catch (err: any) {
       res.status(err?.status || 500).json({
@@ -807,8 +1033,9 @@ export function createApiRouter(): express.Router {
     }
   });
 
-  // 5. Append-only record creation
+  // 5. Append-only record creation (parallelized across distinct sheet tabs)
   router.post('/clinic/append', requireAuth, requireWorkspaceScopes, async (req: AuthedRequest, res) => {
+    const startedAt = Date.now();
     try {
       const user = req.authedUser!;
       const { spreadsheetId, requestId, operations, audit } = req.body || {};
@@ -822,10 +1049,12 @@ export function createApiRouter(): express.Router {
 
       const idempKey = requestId ? `${user.email}::${requestId}` : '';
       if (idempKey && processedRequestIds.has(idempKey)) {
-        res.json({ ok: true, duplicateSkipped: true });
+        res.json({ ok: true, duplicateSkipped: true, durationMs: Date.now() - startedAt });
         return;
       }
 
+      // Validate all target tabs and group rows by tab so same-tab writes batch into one HTTP call
+      const rowsByTab = new Map<SheetTabName, string[][]>();
       for (const op of operations) {
         const tab = op.tab as SheetTabName;
         if (!SHEET_TABS.includes(tab) || tab === 'Settings') {
@@ -833,7 +1062,12 @@ export function createApiRouter(): express.Router {
           return;
         }
         const row = serializeRecord(tab, op.record || {});
-        await appendRowToSheet(user.accessToken, spreadsheetId, tab, row);
+        const bucket = rowsByTab.get(tab);
+        if (bucket) {
+          bucket.push(row);
+        } else {
+          rowsByTab.set(tab, [row]);
+        }
       }
 
       if (audit) {
@@ -845,11 +1079,25 @@ export function createApiRouter(): express.Router {
           summary: audit.summary || 'Created record',
           newValue: JSON.stringify(operations[0].record || {}).slice(0, 1500),
         });
-        await appendRowToSheet(user.accessToken, spreadsheetId, 'AuditLog', auditRow);
+        const auditBucket = rowsByTab.get('AuditLog');
+        if (auditBucket) {
+          auditBucket.push(auditRow);
+        } else {
+          rowsByTab.set('AuditLog', [auditRow]);
+        }
       }
 
+      // Execute independent tab batch appends concurrently (single Google RTT instead of N sequential RTTs)
+      await Promise.all(
+        Array.from(rowsByTab.entries()).map(([tab, rows]) =>
+          appendRowsBatchToSheet(user.accessToken, spreadsheetId, tab, rows)
+        )
+      );
+
       if (idempKey) processedRequestIds.set(idempKey, Date.now());
-      res.json({ ok: true });
+      const durationMs = Date.now() - startedAt;
+      res.setHeader('Server-Timing', `sheets-append;dur=${durationMs}`);
+      res.json({ ok: true, durationMs });
     } catch (err: any) {
       res.status(err?.status || 500).json({
         error:
@@ -1107,6 +1355,11 @@ export function createApiRouter(): express.Router {
         return;
       }
 
+      if (!/^[a-zA-Z0-9_-]{10,}$/.test(backupsFolderId)) {
+        res.status(400).json({ error: 'Invalid Backups folder identifier.' });
+        return;
+      }
+
       const q = `'${backupsFolderId}' in parents and trashed = false and mimeType = 'application/json'`;
       const result = await googleFetch(
         `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,createdTime,size,webViewLink)&orderBy=createdTime desc&pageSize=30`,
@@ -1255,7 +1508,8 @@ export function createApiRouter(): express.Router {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            ranges: restorableTabs.map((tab) => `'${tab}'!A1:Z5000`),
+            // Clear through column AZ so wide tabs like Prescriptions (29 cols) leave no stale data.
+            ranges: restorableTabs.map((tab) => `'${tab}'!A1:AZ5000`),
           }),
         }
       );
@@ -1288,6 +1542,7 @@ export function createApiRouter(): express.Router {
       });
       await appendRowToSheet(user.accessToken, spreadsheetId, 'AuditLog', auditRow);
 
+      ensuredTabsCache.delete(spreadsheetId);
       res.json({
         ok: true,
         safetyBackupName: safetyName,
@@ -1299,6 +1554,200 @@ export function createApiRouter(): express.Router {
       });
     }
   });
+
+  // 10a. Delete single patient record (preserves audit trail & all other patients/tabs)
+  router.post(
+    '/clinic/delete-patient',
+    requireAuth,
+    requireWorkspaceScopes,
+    async (req: AuthedRequest, res) => {
+      try {
+        const user = req.authedUser!;
+        const { spreadsheetId, patientId, auditSummary, previousSnapshot } = req.body || {};
+        await verifySpreadsheetOwnership(user, spreadsheetId);
+
+        const cleanId = String(patientId || '').trim();
+        if (!cleanId) {
+          res.status(400).json({ error: 'Missing patient ID.' });
+          return;
+        }
+
+        const meta = await googleFetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=sheets(properties(sheetId,title))`,
+          user.accessToken
+        );
+        const patientsSheet = (meta.sheets || []).find(
+          (s: any) => s.properties?.title === 'Patients'
+        );
+        if (!patientsSheet) {
+          res.status(404).json({ error: 'Patients tab not found in this spreadsheet.' });
+          return;
+        }
+
+        const colARes = await googleFetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent("'Patients'!A1:A10000")}`,
+          user.accessToken
+        );
+        const idRows: string[][] = colARes.values || [];
+        let foundIndex = -1;
+        for (let i = 1; i < idRows.length; i++) {
+          if (String(idRows[i]?.[0] || '').trim() === cleanId) {
+            foundIndex = i;
+            break;
+          }
+        }
+
+        if (foundIndex === -1) {
+          res.status(404).json({ error: `Patient ${cleanId} was not found.` });
+          return;
+        }
+
+        await googleFetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
+          user.accessToken,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              requests: [
+                {
+                  deleteDimension: {
+                    range: {
+                      sheetId: patientsSheet.properties.sheetId,
+                      dimension: 'ROWS',
+                      startIndex: foundIndex,
+                      endIndex: foundIndex + 1,
+                    },
+                  },
+                },
+              ],
+            }),
+          }
+        );
+
+        const auditRow = makeAuditRow({
+          actorEmail: user.email,
+          action: 'PATIENT_DELETED',
+          entityType: 'Patients',
+          entityId: cleanId,
+          summary: String(auditSummary || `Deleted patient ${cleanId}`).slice(0, 500),
+          previousValue: JSON.stringify(previousSnapshot || {}).slice(0, 1200),
+        });
+        await appendRowToSheet(user.accessToken, spreadsheetId, 'AuditLog', auditRow);
+
+        res.json({ ok: true });
+      } catch (err: any) {
+        res.status(err?.status || 500).json({
+          error: err?.message || 'Failed to delete patient record.',
+        });
+      }
+    }
+  );
+
+  // 10a-2. Safe authorized test-data reset (preserves headers, schema, Settings, TreatmentCatalog & Drive files)
+  router.post(
+    '/clinic/reset-test-data',
+    requireAuth,
+    requireWorkspaceScopes,
+    async (req: AuthedRequest, res) => {
+      try {
+        const user = req.authedUser!;
+        const { spreadsheetId, backupsFolderId = '', confirmationText = '' } = req.body || {};
+        await verifySpreadsheetOwnership(user, spreadsheetId);
+
+        if (String(confirmationText || '').trim().toUpperCase() !== 'RESET TEST DATA') {
+          res.status(400).json({
+            error: 'Confirmation text mismatch. Please type RESET TEST DATA exactly to proceed.',
+          });
+          return;
+        }
+
+        await ensureAllTabsExist(user.accessToken, spreadsheetId);
+
+        // Save automatic pre-reset safety backup snapshot in the clinic's Backups folder when available.
+        let safetyBackupName = '';
+        if (backupsFolderId && /^[a-zA-Z0-9_-]{10,}$/.test(String(backupsFolderId))) {
+          try {
+            const currentRanges = await readAllTabs(user.accessToken, spreadsheetId);
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            safetyBackupName = `PreReset_SafetyBackup_${stamp}.json`;
+            await uploadMultipartToDrive({
+              accessToken: user.accessToken,
+              name: safetyBackupName,
+              mimeType: 'application/json',
+              parentId: String(backupsFolderId),
+              content: JSON.stringify(
+                {
+                  format: 'dentflow-pms-backup-v1',
+                  createdAt: new Date().toISOString(),
+                  createdBy: user.email,
+                  reason: 'Automatic safety snapshot before test patient & clinical data reset',
+                  spreadsheetId,
+                  tabs: currentRanges,
+                },
+                null,
+                2
+              ),
+              appProperties: {
+                dentalPmsRole: 'backup_file',
+                spreadsheetId,
+              },
+            });
+          } catch {
+            safetyBackupName = '';
+          }
+        }
+
+        // Clear ONLY row 2+ of patient/clinical data tabs. Strictly preserve row 1 headers,
+        // Settings, TreatmentCatalog, AuditLog, and spreadsheet/folder structure.
+        const clearableTabs: SheetTabName[] = [
+          'Patients',
+          'Appointments',
+          'FollowUps',
+          'DentalChart',
+          'Treatments',
+          'Billing',
+          'Payments',
+          'Expenses',
+          'Prescriptions',
+          'Bulk Import History',
+          'WhatsAppQuotaLog',
+        ];
+
+        await googleFetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values:batchClear`,
+          user.accessToken,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ranges: clearableTabs.map((tab) => `'${tab}'!A2:AZ5000`),
+            }),
+          }
+        );
+
+        const auditRow = makeAuditRow({
+          actorEmail: user.email,
+          action: 'TEST_DATA_RESET',
+          entityType: 'Clinic',
+          entityId: spreadsheetId,
+          summary: `Cleared test records from ${clearableTabs.length} patient/clinical tabs (preserved Settings, TreatmentCatalog & headers)${safetyBackupName ? `; backup: ${safetyBackupName}` : ''}`,
+        });
+        await appendRowToSheet(user.accessToken, spreadsheetId, 'AuditLog', auditRow);
+
+        ensuredTabsCache.delete(spreadsheetId);
+        res.json({
+          ok: true,
+          clearedTabs: clearableTabs,
+          safetyBackupName: safetyBackupName || undefined,
+        });
+      } catch (err: any) {
+        res.status(err?.status || 500).json({
+          error: err?.message || 'Could not reset test data safely. No clinic settings were changed.',
+        });
+      }
+    }
+  );
 
   // 10b. Append audit trail entry
   router.post('/clinic/audit', requireAuth, requireWorkspaceScopes, async (req: AuthedRequest, res) => {
@@ -1327,6 +1776,391 @@ export function createApiRouter(): express.Router {
       });
     }
   });
+
+  // 10c. Bulk Patient Import (batch append to existing Patients tab + Bulk Import History)
+  router.post(
+    '/clinic/patients/bulk-import',
+    requireAuth,
+    requireWorkspaceScopes,
+    async (req: AuthedRequest, res) => {
+      try {
+        const user = req.authedUser!;
+        const {
+          spreadsheetId,
+          batchId: rawBatchId,
+          requestId,
+          totalRowsInFile = 0,
+          invalidCount = 0,
+          skippedDuplicatesFromPreview = 0,
+          patients: rawPatients,
+        } = req.body || {};
+
+        await verifySpreadsheetOwnership(user, spreadsheetId);
+        await ensureAllTabsExist(user.accessToken, spreadsheetId);
+
+        if (!Array.isArray(rawPatients)) {
+          res.status(400).json({ error: 'Invalid patients array provided.' });
+          return;
+        }
+        if (rawPatients.length > 1000) {
+          res.status(400).json({ error: 'Maximum 1,000 patients allowed per import batch.' });
+          return;
+        }
+
+        const batchId =
+          typeof rawBatchId === 'string' && rawBatchId.trim()
+            ? rawBatchId.trim().slice(0, 64)
+            : `IMP-${Date.now().toString(36).toUpperCase()}`;
+
+        const idempKey = requestId ? `${user.email}::bulk::${requestId}` : '';
+        if (idempKey && processedRequestIds.has(idempKey)) {
+          res.json({
+            ok: true,
+            duplicateBatchSkipped: true,
+            batchId,
+            importedCount: 0,
+            importedPatients: [],
+            skippedDuplicates: Number(skippedDuplicatesFromPreview) || 0,
+            failedCount: 0,
+            failedPatients: [],
+            status: 'Completed' as BulkImportBatchStatus,
+          });
+          return;
+        }
+
+        // Read existing Patients rows from Google Sheets to prevent duplicates even across concurrent imports or retries
+        const existingRes = await googleFetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent("'Patients'!A1:N10000")}`,
+          user.accessToken
+        );
+        const existingRows: string[][] = existingRes.values || [];
+        const existingIds = new Set<string>();
+        const existingPhones = new Set<string>();
+
+        for (let i = 1; i < existingRows.length; i++) {
+          const r = existingRows[i] || [];
+          const id = String(r[0] || '').trim().toUpperCase();
+          if (id) existingIds.add(id);
+          const rawPhone = String(r[4] || '').trim();
+          const norm = normalizeIndianMobileNumber(rawPhone, { required: false });
+          if (norm.valid && norm.normalized) {
+            existingPhones.add(norm.normalized);
+          } else {
+            const digits = rawPhone.replace(/[^\d]/g, '').slice(-10);
+            if (digits.length === 10) existingPhones.add(`+91${digits}`);
+          }
+        }
+
+        const nowIso = new Date().toISOString();
+        const toInsert: PatientRecord[] = [];
+        let skippedDuplicatesServer = 0;
+        const failedPatients: Array<{ name: string; phone: string; reason: string }> = [];
+
+        for (const item of rawPatients) {
+          const name = String(item?.name || '').trim();
+          const rawPhone = String(item?.phone || '').trim();
+          if (!name) {
+            failedPatients.push({ name: '(Unnamed)', phone: rawPhone, reason: 'Patient Name is required.' });
+            continue;
+          }
+          const phoneCheck = normalizeIndianMobileNumber(rawPhone, { required: true });
+          if (!phoneCheck.valid || !phoneCheck.normalized) {
+            failedPatients.push({
+              name,
+              phone: rawPhone,
+              reason: phoneCheck.error || 'Invalid Indian mobile number.',
+            });
+            continue;
+          }
+          const normPhone = phoneCheck.normalized;
+
+          // Guarantee no duplicate phone or ID
+          let candidateId = String(item?.id || '').trim();
+          if (!candidateId || existingIds.has(candidateId.toUpperCase())) {
+            // If exact ID already exists in Sheet, treat as duplicate (safe retry!)
+            if (candidateId && existingIds.has(candidateId.toUpperCase())) {
+              skippedDuplicatesServer += 1;
+              continue;
+            }
+            const datePart = `${nowIso.slice(2, 4)}${nowIso.slice(5, 7)}${nowIso.slice(8, 10)}`;
+            do {
+              candidateId = `PAT-${datePart}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+            } while (existingIds.has(candidateId.toUpperCase()));
+          }
+
+          if (existingPhones.has(normPhone)) {
+            skippedDuplicatesServer += 1;
+            continue;
+          }
+
+          const rawAge = String(item?.age || '').trim();
+          const ageNum = Number(rawAge);
+          const safeAge =
+            rawAge && Number.isFinite(ageNum) && ageNum >= 1 && ageNum <= 120
+              ? String(Math.round(ageNum))
+              : '';
+
+          const rawGender = String(item?.gender || '').trim();
+          const safeGender =
+            rawGender === 'Male' || rawGender === 'Female' || rawGender === 'Other'
+              ? rawGender
+              : '';
+
+          const record: PatientRecord = {
+            id: candidateId,
+            name: name.slice(0, 160),
+            age: safeAge,
+            gender: safeGender,
+            phone: normPhone,
+            chiefComplaint: String(item?.chiefComplaint || '').trim().slice(0, 300),
+            medicalHistory: String(item?.medicalHistory || '').trim().slice(0, 600),
+            referralSource: String(item?.referralSource || 'Bulk Import').trim().slice(0, 80),
+            patientType: item?.patientType === 'Existing' ? 'Existing' : 'New',
+            address: String(item?.address || '').trim().slice(0, 300),
+            email: String(item?.email || '').trim().slice(0, 160),
+            notes: String(item?.notes || '').trim().slice(0, 600),
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+
+          existingIds.add(record.id.toUpperCase());
+          existingPhones.add(normPhone);
+          toInsert.push(record);
+        }
+
+        // Write to Google Sheets in safe chunks of 100 rows
+        const importedPatients: PatientRecord[] = [];
+        const CHUNK_SIZE = 100;
+        let syncError: string | null = null;
+
+        for (let i = 0; i < toInsert.length; i += CHUNK_SIZE) {
+          const chunk = toInsert.slice(i, i + CHUNK_SIZE);
+          const serializedChunk = chunk.map((p) =>
+            serializeRecord('Patients', p as unknown as Record<string, unknown>)
+          );
+          try {
+            await appendRowsBatchToSheet(user.accessToken, spreadsheetId, 'Patients', serializedChunk);
+            importedPatients.push(...chunk);
+          } catch (err: any) {
+            syncError = err?.message || 'Google Sheets sync failed while writing batch.';
+            for (const p of chunk) {
+              failedPatients.push({ name: p.name, phone: p.phone, reason: syncError! });
+            }
+          }
+        }
+
+        const totalSkipped = (Number(skippedDuplicatesFromPreview) || 0) + skippedDuplicatesServer;
+        const totalFailed = failedPatients.length;
+        const totalInvalid = Number(invalidCount) || 0;
+
+        let status: BulkImportBatchStatus = 'Completed';
+        if (importedPatients.length === 0 && (totalFailed > 0 || syncError)) {
+          status = 'Failed';
+        } else if (totalFailed > 0 || totalInvalid > 0) {
+          status = 'Partial';
+        }
+
+        const historyRecord: BulkImportHistoryRecord = {
+          batchId,
+          importedAt: nowIso,
+          totalRows: Number(totalRowsInFile) || rawPatients.length,
+          importedCount: importedPatients.length,
+          skippedDuplicates: totalSkipped,
+          invalidCount: totalInvalid,
+          failedCount: totalFailed,
+          status,
+        };
+
+        try {
+          await appendRowToSheet(
+            user.accessToken,
+            spreadsheetId,
+            'Bulk Import History',
+            serializeRecord('Bulk Import History', historyRecord as unknown as Record<string, unknown>)
+          );
+          const auditRow = makeAuditRow({
+            actorEmail: user.email,
+            action: 'BULK_PATIENTS_IMPORTED',
+            entityType: 'Patients',
+            entityId: batchId,
+            summary: `Bulk import ${batchId}: ${importedPatients.length} imported, ${totalSkipped} duplicates skipped, ${totalInvalid} invalid, ${totalFailed} failed (${status})`,
+          });
+          await appendRowToSheet(user.accessToken, spreadsheetId, 'AuditLog', auditRow);
+        } catch {
+          // Do not falsely fail already-committed patient rows; surface status accurately below
+        }
+
+        if (idempKey && !syncError) {
+          processedRequestIds.set(idempKey, Date.now());
+        }
+
+        if (syncError && importedPatients.length === 0) {
+          res.status(502).json({
+            ok: false,
+            error: `Google Sheets synchronization failed: ${syncError}. No patients were marked imported. You can safely retry.`,
+            batchId,
+            importedCount: 0,
+            importedPatients: [],
+            skippedDuplicates: totalSkipped,
+            failedCount: totalFailed,
+            failedPatients,
+            status: 'Failed',
+            historyRecord,
+          });
+          return;
+        }
+
+        res.json({
+          ok: true,
+          batchId,
+          importedCount: importedPatients.length,
+          importedPatients,
+          skippedDuplicates: totalSkipped,
+          failedCount: totalFailed,
+          failedPatients,
+          status,
+          syncError: syncError || undefined,
+          historyRecord,
+        });
+      } catch (err: any) {
+        res.status(err?.status || 500).json({
+          error:
+            err?.message ||
+            'Bulk import failed while synchronizing with Google Sheets. No duplicate patients were created—please retry.',
+        });
+      }
+    }
+  );
+
+  // 10d. Server-persisted & enforced daily WhatsApp bulk messaging quota log
+  router.post(
+    '/clinic/whatsapp/quota-log',
+    requireAuth,
+    requireWorkspaceScopes,
+    async (req: AuthedRequest, res) => {
+      try {
+        const user = req.authedUser!;
+        const {
+          spreadsheetId,
+          clinicId = '',
+          patientId,
+          patientName = '',
+          patientPhone = '',
+          messageType,
+          status,
+          attemptKey,
+          timeZone = 'Asia/Kolkata',
+        } = req.body || {};
+
+        await verifySpreadsheetOwnership(user, spreadsheetId);
+        await ensureAllTabsExist(user.accessToken, spreadsheetId);
+
+        const validType: WhatsAppMessageType | null =
+          messageType === 'Greetings' || messageType === 'Updates' ? messageType : null;
+        const validStatus: WhatsAppSendStatus | null =
+          status === 'Initiated' || status === 'Pending Confirmation' || status === 'Skipped'
+            ? status
+            : null;
+
+        if (!patientId || !validType || !validStatus || !attemptKey) {
+          res.status(400).json({
+            error: 'Missing required WhatsApp quota tracking fields (patientId, messageType, status, attemptKey).',
+          });
+          return;
+        }
+
+        const date = getClinicDateISO(String(timeZone || 'Asia/Kolkata'));
+        const existingRes = await googleFetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent("'WhatsAppQuotaLog'!A1:N5000")}`,
+          user.accessToken
+        );
+        const rows: string[][] = existingRes.values || [];
+
+        const countedAttemptKeys = new Set<string>();
+        let usedToday = 0;
+
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i] || [];
+          const rowDate = String(r[3] || '').trim();
+          const rowStatus = String(r[11] || '').trim();
+          const rowAttemptKey = String(r[12] || r[0] || '').trim();
+          if (rowDate === date && rowStatus === 'Initiated' && rowAttemptKey) {
+            if (!countedAttemptKeys.has(rowAttemptKey)) {
+              countedAttemptKeys.add(rowAttemptKey);
+              usedToday += 1;
+            }
+          }
+        }
+
+        const cleanAttemptKey = String(attemptKey).trim().slice(0, 160);
+
+        // Prevent duplicate-click double counting for the same patient/message attempt
+        if (validStatus === 'Initiated' && countedAttemptKeys.has(cleanAttemptKey)) {
+          res.json({
+            ok: true,
+            duplicateSkipped: true,
+            usedToday,
+            remaining: Math.max(0, DAILY_WHATSAPP_QUOTA_LIMIT - usedToday),
+            date,
+          });
+          return;
+        }
+
+        // Strict server-side cap enforcement at 50 Initiated messages per calendar day
+        if (validStatus === 'Initiated' && usedToday >= DAILY_WHATSAPP_QUOTA_LIMIT) {
+          res.status(429).json({
+            error:
+              'You have used all 50 bulk messages allowed for today. Your bulk messaging quota will reset at 12:00 AM.',
+            code: 'QUOTA_EXCEEDED',
+            usedToday,
+            remaining: 0,
+            date,
+          });
+          return;
+        }
+
+        const nextUsed = validStatus === 'Initiated' ? usedToday + 1 : usedToday;
+        const nextRemaining = Math.max(0, DAILY_WHATSAPP_QUOTA_LIMIT - nextUsed);
+        const nowIso = new Date().toISOString();
+
+        const entry: WhatsAppQuotaLogRecord = {
+          id: `WAQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+          clinicId: String(clinicId || spreadsheetId).slice(0, 80),
+          userEmail: user.email,
+          date,
+          dailyLimit: DAILY_WHATSAPP_QUOTA_LIMIT,
+          usedCountAfter: nextUsed,
+          remainingAfter: nextRemaining,
+          patientId: String(patientId).slice(0, 80),
+          patientName: String(patientName).slice(0, 160),
+          patientPhone: String(patientPhone).slice(0, 40),
+          messageType: validType,
+          status: validStatus,
+          attemptKey: cleanAttemptKey,
+          timestamp: nowIso,
+        };
+
+        await appendRowToSheet(
+          user.accessToken,
+          spreadsheetId,
+          'WhatsAppQuotaLog',
+          serializeRecord('WhatsAppQuotaLog', entry as unknown as Record<string, unknown>)
+        );
+
+        res.json({
+          ok: true,
+          entry,
+          usedToday: nextUsed,
+          remaining: nextRemaining,
+          date,
+        });
+      } catch (err: any) {
+        res.status(err?.status || 500).json({
+          error: err?.message || 'Failed to record WhatsApp quota log.',
+        });
+      }
+    }
+  );
 
   // 11. AI Dental Assistant status & clinical suggestions (server-side only, de-identified)
   router.get('/ai/status', requireAuth, (_req: AuthedRequest, res) => {

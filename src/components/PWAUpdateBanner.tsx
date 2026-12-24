@@ -88,7 +88,7 @@ export function PWAUpdateBanner() {
               type="button"
               disabled={updating}
               onClick={handleSafeUpdate}
-              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${updating ? 'animate-spin' : ''}`} />
               <span>{updating ? 'Updating...' : 'Reload & Update'}</span>

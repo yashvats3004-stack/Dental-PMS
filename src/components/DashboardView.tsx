@@ -11,7 +11,8 @@ import {
   Table2,
 } from 'lucide-react';
 import { ClinicLogo } from './ClinicLogo';
-import { CallNowAction, WhatsAppAction } from './WhatsAppAction';
+import { PatientCommGroup, WhatsAppAction } from './WhatsAppAction';
+import { buildAppointmentSmsMessage, buildFollowUpSmsMessage } from '../lib/communication';
 import {
   addDaysISO,
   buildAppointmentConfirmationMessage,
@@ -124,17 +125,26 @@ export function DashboardView({
     const totalPatients = dataset.patients.length;
     const newPatients = dataset.patients.filter((p) => p.patientType === 'New').length;
 
-    const todaysRevenue = dataset.payments
-      .filter((p) => p.paymentDate === todayISO)
-      .reduce((sum, p) => sum + p.amount, 0);
+    const todaysRevenue =
+      Math.round(
+        dataset.payments
+          .filter((p) => (p.paymentDate || '').slice(0, 10) === todayISO)
+          .reduce((sum, p) => sum + (Number(p.amount) || 0), 0) * 100
+      ) / 100;
 
-    const monthlyRevenue = dataset.payments
-      .filter((p) => p.paymentDate.startsWith(currentMonthPrefix))
-      .reduce((sum, p) => sum + p.amount, 0);
+    const monthlyRevenue =
+      Math.round(
+        dataset.payments
+          .filter((p) => (p.paymentDate || '').startsWith(currentMonthPrefix))
+          .reduce((sum, p) => sum + (Number(p.amount) || 0), 0) * 100
+      ) / 100;
 
     const paidByInvoice = new Map<string, number>();
     for (const pay of dataset.payments) {
-      paidByInvoice.set(pay.invoiceId, (paidByInvoice.get(pay.invoiceId) || 0) + pay.amount);
+      paidByInvoice.set(
+        pay.invoiceId,
+        Math.round(((paidByInvoice.get(pay.invoiceId) || 0) + (Number(pay.amount) || 0)) * 100) / 100
+      );
     }
 
     let pendingInvoicesCount = 0;
@@ -144,8 +154,8 @@ export function DashboardView({
 
     for (const inv of dataset.billing) {
       const paid = paidByInvoice.get(inv.id) || 0;
-      const balance = Math.max(0, inv.totalAmount - paid);
-      outstandingBalance += balance;
+      const balance = Math.round(Math.max(0, (Number(inv.totalAmount) || 0) - paid) * 100) / 100;
+      outstandingBalance = Math.round((outstandingBalance + balance) * 100) / 100;
       if (balance <= 0) paidInvoicesCount += 1;
       else if (paid > 0) partialInvoicesCount += 1;
       else pendingInvoicesCount += 1;
@@ -339,7 +349,7 @@ export function DashboardView({
             {metrics.todaysAppointments.length}
           </p>
           <p className="mt-1 text-[11px] text-slate-500">
-            {metrics.todaysAppointments.filter((a) => a.status === 'Waiting' || a.status === 'In Progress').length} active chairside
+            {metrics.todaysAppointments.filter((a) => a.status === 'Checked In' || a.status === 'Waiting' || a.status === 'In Progress').length} active chairside
           </p>
         </button>
 
@@ -729,21 +739,30 @@ export function DashboardView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <CallNowAction phone={apt.patientPhone} label="Call" />
-                    <WhatsAppAction
+                    <PatientCommGroup
                       phone={apt.patientPhone}
-                      label="WhatsApp"
-                      message={buildAppointmentConfirmationMessage({
+                      whatsappMessage={buildAppointmentConfirmationMessage({
                         clinic: dataset.settings,
                         patientName: apt.patientName,
                         date: apt.date,
                         time: apt.time,
+                        doctorName: dataset.settings.ownerName,
                         chiefComplaint: apt.chiefComplaint,
                         treatments: apt.treatments?.map((t) => t.treatmentName),
                         totalCharges: apt.totalCharges,
                         appointmentId: apt.id,
                         purpose: apt.purpose,
                       })}
+                      smsMessage={buildAppointmentSmsMessage({
+                        clinic: dataset.settings,
+                        patientName: apt.patientName,
+                        date: apt.date,
+                        time: apt.time,
+                        doctorName: dataset.settings.ownerName,
+                      })}
+                      whatsappTooltip="Send appointment confirmation on WhatsApp"
+                      callTooltip="Call patient"
+                      smsTooltip="Send appointment confirmation SMS"
                     />
                     <WhatsAppAction
                       phone={dataset.settings.whatsappNumber || dataset.settings.clinicPhone}
@@ -868,20 +887,27 @@ export function DashboardView({
                           </span>
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <WhatsAppAction
-                          phone={f.patientPhone}
-                          label="Remind"
-                          message={buildFollowUpReminderMessage({
-                            clinic: dataset.settings,
-                            patientName: f.patientName,
-                            treatment: f.treatment,
-                            followUpDate: f.followUpDate,
-                            preferredTime: f.preferredTime,
-                          })}
-                        />
-                        <CallNowAction phone={f.patientPhone} label="Call" />
-                      </div>
+                      <PatientCommGroup
+                        phone={f.patientPhone}
+                        whatsappMessage={buildFollowUpReminderMessage({
+                          clinic: dataset.settings,
+                          patientName: f.patientName,
+                          treatment: f.treatment,
+                          followUpDate: f.followUpDate,
+                          preferredTime: f.preferredTime,
+                          doctorName: dataset.settings.ownerName,
+                        })}
+                        smsMessage={buildFollowUpSmsMessage({
+                          clinic: dataset.settings,
+                          patientName: f.patientName,
+                          treatment: f.treatment,
+                          followUpDate: f.followUpDate,
+                          preferredTime: f.preferredTime,
+                        })}
+                        whatsappTooltip="Send follow-up reminder on WhatsApp"
+                        callTooltip="Call patient"
+                        smsTooltip="Send follow-up reminder SMS"
+                      />
                     </div>
                   );
                 })}

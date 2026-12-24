@@ -84,7 +84,7 @@ export function PWAInstallButton({
             <button
               type="button"
               onClick={handleInstallClick}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition-colors shrink-0 self-start sm:self-center"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 transition-colors shrink-0 self-start sm:self-center"
             >
               <Download className="h-4 w-4" />
               <span>
@@ -229,7 +229,7 @@ function InstallGuideModal({
         {platformGuide === 'ios' && (
           <ol className="space-y-3 text-xs text-slate-700">
             <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                 1
               </span>
               <div className="leading-relaxed">
@@ -240,7 +240,7 @@ function InstallGuideModal({
               </div>
             </li>
             <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                 2
               </span>
               <div className="leading-relaxed">
@@ -249,7 +249,7 @@ function InstallGuideModal({
               </div>
             </li>
             <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                 3
               </span>
               <div className="leading-relaxed">
@@ -263,7 +263,7 @@ function InstallGuideModal({
         {platformGuide === 'macos-safari' && (
           <ol className="space-y-3 text-xs text-slate-700">
             <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                 1
               </span>
               <div className="leading-relaxed">
@@ -273,7 +273,7 @@ function InstallGuideModal({
               </div>
             </li>
             <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                 2
               </span>
               <div className="leading-relaxed">
@@ -282,7 +282,7 @@ function InstallGuideModal({
               </div>
             </li>
             <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                 3
               </span>
               <div className="leading-relaxed">
@@ -297,7 +297,7 @@ function InstallGuideModal({
         {platformGuide === 'desktop-chromium' && (
           <ol className="space-y-3 text-xs text-slate-700">
             <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                 1
               </span>
               <div className="leading-relaxed">
@@ -307,7 +307,7 @@ function InstallGuideModal({
               </div>
             </li>
             <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                 2
               </span>
               <div className="leading-relaxed">
@@ -323,7 +323,7 @@ function InstallGuideModal({
         {platformGuide === 'android-chromium' && (
           <ol className="space-y-3 text-xs text-slate-700">
             <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                 1
               </span>
               <div className="leading-relaxed">
@@ -332,7 +332,7 @@ function InstallGuideModal({
               </div>
             </li>
             <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                 2
               </span>
               <div className="leading-relaxed">
@@ -373,7 +373,7 @@ function InstallGuideModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[44px] rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition-colors"
+          className="w-full min-h-[44px] rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 transition-colors"
         >
           Got it
         </button>

@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  ClipboardCheck,
   CopyPlus,
+  CreditCard,
   Download,
   Edit3,
   Eye,
@@ -11,10 +11,8 @@ import {
   Pill,
   Plus,
   Printer,
-  RefreshCw,
   Search,
   ShieldAlert,
-  Sparkles,
   Stethoscope,
   Trash2,
   X,
@@ -22,28 +20,37 @@ import {
 import { ClinicLogo } from './ClinicLogo';
 import { FdiToothSelector } from './FdiToothSelector';
 import { LoadMoreBar } from './LoadMoreBar';
-import { WhatsAppIcon, WhatsAppPdfShareModal } from './WhatsAppPdfShareModal';
+import { PostOpInstructionsEditor } from './PostOpInstructionsEditor';
+import {
+  PrescriptionMedicinesSection,
+  createBlankMedicineRows,
+} from './PrescriptionMedicinesSection';
+import { EmailPdfShareModal, type InitialGmailOpenState } from './EmailPdfShareModal';
+import { EmailShareAction, WhatsAppBrandIcon } from './WhatsAppAction';
+import { WhatsAppPdfShareModal } from './WhatsAppPdfShareModal';
+import { VoiceInputField, VoiceLanguageToggle } from './VoiceInputButton';
+import {
+  buildGmailComposeUrl,
+  buildPrescriptionEmailBody,
+  buildPrescriptionEmailSubject,
+  openGmailComposeTab,
+} from '../lib/communication';
+import { TreatmentCard } from './TreatmentCard';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
-import { pmsApi } from '../lib/apiClient';
+import { buildPaymentsDashboard } from '../lib/treatmentLedger';
 import {
-  CLINICALLY_REVIEWED_POST_OP_TEMPLATES,
-  buildMergedPostOpGroups,
+  buildInstructionStringsFromItems,
   buildMergedTreatmentOptions,
+  ensureGroupItems,
   generateTreatmentDescription,
-  mapTreatmentToPostOpCategory,
+  parsePostOpInstructionString,
 } from '../lib/dentalPostOpTemplates';
-import {
-  DENTAL_MANUAL_FORMULARY,
-  runLocalMedicationSafetyChecks,
-} from '../lib/medicationSafety';
+import { runLocalMedicationSafetyChecks } from '../lib/medicationSafety';
 import {
   buildPrescriptionWhatsAppMessage,
   validatePatientWhatsAppPhone,
 } from '../lib/whatsappShare';
 
-const AiAssistantPanel = React.lazy(() =>
-  import('./AiAssistantPanel').then((m) => ({ default: m.AiAssistantPanel }))
-);
 const loadPdfGenerator = () => import('../lib/pdfGenerator');
 import {
   formatCurrency,
@@ -54,64 +61,105 @@ import {
 } from '../lib/utils';
 import type {
   ClinicDataset,
+  PaymentRecord,
   PrescriptionDraftContext,
   PrescriptionMedicine,
   PrescriptionPostOpGroup,
   PrescriptionRecord,
   PrescriptionTreatmentItem,
   PrescriptionTreatmentStatus,
+  TreatmentRecord,
 } from '../types/pms';
+
+const TREATMENT_STATUS_OPTIONS: PrescriptionTreatmentStatus[] = [
+  'Advised',
+  'Started',
+  'In Progress',
+  'Done',
+];
+
+export function normalizeTreatmentStatus(raw?: string): PrescriptionTreatmentStatus {
+  if (raw === 'Advised' || raw === 'Started' || raw === 'In Progress' || raw === 'Done') {
+    return raw;
+  }
+  return 'Advised';
+}
+
+function getTreatmentStatusBadgeClass(status?: string): string {
+  switch (normalizeTreatmentStatus(status)) {
+    case 'Done':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    case 'In Progress':
+      return 'border-sky-200 bg-sky-50 text-sky-800';
+    case 'Started':
+      return 'border-teal-200 bg-teal-50 text-teal-800';
+    default:
+      return 'border-amber-200 bg-amber-50 text-amber-800';
+  }
+}
+
+function getTreatmentPreviewBadgeClass(status?: string): string {
+  switch (normalizeTreatmentStatus(status)) {
+    case 'Done':
+      return 'bg-emerald-100 text-emerald-800';
+    case 'In Progress':
+      return 'bg-sky-100 text-sky-800';
+    case 'Started':
+      return 'bg-teal-100 text-teal-800';
+    default:
+      return 'bg-amber-100 text-amber-800';
+  }
+}
 
 interface PrescriptionsViewProps {
   dataset: ClinicDataset;
   initialContext?: PrescriptionDraftContext | null;
   onClearInitialContext?: () => void;
-  onConfirmPrivacyConsent?: () => Promise<void>;
-  onOpenAiSettings?: () => void;
   onCreatePrescription: (rx: PrescriptionRecord, requestId: string) => Promise<void>;
   onUpdatePrescription: (
     updated: PrescriptionRecord,
     previous: PrescriptionRecord,
     summary: string
   ) => Promise<void>;
+  onUpdateTreatment?: (
+    updated: TreatmentRecord,
+    previous: TreatmentRecord,
+    summary: string
+  ) => Promise<void>;
+  onRecordTreatmentPayment?: (params: {
+    payment: PaymentRecord;
+    updatedTreatment?: TreatmentRecord;
+    previousTreatment?: TreatmentRecord;
+    requestId: string;
+    auditSummary: string;
+  }) => Promise<void>;
+  onGenerateInvoice?: (context: {
+    patientId: string;
+    appointmentId?: string;
+    prescriptionId?: string;
+    treatmentItems?: PrescriptionTreatmentItem[];
+  }) => void;
 }
-
-const EMPTY_MED: PrescriptionMedicine = {
-  name: '',
-  strength: '',
-  dosage: '1 tablet',
-  route: 'Oral',
-  frequency: '1-0-1 (Twice daily)',
-  duration: '5 days',
-  quantity: '10',
-  instructions: 'After meals',
-};
-
-const ROUTE_OPTIONS = ['Oral', 'Topical / Gel', 'Mouthwash / Rinse', 'IM / IV', 'Sublingual', 'Other'];
-const FREQUENCY_SUGGESTIONS = [
-  '1-0-1 (Twice daily)',
-  '1-1-1 (Thrice daily)',
-  '1-0-0 (Once morning)',
-  '0-0-1 (Once night)',
-  'SOS (When needed)',
-  'Every 6 hours',
-  'Every 8 hours',
-];
 
 export function PrescriptionsView({
   dataset,
   initialContext,
   onClearInitialContext,
-  onConfirmPrivacyConsent,
-  onOpenAiSettings,
   onCreatePrescription,
   onUpdatePrescription,
+  onUpdateTreatment,
+  onRecordTreatmentPayment,
+  onGenerateInvoice,
 }: PrescriptionsViewProps) {
   const [showEditor, setShowEditor] = useState(false);
   const [editingSource, setEditingSource] = useState<PrescriptionRecord | null>(null);
   const [saveMode, setSaveMode] = useState<'new' | 'edit' | 'version'>('new');
   const [previewRx, setPreviewRx] = useState<PrescriptionRecord | null>(null);
   const [shareRx, setShareRx] = useState<PrescriptionRecord | null>(null);
+  const [shareEmailRx, setShareEmailRx] = useState<{
+    rx: PrescriptionRecord;
+    gmailOpenState: InitialGmailOpenState;
+  } | null>(null);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 180);
   const [visibleCount, setVisibleCount] = useState(35);
@@ -129,21 +177,15 @@ export function PrescriptionsView({
   const [treatmentPlan, setTreatmentPlan] = useState('');
   const [treatmentItems, setTreatmentItems] = useState<PrescriptionTreatmentItem[]>([]);
   const [customDescIds, setCustomDescIds] = useState<Record<string, boolean>>({});
-  const [medicines, setMedicines] = useState<PrescriptionMedicine[]>([{ ...EMPTY_MED }]);
+  const [medicines, setMedicines] = useState<PrescriptionMedicine[]>(() =>
+    createBlankMedicineRows(4)
+  );
   const [postOpInstructions, setPostOpInstructions] = useState<PrescriptionPostOpGroup[]>([]);
+  const [includePostOpInRx, setIncludePostOpInRx] = useState<boolean>(false);
   const [postTreatmentAdvice, setPostTreatmentAdvice] = useState('');
   const [oralHygieneAdvice, setOralHygieneAdvice] = useState('');
   const [followUpDate, setFollowUpDate] = useState('');
   const [additionalAdvice, setAdditionalAdvice] = useState('');
-
-  // AI Assistant, Post-Op AI & Manual Formulary UI state
-  const [showAiAssistant, setShowAiAssistant] = useState(false);
-  const [showFormularyPicker, setShowFormularyPicker] = useState(false);
-  const [formularySearch, setFormularySearch] = useState('');
-  const [aiPostOpLoading, setAiPostOpLoading] = useState(false);
-  const [aiPostOpNotice, setAiPostOpNotice] = useState<string | null>(null);
-  const [aiPostOpConflicts, setAiPostOpConflicts] = useState<string[]>([]);
-  const [aiPostOpError, setAiPostOpError] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -189,23 +231,15 @@ export function PrescriptionsView({
   const resolvePatientPhone = (rx: { patientId: string; patientPhone?: string }) =>
     dataset.patients.find((p) => p.id === rx.patientId)?.phone || rx.patientPhone || '';
 
+  const resolvePatientEmail = (rx: { patientId: string }) =>
+    dataset.patients.find((p) => p.id === rx.patientId)?.email || '';
+
   const patientAppointments = useMemo(() => {
     if (!patientId) return [];
     return [...dataset.appointments]
       .filter((a) => a.patientId === patientId)
       .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
   }, [dataset.appointments, patientId]);
-
-  const filteredFormulary = useMemo(() => {
-    const q = formularySearch.trim().toLowerCase();
-    if (!q) return DENTAL_MANUAL_FORMULARY;
-    return DENTAL_MANUAL_FORMULARY.filter(
-      (item) =>
-        item.name.toLowerCase().includes(q) ||
-        item.genericName.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
-    );
-  }, [formularySearch]);
 
   const liveSafetyWarnings = useMemo(
     () =>
@@ -229,10 +263,6 @@ export function PrescriptionsView({
     notes: '',
   });
 
-  const syncPostOpFromTreatments = (items: PrescriptionTreatmentItem[]) => {
-    setPostOpInstructions((prev) => buildMergedPostOpGroups(items, prev));
-  };
-
   const startFreshEditor = (
     prefillPatientId = '',
     prefillApptId = '',
@@ -241,9 +271,6 @@ export function PrescriptionsView({
     setEditingSource(null);
     setSaveMode('new');
     setError(null);
-    setAiPostOpError(null);
-    setAiPostOpNotice(null);
-    setAiPostOpConflicts([]);
     setPatientId(prefillPatientId);
     setAppointmentId(prefillApptId);
     setPrescriptionDate(getTodayISO());
@@ -288,19 +315,24 @@ export function PrescriptionsView({
     setMedicines(
       draftCtx?.medicines && draftCtx.medicines.length > 0
         ? draftCtx.medicines.map((m) => ({ ...m }))
-        : [{ ...EMPTY_MED }]
+        : createBlankMedicineRows(4)
     );
-    setPostOpInstructions(
+    const initialPostOp =
       draftCtx?.postOpInstructions && draftCtx.postOpInstructions.length > 0
-        ? draftCtx.postOpInstructions.map((g) => ({ ...g, instructions: [...g.instructions] }))
-        : buildMergedPostOpGroups(initialTreatments, [])
+        ? draftCtx.postOpInstructions.map((g) => ({
+            ...g,
+            instructions: [...g.instructions],
+            items: g.items ? g.items.map((it) => ({ ...it })) : ensureGroupItems(g),
+          }))
+        : [];
+    setPostOpInstructions(initialPostOp);
+    setIncludePostOpInRx(
+      initialPostOp.length > 0 && initialPostOp.some((g) => !g.excludedFromPrescription)
     );
     setPostTreatmentAdvice(draftCtx?.postTreatmentAdvice ?? '');
     setOralHygieneAdvice(draftCtx?.oralHygieneAdvice ?? '');
     setFollowUpDate('');
     setAdditionalAdvice(draftCtx?.additionalAdvice ?? '');
-    setShowFormularyPicker(false);
-    setFormularySearch('');
     reqIdRef.current = generateRequestId();
     setShowEditor(true);
   };
@@ -363,7 +395,6 @@ export function PrescriptionsView({
           notes: '',
         }));
         setTreatmentItems(mapped);
-        setPostOpInstructions((prev) => buildMergedPostOpGroups(mapped, prev));
         setTreatmentPlan(appt.treatments.map((t) => t.treatmentName).join(', '));
       } else if (appt.purpose) {
         setTreatmentPlan(appt.purpose);
@@ -375,9 +406,6 @@ export function PrescriptionsView({
     setEditingSource(rx);
     setSaveMode(mode);
     setError(null);
-    setAiPostOpError(null);
-    setAiPostOpNotice(null);
-    setAiPostOpConflicts([]);
     setPatientId(rx.patientId);
     setAppointmentId(rx.appointmentId);
     setPrescriptionDate(mode === 'version' ? getTodayISO() : rx.prescriptionDate);
@@ -394,7 +422,7 @@ export function PrescriptionsView({
         ? rx.treatmentItems.map((t) => ({
             ...t,
             toothNumbers: Array.isArray(t.toothNumbers) ? [...t.toothNumbers] : [],
-            status: (t.status === 'Done' ? 'Done' : 'Advised') as PrescriptionTreatmentStatus,
+            status: normalizeTreatmentStatus(t.status),
           }))
         : [createEmptyTreatmentItem()];
 
@@ -410,75 +438,27 @@ export function PrescriptionsView({
     });
     setCustomDescIds(customFlags);
 
-    setMedicines(rx.medicines.length > 0 ? rx.medicines.map((m) => ({ ...m })) : [{ ...EMPTY_MED }]);
-    setPostOpInstructions(
+    setMedicines(
+      rx.medicines.length > 0 ? rx.medicines.map((m) => ({ ...m })) : createBlankMedicineRows(4)
+    );
+    const loadedPostOp =
       Array.isArray(rx.postOpInstructions) && rx.postOpInstructions.length > 0
-        ? rx.postOpInstructions.map((g) => ({ ...g, instructions: [...g.instructions] }))
-        : buildMergedPostOpGroups(existingTreatments, [])
+        ? rx.postOpInstructions.map((g) => ({
+            ...g,
+            instructions: [...g.instructions],
+            items: g.items ? g.items.map((it) => ({ ...it })) : ensureGroupItems(g),
+          }))
+        : [];
+    setPostOpInstructions(loadedPostOp);
+    setIncludePostOpInRx(
+      loadedPostOp.length > 0 && loadedPostOp.some((g) => !g.excludedFromPrescription)
     );
     setPostTreatmentAdvice(rx.postTreatmentAdvice);
     setOralHygieneAdvice(rx.oralHygieneAdvice);
     setFollowUpDate(rx.followUpDate);
     setAdditionalAdvice(rx.additionalAdvice);
-    setShowFormularyPicker(false);
     reqIdRef.current = generateRequestId();
     setShowEditor(true);
-  };
-
-  const updateMedicineRow = (idx: number, patch: Partial<PrescriptionMedicine>) => {
-    setMedicines((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
-  };
-
-  const handleAddApprovedMedicine = (med: PrescriptionMedicine) => {
-    setMedicines((prev) => {
-      if (prev.length === 1 && !prev[0].name.trim() && !prev[0].strength.trim()) {
-        return [{ ...med }];
-      }
-      return [...prev, { ...med }];
-    });
-  };
-
-  const handleApplyClinicalField = (
-    field:
-      | 'chiefComplaint'
-      | 'clinicalFindings'
-      | 'diagnosis'
-      | 'investigationAdvice'
-      | 'treatmentPlan'
-      | 'postTreatmentAdvice'
-      | 'oralHygieneAdvice'
-      | 'additionalAdvice',
-    value: string,
-    mode: 'replace' | 'append' = 'append'
-  ) => {
-    const merge = (prev: string) =>
-      mode === 'replace' || !prev.trim() ? value : `${prev.trim()}; ${value}`;
-    switch (field) {
-      case 'chiefComplaint':
-        setChiefComplaint(merge);
-        break;
-      case 'clinicalFindings':
-        setClinicalFindings(merge);
-        break;
-      case 'diagnosis':
-        setDiagnosis(merge);
-        break;
-      case 'investigationAdvice':
-        setInvestigationAdvice(merge);
-        break;
-      case 'treatmentPlan':
-        setTreatmentPlan(merge);
-        break;
-      case 'postTreatmentAdvice':
-        setPostTreatmentAdvice(merge);
-        break;
-      case 'oralHygieneAdvice':
-        setOralHygieneAdvice(merge);
-        break;
-      case 'additionalAdvice':
-        setAdditionalAdvice(merge);
-        break;
-    }
   };
 
   const updateTreatmentRow = (
@@ -503,9 +483,6 @@ export function PrescriptionsView({
         }
         return merged;
       });
-      if (patch.treatmentName !== undefined || patch.toothNumbers !== undefined) {
-        syncPostOpFromTreatments(next);
-      }
       return next;
     });
   };
@@ -521,74 +498,7 @@ export function PrescriptionsView({
   };
 
   const handleRemoveTreatmentRow = (rowId: string) => {
-    setTreatmentItems((prev) => {
-      const next = prev.filter((r) => r.id !== rowId);
-      syncPostOpFromTreatments(next);
-      return next;
-    });
-  };
-
-  const handlePersonalizePostOpWithAi = async () => {
-    setAiPostOpError(null);
-    setAiPostOpConflicts([]);
-    const validTreatments = treatmentItems.filter((t) => t.treatmentName.trim().length > 0);
-    if (validTreatments.length === 0) {
-      setAiPostOpError('Add at least one procedure in Treatment Plan / Procedures first.');
-      return;
-    }
-
-    if (!dataset.settings.aiPrivacyConsentConfirmed && onConfirmPrivacyConsent) {
-      await onConfirmPrivacyConsent();
-    }
-
-    setAiPostOpLoading(true);
-    try {
-      const resp = await pmsApi.personalizePostOpInstructions({
-        privacyConsentConfirmed: true,
-        aiEnabled: dataset.settings.aiEnabled !== false,
-        aiProvider: dataset.settings.aiProvider || 'gemini',
-        preferredModel: dataset.settings.aiModel,
-        treatments: validTreatments.map((t) => {
-          const cat = mapTreatmentToPostOpCategory(t.treatmentName);
-          return {
-            treatmentName: t.treatmentName,
-            toothNumbers: t.toothNumbers,
-            status: t.status,
-            category: cat,
-            baselineInstructions: CLINICALLY_REVIEWED_POST_OP_TEMPLATES[cat] || [],
-          };
-        }),
-        age: selectedPatient?.age || '',
-        gender: selectedPatient?.gender || '',
-        medicalHistory: medicalHistory || selectedPatient?.medicalHistory || '',
-        knownAllergies,
-        diagnosis,
-      });
-
-      if (resp.groups && resp.groups.length > 0) {
-        setPostOpInstructions((prev) => {
-          const customGroups = prev.filter((g) => g.source === 'custom');
-          const aiGroups: PrescriptionPostOpGroup[] = resp.groups.map((g, idx) => ({
-            id: `POSTOP-AI-${Date.now()}-${idx}`,
-            category: g.category,
-            treatmentLabel: g.treatmentLabel,
-            instructions: g.instructions,
-            approved: false, // Dentist MUST explicitly review & approve AI-generated wording
-            source: 'ai',
-          }));
-          return [...aiGroups, ...customGroups];
-        });
-        setAiPostOpNotice(resp.verificationNotice);
-        setAiPostOpConflicts(resp.conflictResolutionNotes || []);
-      }
-    } catch (err: any) {
-      setAiPostOpError(
-        err?.message ||
-          'AI personalization unavailable right now. Clinically reviewed post-op templates remain ready below.'
-      );
-    } finally {
-      setAiPostOpLoading(false);
-    }
+    setTreatmentItems((prev) => prev.filter((r) => r.id !== rowId));
   };
 
   const cleanedTreatmentItemsForSave = (): PrescriptionTreatmentItem[] =>
@@ -598,22 +508,54 @@ export function PrescriptionsView({
         id: t.id || generateId('TRXI'),
         treatmentId: t.treatmentId || '',
         treatmentName: t.treatmentName.trim(),
-        toothNumbers: Array.isArray(t.toothNumbers) ? t.toothNumbers : [],
+        toothNumbers: Array.isArray(t.toothNumbers)
+          ? Array.from(new Set(t.toothNumbers.map((n) => n.trim()).filter(Boolean)))
+          : [],
         description:
           t.description.trim() || generateTreatmentDescription(t.treatmentName, t.toothNumbers),
         charges: Number.isFinite(Number(t.charges)) ? Math.max(0, Number(t.charges)) : 0,
-        status: t.status === 'Done' ? 'Done' : 'Advised',
+        status: normalizeTreatmentStatus(t.status),
         notes: t.notes.trim(),
       }));
 
-  const cleanedPostOpForSave = (): PrescriptionPostOpGroup[] =>
-    postOpInstructions
-      .map((g) => ({
+  const handleToggleIncludePostOp = (include: boolean) => {
+    setIncludePostOpInRx(include);
+    setPostOpInstructions((prev) =>
+      prev.map((g) => ({
         ...g,
-        treatmentLabel: g.treatmentLabel.trim() || g.category,
-        instructions: g.instructions.map((s) => s.trim()).filter(Boolean),
+        excludedFromPrescription: include ? undefined : true,
       }))
-      .filter((g) => g.instructions.length > 0);
+    );
+  };
+
+  const cleanedPostOpForSave = (): PrescriptionPostOpGroup[] => {
+    const withItems = postOpInstructions
+      .map((g) => {
+        const items = ensureGroupItems(g)
+          .map((it) => ({
+            ...it,
+            heading: (it.heading || '').trim(),
+            text: (it.text || '').trim(),
+          }))
+          .filter((it) => it.text.length > 0);
+        const finalInstructions = buildInstructionStringsFromItems(items);
+        return {
+          ...g,
+          treatmentLabel: g.treatmentLabel.trim() || g.category,
+          items,
+          instructions: finalInstructions,
+          excludedFromPrescription: includePostOpInRx ? undefined : true,
+        };
+      })
+      .filter((g) => g.items.length > 0);
+
+    // Protect Google Sheets 50,000-character cell limit: drop duplicate checklist metadata only if payload is huge
+    const serializedLen = JSON.stringify(withItems).length;
+    if (serializedLen > 45000) {
+      return withItems.map(({ items: _omit, ...rest }) => rest);
+    }
+    return withItems;
+  };
 
   const resolvedMedicalHistoryForSave = () => {
     const base = medicalHistory.trim();
@@ -671,7 +613,7 @@ export function PrescriptionsView({
   };
 
   const savePrescriptionAndRun = async (
-    postAction: 'preview' | 'whatsapp' | 'pdf'
+    postAction: 'preview' | 'whatsapp' | 'email' | 'pdf'
   ): Promise<void> => {
     setError(null);
     const patient = dataset.patients.find((p) => p.id === patientId);
@@ -804,6 +746,8 @@ export function PrescriptionsView({
         await pdfMod.downloadPrescriptionPdf(savedRecord, dataset.settings);
       } else if (postAction === 'whatsapp') {
         setShareRx(savedRecord);
+      } else if (postAction === 'email') {
+        setShareEmailRx({ rx: savedRecord, gmailOpenState: null });
       }
     } catch (err: any) {
       setError(err?.message || 'Could not save prescription to Google Sheets.');
@@ -958,13 +902,14 @@ export function PrescriptionsView({
 
           {/* 1. Clinical Details (Separated Sections at Top) */}
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Clinical Details</h3>
                 <p className="text-xs text-slate-500">
                   Separated, editable clinical assessment fields shown at the top of the prescription.
                 </p>
               </div>
+              <VoiceLanguageToggle />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -972,78 +917,108 @@ export function PrescriptionsView({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Chief Complaint
                 </label>
-                <textarea
-                  rows={2}
-                  value={chiefComplaint}
-                  onChange={(e) => setChiefComplaint(e.target.value)}
-                  placeholder="Patient's presenting complaint (e.g., severe pain in lower left back tooth for 3 days)..."
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                />
+                <VoiceInputField value={chiefComplaint} onChangeValue={setChiefComplaint} multiline label="Chief complaint">
+                  {(ref) => (
+                    <textarea
+                      ref={ref}
+                      rows={2}
+                      value={chiefComplaint}
+                      onChange={(e) => setChiefComplaint(e.target.value)}
+                      placeholder="Patient's presenting complaint (e.g., severe pain in lower left back tooth for 3 days)..."
+                      className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-2 text-sm"
+                    />
+                  )}
+                </VoiceInputField>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Clinical Findings
                 </label>
-                <textarea
-                  rows={2}
-                  value={clinicalFindings}
-                  onChange={(e) => setClinicalFindings(e.target.value)}
-                  placeholder="Intraoral examination findings, percussion/vitality tests, radiograph observations..."
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                />
+                <VoiceInputField value={clinicalFindings} onChangeValue={setClinicalFindings} multiline label="Clinical findings">
+                  {(ref) => (
+                    <textarea
+                      ref={ref}
+                      rows={2}
+                      value={clinicalFindings}
+                      onChange={(e) => setClinicalFindings(e.target.value)}
+                      placeholder="Intraoral examination findings, percussion/vitality tests, radiograph observations..."
+                      className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-2 text-sm"
+                    />
+                  )}
+                </VoiceInputField>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Diagnosis
                 </label>
-                <textarea
-                  rows={2}
-                  value={diagnosis}
-                  onChange={(e) => setDiagnosis(e.target.value)}
-                  placeholder="Working / final clinical diagnosis..."
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                />
+                <VoiceInputField value={diagnosis} onChangeValue={setDiagnosis} multiline label="Diagnosis">
+                  {(ref) => (
+                    <textarea
+                      ref={ref}
+                      rows={2}
+                      value={diagnosis}
+                      onChange={(e) => setDiagnosis(e.target.value)}
+                      placeholder="Working / final clinical diagnosis..."
+                      className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-2 text-sm"
+                    />
+                  )}
+                </VoiceInputField>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Relevant Medical History
                 </label>
-                <textarea
-                  rows={2}
-                  value={medicalHistory}
-                  onChange={(e) => setMedicalHistory(e.target.value)}
-                  placeholder="e.g., Diabetes, Hypertension, Anticoagulants, Pregnancy..."
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                />
+                <VoiceInputField value={medicalHistory} onChangeValue={setMedicalHistory} multiline label="Medical history">
+                  {(ref) => (
+                    <textarea
+                      ref={ref}
+                      rows={2}
+                      value={medicalHistory}
+                      onChange={(e) => setMedicalHistory(e.target.value)}
+                      placeholder="e.g., Diabetes, Hypertension, Anticoagulants, Pregnancy..."
+                      className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-2 text-sm"
+                    />
+                  )}
+                </VoiceInputField>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Known Drug Allergies
                 </label>
-                <input
-                  type="text"
-                  value={knownAllergies}
-                  onChange={(e) => setKnownAllergies(e.target.value)}
-                  placeholder="e.g., Penicillin, Sulfa, NSAIDs (or None reported)"
-                  className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                />
+                <VoiceInputField value={knownAllergies} onChangeValue={setKnownAllergies} label="Known drug allergies">
+                  {(ref) => (
+                    <input
+                      ref={ref}
+                      type="text"
+                      value={knownAllergies}
+                      onChange={(e) => setKnownAllergies(e.target.value)}
+                      placeholder="e.g., Penicillin, Sulfa, NSAIDs (or None reported)"
+                      className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-1.5 text-sm"
+                    />
+                  )}
+                </VoiceInputField>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Investigation / X-ray Advice
                 </label>
-                <input
-                  type="text"
-                  value={investigationAdvice}
-                  onChange={(e) => setInvestigationAdvice(e.target.value)}
-                  placeholder="e.g., IOPA #36, OPG, CBCT..."
-                  className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                />
+                <VoiceInputField value={investigationAdvice} onChangeValue={setInvestigationAdvice} label="Investigation advice">
+                  {(ref) => (
+                    <input
+                      ref={ref}
+                      type="text"
+                      value={investigationAdvice}
+                      onChange={(e) => setInvestigationAdvice(e.target.value)}
+                      placeholder="e.g., IOPA #36, OPG, CBCT..."
+                      className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-1.5 text-sm"
+                    />
+                  )}
+                </VoiceInputField>
               </div>
             </div>
           </div>
@@ -1058,8 +1033,8 @@ export function PrescriptionsView({
                     Treatment Plan / Procedures
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Select procedures from Treatment Master, assign FDI teeth, adjust per-patient
-                    charges without altering master rates, and mark status (Advised / Done).
+                    Add one or more treatments with FDI teeth, charges, and status (Advised / Started / In Progress / Done).
+                    Advised treatments do not create payment dues until started.
                   </p>
                 </div>
               </div>
@@ -1089,26 +1064,10 @@ export function PrescriptionsView({
                   key={item.id}
                   className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 space-y-3 shadow-2xs"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-teal-800">
-                        Procedure #{idx + 1}
-                      </span>
-                      {item.toothNumbers.length > 0 && (
-                        <span className="rounded bg-teal-50 border border-teal-200 px-2 py-0.5 text-[11px] font-mono font-semibold text-teal-900">
-                          Tooth: {item.toothNumbers.join(', ')}
-                        </span>
-                      )}
-                      <span
-                        className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
-                          item.status === 'Done'
-                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                            : 'bg-amber-50 text-amber-800 border border-amber-200'
-                        }`}
-                      >
-                        {item.status}
-                      </span>
-                    </div>
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                    <span className="font-mono text-xs font-bold text-teal-800">
+                      Treatment {idx + 1}
+                    </span>
                     {treatmentItems.length > 1 && (
                       <button
                         type="button"
@@ -1121,20 +1080,29 @@ export function PrescriptionsView({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                    {/* Treatment / Procedure Name */}
-                    <div className="md:col-span-5">
+                  {/* TOP ROW: Treatment / Procedure | Tooth Number (FDI) | Treatment Charges | Treatment Status */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-start">
+                    <div className="sm:col-span-2 lg:col-span-5 min-w-0">
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        1. Treatment / Procedure Name
+                        Treatment / Procedure
                       </label>
-                      <input
-                        type="text"
-                        list="rx-treatment-master-options"
+                      <VoiceInputField
                         value={item.treatmentName}
-                        onChange={(e) => handleSelectTreatmentOption(item.id, e.target.value)}
-                        placeholder="Search Treatment Master or type procedure..."
-                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium"
-                      />
+                        onChangeValue={(next) => handleSelectTreatmentOption(item.id, next)}
+                        label={`Treatment ${idx + 1} name`}
+                      >
+                        {(ref) => (
+                          <input
+                            ref={ref}
+                            type="text"
+                            list="rx-treatment-master-options"
+                            value={item.treatmentName}
+                            onChange={(e) => handleSelectTreatmentOption(item.id, e.target.value)}
+                            placeholder="Search Treatment Master or type procedure..."
+                            className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-1.5 text-sm font-medium"
+                          />
+                        )}
+                      </VoiceInputField>
                       <div className="mt-1.5 flex flex-wrap gap-1">
                         {[
                           'Root Canal Treatment',
@@ -1156,10 +1124,21 @@ export function PrescriptionsView({
                       </div>
                     </div>
 
-                    {/* Charges (₹) */}
-                    <div className="md:col-span-3">
+                    <div className="lg:col-span-3 min-w-0">
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        4. Treatment Charges ({currency})
+                        Tooth Number (FDI)
+                      </label>
+                      <FdiToothSelector
+                        inlineTrigger
+                        selectedTeeth={item.toothNumbers}
+                        onChange={(teeth) => updateTreatmentRow(item.id, { toothNumbers: teeth })}
+                        placeholder="Select FDI teeth"
+                      />
+                    </div>
+
+                    <div className="lg:col-span-2 min-w-0">
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Treatment Charges ({currency})
                       </label>
                       <input
                         type="number"
@@ -1173,53 +1152,42 @@ export function PrescriptionsView({
                         }
                         className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-mono font-semibold"
                       />
-                      <p className="mt-1 text-[10px] text-slate-500">
-                        Editable per patient · master prices unchanged
-                      </p>
                     </div>
 
-                    {/* Status Toggle */}
-                    <div className="md:col-span-4">
+                    <div className="sm:col-span-2 lg:col-span-2 min-w-0">
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        5. Treatment Status
+                        Treatment Status
                       </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        {(['Advised', 'Done'] as const).map((statusOpt) => (
-                          <button
+                      <select
+                        value={normalizeTreatmentStatus(item.status)}
+                        onChange={(e) =>
+                          updateTreatmentRow(item.id, {
+                            status: normalizeTreatmentStatus(e.target.value),
+                          })
+                        }
+                        className={`w-full min-h-[40px] rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ${getTreatmentStatusBadgeClass(
+                          item.status
+                        )}`}
+                      >
+                        {TREATMENT_STATUS_OPTIONS.map((statusOpt) => (
+                          <option
                             key={statusOpt}
-                            type="button"
-                            onClick={() => updateTreatmentRow(item.id, { status: statusOpt })}
-                            className={`min-h-[40px] rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
-                              item.status === statusOpt
-                                ? statusOpt === 'Done'
-                                  ? 'border-emerald-600 bg-emerald-600 text-white'
-                                  : 'border-amber-500 bg-amber-500 text-white'
-                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                            }`}
+                            value={statusOpt}
+                            className="bg-white text-slate-900 font-medium"
                           >
                             {statusOpt}
-                          </button>
+                          </option>
                         ))}
-                      </div>
+                      </select>
                     </div>
+                  </div>
 
-                    {/* 2. FDI Tooth Number Selector */}
-                    <div className="md:col-span-12">
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        2. Tooth Number(s) — FDI Two-Digit System (Permanent 11–48 · Primary 51–85)
-                      </label>
-                      <FdiToothSelector
-                        compact
-                        selectedTeeth={item.toothNumbers}
-                        onChange={(teeth) => updateTreatmentRow(item.id, { toothNumbers: teeth })}
-                      />
-                    </div>
-
-                    {/* 3. Auto-generated / Editable Treatment Description */}
-                    <div className="md:col-span-7">
-                      <div className="flex items-center justify-between mb-1">
+                  {/* BOTTOM ROW: Equal 50/50 split on desktop */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-1">
                         <label className="text-[11px] font-semibold text-slate-600">
-                          3. Treatment Description (Auto-generated & Editable)
+                          Treatment Description
                         </label>
                         {customDescIds[item.id] && (
                           <button
@@ -1233,46 +1201,71 @@ export function PrescriptionsView({
                                 ),
                               });
                             }}
-                            className="text-[10px] font-semibold text-teal-700 hover:underline"
+                            className="text-[10px] font-semibold text-teal-700 hover:underline whitespace-nowrap"
                           >
                             Reset Auto-Sentence
                           </button>
                         )}
                       </div>
-                      <input
-                        type="text"
+                      <VoiceInputField
                         value={item.description}
-                        onChange={(e) =>
+                        onChangeValue={(next) =>
                           updateTreatmentRow(
                             item.id,
-                            { description: e.target.value },
+                            { description: next },
                             { isManualDescription: true }
                           )
                         }
-                        placeholder="e.g., Root Canal Treatment with respect to tooth 36."
-                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                      />
+                        multiline
+                        label={`Treatment ${idx + 1} description`}
+                      >
+                        {(ref) => (
+                          <textarea
+                            ref={ref}
+                            rows={2}
+                            value={item.description}
+                            onChange={(e) =>
+                              updateTreatmentRow(
+                                item.id,
+                                { description: e.target.value },
+                                { isManualDescription: true }
+                              )
+                            }
+                            placeholder="e.g., Root Canal Treatment with respect to tooth 36."
+                            className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-2 text-sm resize-y"
+                          />
+                        )}
+                      </VoiceInputField>
                     </div>
 
-                    {/* 6. Additional Advice / Notes */}
-                    <div className="md:col-span-5">
+                    <div className="min-w-0">
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        6. Additional Advice / Notes
+                        Additional Notes
                       </label>
-                      <input
-                        type="text"
+                      <VoiceInputField
                         value={item.notes}
-                        onChange={(e) => updateTreatmentRow(item.id, { notes: e.target.value })}
-                        placeholder="e.g., Crown advised after obturation, 2 visits..."
-                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                      />
+                        onChangeValue={(next) => updateTreatmentRow(item.id, { notes: next })}
+                        multiline
+                        label={`Treatment ${idx + 1} notes`}
+                      >
+                        {(ref) => (
+                          <textarea
+                            ref={ref}
+                            rows={2}
+                            value={item.notes}
+                            onChange={(e) => updateTreatmentRow(item.id, { notes: e.target.value })}
+                            placeholder="Clinical observations, advice, or procedure-related notes..."
+                            className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-2 text-sm resize-y"
+                          />
+                        )}
+                      </VoiceInputField>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Live Total Treatment Charges Summary & Optional Plan Notes */}
+            {/* Live Total Treatment Charges Summary */}
             <div className="rounded-lg border border-teal-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="font-semibold text-slate-700">
@@ -1283,11 +1276,36 @@ export function PrescriptionsView({
                 </span>
                 <span className="text-amber-700 font-medium">
                   Advised:{' '}
-                  {treatmentItems.filter((t) => t.treatmentName.trim() && t.status === 'Advised').length}
+                  {
+                    treatmentItems.filter(
+                      (t) => t.treatmentName.trim() && normalizeTreatmentStatus(t.status) === 'Advised'
+                    ).length
+                  }
+                </span>
+                <span className="text-teal-700 font-medium">
+                  Started:{' '}
+                  {
+                    treatmentItems.filter(
+                      (t) => t.treatmentName.trim() && normalizeTreatmentStatus(t.status) === 'Started'
+                    ).length
+                  }
+                </span>
+                <span className="text-sky-700 font-medium">
+                  In Progress:{' '}
+                  {
+                    treatmentItems.filter(
+                      (t) =>
+                        t.treatmentName.trim() && normalizeTreatmentStatus(t.status) === 'In Progress'
+                    ).length
+                  }
                 </span>
                 <span className="text-emerald-700 font-medium">
                   Done:{' '}
-                  {treatmentItems.filter((t) => t.treatmentName.trim() && t.status === 'Done').length}
+                  {
+                    treatmentItems.filter(
+                      (t) => t.treatmentName.trim() && normalizeTreatmentStatus(t.status) === 'Done'
+                    ).length
+                  }
                 </span>
               </div>
               <div className="text-sm font-bold text-slate-900 font-mono">
@@ -1296,554 +1314,20 @@ export function PrescriptionsView({
             </div>
           </div>
 
-          {/* 3. Medicine Prescribed — AI Dental Assistant & Formulary */}
-          <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-teal-700 shrink-0" />
-                <div>
-                  <p className="text-xs font-bold text-slate-900">
-                    AI Dental Assistant (Medicine Suggestions & Smart Note Organizer)
-                  </p>
-                  <p className="text-[11px] text-slate-600">
-                    Optional decision support — no medicine or note is added until you approve it.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAiAssistant((v) => !v)}
-                className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-50"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {showAiAssistant ? 'Hide AI Assistant' : 'Open AI Dental Assistant'}
-              </button>
-            </div>
+          {/* 3. Simplified Medicine Entry Section (4 default rows + inline autocomplete) */}
+          <PrescriptionMedicinesSection medicines={medicines} onChange={setMedicines} />
 
-            {showAiAssistant && (
-              <React.Suspense
-                fallback={
-                  <div className="rounded-xl border border-teal-200 bg-white p-4 text-xs text-slate-600">
-                    Loading AI Dental Assistant...
-                  </div>
-                }
-              >
-                <AiAssistantPanel
-                  settings={dataset.settings}
-                  patientAge={selectedPatient?.age || ''}
-                  patientGender={selectedPatient?.gender || ''}
-                  medicalHistory={medicalHistory || selectedPatient?.medicalHistory || ''}
-                  knownAllergies={knownAllergies}
-                  chiefComplaint={chiefComplaint}
-                  clinicalFindings={clinicalFindings}
-                  diagnosis={diagnosis}
-                  treatmentPlan={combinedTreatmentPlanSummary}
-                  currentMedicines={medicines}
-                  onAddMedicine={handleAddApprovedMedicine}
-                  onApplyClinicalField={handleApplyClinicalField}
-                  onConfirmPrivacyConsent={onConfirmPrivacyConsent}
-                  onOpenAiSettings={onOpenAiSettings}
-                />
-              </React.Suspense>
-            )}
-          </div>
+          {/* 4. Advanced Post-Operative Instructions Library & Patient Advice */}
+          <div className="space-y-4">
+            <PostOpInstructionsEditor
+              groups={postOpInstructions}
+              includePostOp={includePostOpInRx}
+              onToggleIncludePostOp={handleToggleIncludePostOp}
+              onChangeGroups={setPostOpInstructions}
+            />
 
-          {/* Dynamic Medication Rows */}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Medicine Prescribed</h3>
-                <p className="text-xs text-slate-500">
-                  Add medicines manually, from the dental formulary, or review AI suggestions above.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowFormularyPicker((v) => !v)}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <Search className="h-3.5 w-3.5" />
-                  {showFormularyPicker ? 'Hide Dental Formulary' : 'Search Dental Formulary'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMedicines((prev) => [...prev, { ...EMPTY_MED }])}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add Custom Medicine
-                </button>
-              </div>
-            </div>
-
-            {showFormularyPicker && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="relative flex-1 min-w-[220px]">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                    <input
-                      type="text"
-                      value={formularySearch}
-                      onChange={(e) => setFormularySearch(e.target.value)}
-                      placeholder="Search standard dental medicines (e.g., Amoxicillin, Ketorolac, Chlorhexidine)..."
-                      className="w-full min-h-[38px] rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowFormularyPicker(false)}
-                    className="text-xs font-medium text-slate-500 hover:text-slate-800 px-2 py-1"
-                  >
-                    Close
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
-                  {filteredFormulary.map((item) => (
-                    <div
-                      key={item.name}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-900 truncate">
-                          {item.name} · {item.defaultStrength}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {item.category} · {item.defaultFrequency} · {item.defaultDuration}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleAddApprovedMedicine({
-                            name: item.name,
-                            strength: item.defaultStrength,
-                            dosage: item.defaultDosage,
-                            route: item.defaultRoute,
-                            frequency: item.defaultFrequency,
-                            duration: item.defaultDuration,
-                            quantity: item.defaultQuantity,
-                            instructions: item.defaultInstructions,
-                          })
-                        }
-                        className="shrink-0 inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
-                      >
-                        <Plus className="h-3 w-3" />
-                        Add
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <datalist id="rx-frequency-options">
-              {FREQUENCY_SUGGESTIONS.map((freq) => (
-                <option key={freq} value={freq} />
-              ))}
-            </datalist>
-
-            <div className="space-y-3">
-              {medicines.map((med, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-teal-800">
-                      Medicine #{idx + 1}
-                    </span>
-                    {medicines.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setMedicines((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="sm:col-span-2 lg:col-span-2">
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Medication Name
-                      </label>
-                      <input
-                        type="text"
-                        value={med.name}
-                        onChange={(e) => updateMedicineRow(idx, { name: e.target.value })}
-                        placeholder="e.g., Tab. Amoxicillin + Clavulanic Acid"
-                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Strength
-                      </label>
-                      <input
-                        type="text"
-                        value={med.strength}
-                        onChange={(e) => updateMedicineRow(idx, { strength: e.target.value })}
-                        placeholder="e.g., 625 mg"
-                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Dosage
-                      </label>
-                      <input
-                        type="text"
-                        value={med.dosage}
-                        onChange={(e) => updateMedicineRow(idx, { dosage: e.target.value })}
-                        placeholder="e.g., 1 tablet"
-                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Route
-                      </label>
-                      <select
-                        value={med.route}
-                        onChange={(e) => updateMedicineRow(idx, { route: e.target.value })}
-                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                      >
-                        {ROUTE_OPTIONS.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Frequency
-                      </label>
-                      <input
-                        type="text"
-                        list="rx-frequency-options"
-                        value={med.frequency}
-                        onChange={(e) => updateMedicineRow(idx, { frequency: e.target.value })}
-                        placeholder="1-0-1"
-                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Duration & Qty
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          value={med.duration}
-                          onChange={(e) => updateMedicineRow(idx, { duration: e.target.value })}
-                          placeholder="5 days"
-                          className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                        />
-                        <input
-                          type="text"
-                          value={med.quantity}
-                          onChange={(e) => updateMedicineRow(idx, { quantity: e.target.value })}
-                          placeholder="10 tabs"
-                          className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Instructions
-                      </label>
-                      <input
-                        type="text"
-                        value={med.instructions}
-                        onChange={(e) => updateMedicineRow(idx, { instructions: e.target.value })}
-                        placeholder="After food / Warm saline rinse"
-                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 4. AI-Assisted Post-Operative Instructions / Patient Advice */}
-          <div className="space-y-3.5 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-2">
-                <ClipboardCheck className="h-4 w-4 text-teal-700 shrink-0 mt-0.5" />
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Post-Operative Instructions / Patient Advice
-                  </h3>
-                  <p className="text-xs text-slate-600">
-                    Clinically reviewed procedure templates grouped under each treatment, with conflict
-                    checks for multiple procedures. Only <strong>Approved</strong> groups are printed in
-                    the final Prescription & PDF.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPostOpInstructions((prev) => buildMergedPostOpGroups(treatmentItems, prev))
-                  }
-                  className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Sync Templates
-                </button>
-                <button
-                  type="button"
-                  disabled={aiPostOpLoading}
-                  onClick={handlePersonalizePostOpWithAi}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 hover:bg-teal-100 disabled:opacity-60"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {aiPostOpLoading ? 'Personalizing...' : 'Personalize Wording with AI'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPostOpInstructions((prev) => [
-                      ...prev,
-                      {
-                        id: generateId('POSTOP-CUSTOM'),
-                        category: 'Custom Advice',
-                        treatmentLabel: 'Custom Patient Advice',
-                        instructions: [''],
-                        approved: true,
-                        source: 'custom',
-                      },
-                    ])
-                  }
-                  className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Custom Group
-                </button>
-              </div>
-            </div>
-
-            {aiPostOpError && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
-                {aiPostOpError}
-              </div>
-            )}
-
-            {aiPostOpNotice && (
-              <div className="rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-950 space-y-1">
-                <p className="font-semibold flex items-center gap-1.5">
-                  <Info className="h-3.5 w-3.5 text-sky-700 shrink-0" />
-                  <span>{aiPostOpNotice}</span>
-                </p>
-                {aiPostOpConflicts.length > 0 && (
-                  <ul className="list-disc pl-5 text-[11px] text-sky-900 space-y-0.5">
-                    {aiPostOpConflicts.map((note, idx) => (
-                      <li key={idx}>{note}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-
-            {postOpInstructions.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-center text-xs text-slate-500">
-                Select a procedure in Treatment Plan / Procedures above to auto-load clinically
-                reviewed post-operative instructions, or click <strong>Custom Group</strong>.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-600">
-                    {postOpInstructions.filter((g) => g.approved).length} of{' '}
-                    {postOpInstructions.length} instruction group(s) approved for final Rx & PDF
-                  </span>
-                  {postOpInstructions.some((g) => !g.approved) && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPostOpInstructions((prev) =>
-                          prev.map((g) => ({ ...g, approved: true }))
-                        )
-                      }
-                      className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Approve All Reviewed Instructions
-                    </button>
-                  )}
-                </div>
-
-                {postOpInstructions.map((group) => (
-                  <div
-                    key={group.id}
-                    className={`rounded-xl border p-3.5 space-y-2.5 ${
-                      group.approved
-                        ? 'border-emerald-200 bg-white'
-                        : 'border-amber-200 bg-amber-50/40'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
-                        <input
-                          type="text"
-                          value={group.treatmentLabel}
-                          onChange={(e) =>
-                            setPostOpInstructions((prev) =>
-                              prev.map((g) =>
-                                g.id === group.id ? { ...g, treatmentLabel: e.target.value } : g
-                              )
-                            )
-                          }
-                          className="flex-1 min-w-[180px] rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-teal-900"
-                        />
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
-                          {group.source === 'ai'
-                            ? 'AI Draft (Review Required)'
-                            : group.source === 'custom'
-                              ? 'Custom'
-                              : 'Clinical Template'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold">
-                          <input
-                            type="checkbox"
-                            checked={group.approved}
-                            onChange={(e) =>
-                              setPostOpInstructions((prev) =>
-                                prev.map((g) =>
-                                  g.id === group.id ? { ...g, approved: e.target.checked } : g
-                                )
-                              )
-                            }
-                            className="h-3.5 w-3.5 accent-emerald-600"
-                          />
-                          <span className={group.approved ? 'text-emerald-800' : 'text-amber-800'}>
-                            {group.approved ? 'Approved for Rx & PDF' : 'Pending Approval'}
-                          </span>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPostOpInstructions((prev) =>
-                              prev.filter((g) => g.id !== group.id)
-                            )
-                          }
-                          className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
-                          title="Remove group"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      {group.instructions.map((line, lIdx) => (
-                        <div key={lIdx} className="flex items-start gap-2">
-                          <span className="mt-2 text-xs font-bold text-teal-700">•</span>
-                          <textarea
-                            rows={1}
-                            value={line}
-                            onChange={(e) =>
-                              setPostOpInstructions((prev) =>
-                                prev.map((g) =>
-                                  g.id === group.id
-                                    ? {
-                                        ...g,
-                                        instructions: g.instructions.map((item, i) =>
-                                          i === lIdx ? e.target.value : item
-                                        ),
-                                      }
-                                    : g
-                                )
-                              )
-                            }
-                            className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPostOpInstructions((prev) =>
-                                prev.map((g) =>
-                                  g.id === group.id
-                                    ? {
-                                        ...g,
-                                        instructions: g.instructions.filter((_, i) => i !== lIdx),
-                                      }
-                                    : g
-                                )
-                              )
-                            }
-                            className="mt-1 rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
-                            title="Delete instruction"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      ))}
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPostOpInstructions((prev) =>
-                            prev.map((g) =>
-                              g.id === group.id
-                                ? { ...g, instructions: [...g.instructions, ''] }
-                                : g
-                            )
-                          )
-                        }
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 hover:underline pt-1"
-                      >
-                        <Plus className="h-3 w-3" />
-                        Add Instruction Line
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Additional Advice & Follow-up */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-200/80">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Additional Post-Treatment Notes (Optional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={postTreatmentAdvice}
-                  onChange={(e) => setPostTreatmentAdvice(e.target.value)}
-                  placeholder="Optional summary notes..."
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Oral Hygiene Advice (Optional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={oralHygieneAdvice}
-                  onChange={(e) => setOralHygieneAdvice(e.target.value)}
-                  placeholder="e.g., Brush twice daily with soft bristles..."
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                />
-              </div>
-
+            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Follow-up Date
@@ -1852,7 +1336,7 @@ export function PrescriptionsView({
                   type="date"
                   value={followUpDate}
                   onChange={(e) => setFollowUpDate(e.target.value)}
-                  className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono"
+                  className="w-full min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-mono"
                 />
               </div>
 
@@ -1860,14 +1344,65 @@ export function PrescriptionsView({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Follow-up & Additional Advice
                 </label>
-                <input
-                  type="text"
-                  value={additionalAdvice}
-                  onChange={(e) => setAdditionalAdvice(e.target.value)}
-                  placeholder="e.g., Review in 7 days for suture removal / crown scan..."
-                  className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                />
+                <VoiceInputField value={additionalAdvice} onChangeValue={setAdditionalAdvice} label="Follow-up advice">
+                  {(ref) => (
+                    <input
+                      ref={ref}
+                      type="text"
+                      value={additionalAdvice}
+                      onChange={(e) => setAdditionalAdvice(e.target.value)}
+                      placeholder="e.g., Review in 7 days for suture removal / crown scan..."
+                      className="w-full min-h-[38px] rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-1.5 text-sm"
+                    />
+                  )}
+                </VoiceInputField>
               </div>
+              </div>
+
+              <details
+                open={Boolean(postTreatmentAdvice.trim() || oralHygieneAdvice.trim())}
+                className="group border-t border-slate-200/80 pt-2.5"
+              >
+                <summary className="cursor-pointer list-none inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline">
+                  <span>+ Additional Notes & Oral Hygiene Advice (Optional)</span>
+                </summary>
+                <div className="mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Additional Post-Treatment Notes (Optional)
+                    </label>
+                    <VoiceInputField value={postTreatmentAdvice} onChangeValue={setPostTreatmentAdvice} multiline label="Additional post-treatment notes">
+                      {(ref) => (
+                        <textarea
+                          ref={ref}
+                          rows={2}
+                          value={postTreatmentAdvice}
+                          onChange={(e) => setPostTreatmentAdvice(e.target.value)}
+                          placeholder="Optional summary notes..."
+                          className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-2 text-xs"
+                        />
+                      )}
+                    </VoiceInputField>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Oral Hygiene Advice (Optional)
+                    </label>
+                    <VoiceInputField value={oralHygieneAdvice} onChangeValue={setOralHygieneAdvice} multiline label="Oral hygiene advice">
+                      {(ref) => (
+                        <textarea
+                          ref={ref}
+                          rows={2}
+                          value={oralHygieneAdvice}
+                          onChange={(e) => setOralHygieneAdvice(e.target.value)}
+                          placeholder="e.g., Brush twice daily with soft bristles..."
+                          className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-2 text-xs"
+                        />
+                      )}
+                    </VoiceInputField>
+                  </div>
+                </div>
+              </details>
             </div>
           </div>
 
@@ -1972,14 +1507,46 @@ export function PrescriptionsView({
                 title={
                   !selectedPatient
                     ? 'Select a patient first'
-                    : selectedPatientPhoneValidation.error || 'Save and send PDF via WhatsApp'
+                    : selectedPatientPhoneValidation.error || 'Share prescription PDF via WhatsApp'
                 }
+                aria-label="Share prescription via WhatsApp"
                 onClick={() => savePrescriptionAndRun('whatsapp')}
-                className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg bg-[#16A34A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#15803D] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg bg-[#25D366] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1EBE5D] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <WhatsAppIcon className="h-3.5 w-3.5" />
-                <span>Send via WhatsApp</span>
+                <WhatsAppBrandIcon className="h-4 w-4" />
+                <span>WhatsApp</span>
               </button>
+              <EmailShareAction
+                size="md"
+                label="Email"
+                disabled={saving || !selectedPatient}
+                title={
+                  !selectedPatient
+                    ? 'Select a patient first'
+                    : 'Save and share prescription PDF via Email'
+                }
+                onClick={() => savePrescriptionAndRun('email')}
+              />
+              {onGenerateInvoice && (
+                <button
+                  type="button"
+                  disabled={saving || !patientId}
+                  title={!patientId ? 'Select a patient first' : 'Generate invoice from this prescription'}
+                  onClick={() =>
+                    onGenerateInvoice({
+                      patientId,
+                      appointmentId: appointmentId || undefined,
+                      prescriptionId:
+                        saveMode === 'edit' && editingSource ? editingSource.id : undefined,
+                      treatmentItems: cleanedTreatmentItemsForSave(),
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <CreditCard className="h-3.5 w-3.5" />
+                  <span>Generate Invoice</span>
+                </button>
+              )}
               <button
                 type="button"
                 disabled={saving}
@@ -2052,17 +1619,17 @@ export function PrescriptionsView({
                     {rx.treatmentItems.map((t) => (
                       <span
                         key={t.id}
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                          t.status === 'Done'
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                            : 'border-amber-200 bg-amber-50 text-amber-900'
-                        }`}
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${getTreatmentStatusBadgeClass(
+                          t.status
+                        )}`}
                       >
                         <span>{t.treatmentName}</span>
                         {t.toothNumbers?.length > 0 && (
                           <span className="font-mono font-bold">#{t.toothNumbers.join(',')}</span>
                         )}
-                        <span className="text-[10px] uppercase">({t.status})</span>
+                        <span className="text-[10px] uppercase">
+                          ({normalizeTreatmentStatus(t.status)})
+                        </span>
                       </span>
                     ))}
                     {typeof rx.totalTreatmentCharges === 'number' && rx.totalTreatmentCharges > 0 && (
@@ -2095,22 +1662,68 @@ export function PrescriptionsView({
                   const pPhone = resolvePatientPhone(rx);
                   const valid = validatePatientWhatsAppPhone(pPhone);
                   return (
-                    <button
-                      type="button"
-                      disabled={!valid.valid}
-                      title={
-                        valid.valid
-                          ? `Send prescription PDF via WhatsApp to ${valid.e164}`
-                          : valid.error || 'Patient phone number required'
-                      }
-                      onClick={() => setShareRx({ ...rx, patientPhone: pPhone })}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#15803D] disabled:bg-slate-100 disabled:text-slate-400 disabled:border disabled:border-slate-200 disabled:cursor-not-allowed"
-                    >
-                      <WhatsAppIcon className="h-3.5 w-3.5" />
-                      <span>{valid.valid ? 'Send via WhatsApp' : 'No Patient Phone'}</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={!valid.valid}
+                        title={
+                          valid.valid
+                            ? `Share prescription PDF via WhatsApp (${valid.e164})`
+                            : valid.error || 'Patient phone number required'
+                        }
+                        aria-label={
+                          valid.valid
+                            ? `Share prescription via WhatsApp (${valid.e164})`
+                            : 'WhatsApp unavailable: patient phone required'
+                        }
+                        onClick={() => setShareRx({ ...rx, patientPhone: pPhone })}
+                        className="inline-flex items-center justify-center h-9 w-9 min-h-[38px] min-w-[38px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg bg-[#25D366] text-white hover:bg-[#1EBE5D] disabled:bg-slate-100 disabled:text-slate-300 disabled:border disabled:border-slate-200 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <WhatsAppBrandIcon className="h-4 w-4" />
+                      </button>
+                      <EmailShareAction
+                        iconOnly
+                        title="Send prescription by Email (downloads PDF & opens Gmail)"
+                        onClick={() => {
+                          const subject = buildPrescriptionEmailSubject(dataset.settings);
+                          const body = buildPrescriptionEmailBody({
+                            clinic: dataset.settings,
+                            patientName: rx.patientName,
+                            prescriptionDate: rx.prescriptionDate,
+                            doctorName: rx.doctorName || dataset.settings.ownerName,
+                          });
+                          const gmailUrl = buildGmailComposeUrl({
+                            to: resolvePatientEmail(rx),
+                            subject,
+                            body,
+                          });
+                          const opened = openGmailComposeTab(gmailUrl);
+                          setShareEmailRx({
+                            rx,
+                            gmailOpenState: opened ? 'opened' : 'blocked',
+                          });
+                        }}
+                      />
+                    </>
                   );
                 })()}
+                {onGenerateInvoice && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onGenerateInvoice({
+                        patientId: rx.patientId,
+                        appointmentId: rx.appointmentId || undefined,
+                        prescriptionId: rx.id,
+                        treatmentItems: rx.treatmentItems || [],
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    <span>Generate Invoice</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -2203,30 +1816,81 @@ export function PrescriptionsView({
                   const pPhone = resolvePatientPhone(previewRx);
                   const valid = validatePatientWhatsAppPhone(pPhone);
                   return (
-                    <button
-                      type="button"
-                      disabled={isUnsavedDraft || !valid.valid}
-                      title={
-                        isUnsavedDraft
-                          ? 'Save the prescription first before sending via WhatsApp'
-                          : valid.valid
-                            ? `Send PDF to ${valid.e164}`
-                            : valid.error || 'Patient phone number required'
-                      }
-                      onClick={() => setShareRx({ ...previewRx, patientPhone: pPhone })}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-[#16A34A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#15803D] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed"
-                    >
-                      <WhatsAppIcon className="h-3.5 w-3.5" />
-                      <span>
-                        {isUnsavedDraft
-                          ? 'Save to Share'
-                          : valid.valid
-                            ? 'Send via WhatsApp'
-                            : 'Patient Phone Required'}
-                      </span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={isUnsavedDraft || !valid.valid}
+                        title={
+                          isUnsavedDraft
+                            ? 'Save the prescription first before sharing via WhatsApp'
+                            : valid.valid
+                              ? `Share prescription PDF via WhatsApp (${valid.e164})`
+                              : valid.error || 'Patient phone number required'
+                        }
+                        aria-label="Share prescription via WhatsApp"
+                        onClick={() => setShareRx({ ...previewRx, patientPhone: pPhone })}
+                        className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1EBE5D] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed"
+                      >
+                        <WhatsAppBrandIcon className="h-4 w-4" />
+                        <span>
+                          {isUnsavedDraft
+                            ? 'Save to Share'
+                            : valid.valid
+                              ? 'WhatsApp'
+                              : 'No Phone'}
+                        </span>
+                      </button>
+                      <EmailShareAction
+                        label="Email"
+                        disabled={isUnsavedDraft}
+                        title={
+                          isUnsavedDraft
+                            ? 'Save the prescription first before sharing via Email'
+                            : 'Send prescription by Email (downloads PDF & opens Gmail)'
+                        }
+                        onClick={() => {
+                          const subject = buildPrescriptionEmailSubject(dataset.settings);
+                          const body = buildPrescriptionEmailBody({
+                            clinic: dataset.settings,
+                            patientName: previewRx.patientName,
+                            prescriptionDate: previewRx.prescriptionDate,
+                            doctorName: previewRx.doctorName || dataset.settings.ownerName,
+                          });
+                          const gmailUrl = buildGmailComposeUrl({
+                            to: resolvePatientEmail(previewRx),
+                            subject,
+                            body,
+                          });
+                          const opened = openGmailComposeTab(gmailUrl);
+                          setShareEmailRx({
+                            rx: previewRx,
+                            gmailOpenState: opened ? 'opened' : 'blocked',
+                          });
+                        }}
+                      />
+                    </>
                   );
                 })()}
+                {onGenerateInvoice && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = previewRx;
+                      setPreviewRx(null);
+                      onGenerateInvoice({
+                        patientId: target.patientId,
+                        appointmentId: target.appointmentId || undefined,
+                        prescriptionId:
+                          target.id !== 'DRAFT-PREVIEW' ? target.id : undefined,
+                        treatmentItems: target.treatmentItems || [],
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    <span>Generate Invoice</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -2384,57 +2048,114 @@ export function PrescriptionsView({
                         )}
                     </div>
 
-                    {Array.isArray(previewRx.treatmentItems) && previewRx.treatmentItems.length > 0 ? (
-                      <div className="overflow-x-auto border border-slate-200 rounded-lg">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead className="bg-teal-50/70 text-teal-900 border-b border-teal-200">
-                            <tr>
-                              <th className="py-2 px-2.5">#</th>
-                              <th className="py-2 px-2.5">Procedure & Description</th>
-                              <th className="py-2 px-2.5">Tooth No.</th>
-                              <th className="py-2 px-2.5">Charges</th>
-                              <th className="py-2 px-2.5">Status</th>
-                              <th className="py-2 px-2.5">Notes</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-200">
-                            {previewRx.treatmentItems.map((item, idx) => (
-                              <tr key={item.id || idx}>
-                                <td className="py-2 px-2.5 font-mono text-slate-500">{idx + 1}</td>
-                                <td className="py-2 px-2.5">
-                                  <p className="font-semibold text-slate-900">{item.treatmentName}</p>
-                                  {item.description && (
-                                    <p className="text-slate-600 mt-0.5">{item.description}</p>
-                                  )}
-                                </td>
-                                <td className="py-2 px-2.5 font-mono font-semibold text-teal-900">
-                                  {item.toothNumbers?.length > 0 ? item.toothNumbers.join(', ') : '—'}
-                                </td>
-                                <td className="py-2 px-2.5 font-mono font-semibold text-slate-900 tabular-nums">
-                                  {formatCurrency(Number(item.charges) || 0, currency)}
-                                </td>
-                                <td className="py-2 px-2.5">
-                                  <span
-                                    className={`inline-block rounded px-2 py-0.5 text-[11px] font-bold ${
-                                      item.status === 'Done'
-                                        ? 'bg-emerald-100 text-emerald-800'
-                                        : 'bg-amber-100 text-amber-800'
-                                    }`}
-                                  >
-                                    {item.status || 'Advised'}
-                                  </span>
-                                </td>
-                                <td className="py-2 px-2.5 text-slate-600">{item.notes || '—'}</td>
+                    {Array.isArray(previewRx.treatmentItems) && previewRx.treatmentItems.length > 0 ? (() => {
+                      const hasAnyTeeth = previewRx.treatmentItems.some(
+                        (t) => Array.isArray(t.toothNumbers) && t.toothNumbers.length > 0
+                      );
+                      const hasAnyNotes = previewRx.treatmentItems.some(
+                        (t) => typeof t.notes === 'string' && t.notes.trim().length > 0
+                      );
+                      return (
+                        <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead className="bg-teal-50/70 text-teal-900 border-b border-teal-200">
+                              <tr>
+                                <th className="py-2 px-2.5">Treatment / Procedure</th>
+                                {hasAnyTeeth && (
+                                  <th className="py-2 px-2.5 whitespace-nowrap">Tooth Number (FDI)</th>
+                                )}
+                                <th className="py-2 px-2.5 whitespace-nowrap">Charges</th>
+                                <th className="py-2 px-2.5 whitespace-nowrap">Status</th>
+                                {hasAnyNotes && <th className="py-2 px-2.5">Additional Notes</th>}
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
+                            </thead>
+                            <tbody className="divide-y divide-slate-200">
+                              {previewRx.treatmentItems.map((item, idx) => (
+                                <tr key={item.id || idx}>
+                                  <td className="py-2 px-2.5">
+                                    <p className="font-semibold text-slate-900">{item.treatmentName}</p>
+                                    {item.description?.trim() && (
+                                      <p className="text-slate-600 mt-0.5">{item.description.trim()}</p>
+                                    )}
+                                  </td>
+                                  {hasAnyTeeth && (
+                                    <td className="py-2 px-2.5 font-mono font-semibold text-teal-900 whitespace-nowrap">
+                                      {item.toothNumbers?.length > 0
+                                        ? item.toothNumbers.join(', ')
+                                        : ''}
+                                    </td>
+                                  )}
+                                  <td className="py-2 px-2.5 font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                                    {formatCurrency(Number(item.charges) || 0, currency)}
+                                  </td>
+                                  <td className="py-2 px-2.5 whitespace-nowrap">
+                                    <span
+                                      className={`inline-block rounded px-2 py-0.5 text-[11px] font-bold ${getTreatmentPreviewBadgeClass(
+                                        item.status
+                                      )}`}
+                                    >
+                                      {normalizeTreatmentStatus(item.status)}
+                                    </span>
+                                  </td>
+                                  {hasAnyNotes && (
+                                    <td className="py-2 px-2.5 text-slate-600">
+                                      {item.notes?.trim() || ''}
+                                    </td>
+                                  )}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      );
+                    })() : (
                       <div className="rounded-lg border border-slate-200 p-3 text-xs text-slate-800">
                         {previewRx.treatmentPlan}
                       </div>
                     )}
+
+                    {/* Inline Visits & Payments Tracking (screen-only, never clutters printed A4 Rx) */}
+                    {previewRx.id !== 'DRAFT-PREVIEW' &&
+                      onUpdateTreatment &&
+                      onRecordTreatmentPayment &&
+                      (() => {
+                        const dash = buildPaymentsDashboard(dataset, getTodayISO());
+                        const linkedEntries = dash.treatmentLedgers.filter(
+                          (l) =>
+                            l.treatment.patientId === previewRx.patientId &&
+                            (l.treatment.prescriptionId === previewRx.id ||
+                              (previewRx.treatmentItems || []).some(
+                                (it) => it.treatmentId && it.treatmentId === l.treatment.id
+                              ))
+                        );
+                        if (linkedEntries.length === 0) return null;
+                        return (
+                          <div className="no-print pt-3 space-y-2.5 border-t border-dashed border-slate-200">
+                            <p className="text-[11px] font-bold uppercase tracking-wide text-teal-800">
+                              Visits & Payment Tracking ({linkedEntries.length})
+                            </p>
+                            {linkedEntries.map((entry) => (
+                              <TreatmentCard
+                                key={entry.treatment.id}
+                                entry={entry}
+                                settings={dataset.settings}
+                                onUpdateTreatment={onUpdateTreatment}
+                                onRecordTreatmentPayment={onRecordTreatmentPayment}
+                                onGenerateInvoice={
+                                  onGenerateInvoice
+                                    ? (pid, aid) =>
+                                        onGenerateInvoice({
+                                          patientId: pid,
+                                          appointmentId: aid,
+                                          prescriptionId: previewRx.id,
+                                        })
+                                    : undefined
+                                }
+                              />
+                            ))}
+                          </div>
+                        );
+                      })()}
                   </div>
                 )}
 
@@ -2455,7 +2176,7 @@ export function PrescriptionsView({
                             <th className="py-2 px-2.5">Frequency</th>
                             <th className="py-2 px-2.5">Duration</th>
                             <th className="py-2 px-2.5">Qty</th>
-                            <th className="py-2 px-2.5">Instructions</th>
+                            <th className="py-2 px-2.5">Food / Instructions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200">
@@ -2467,7 +2188,7 @@ export function PrescriptionsView({
                               </td>
                               <td className="py-2 px-2.5">{m.dosage || '—'}</td>
                               <td className="py-2 px-2.5">{m.route || 'Oral'}</td>
-                              <td className="py-2 px-2.5 font-mono">{m.frequency || '—'}</td>
+                              <td className="py-2 px-2.5 font-medium text-slate-800">{m.frequency || '—'}</td>
                               <td className="py-2 px-2.5">{m.duration || '—'}</td>
                               <td className="py-2 px-2.5 font-mono">{m.quantity || '—'}</td>
                               <td className="py-2 px-2.5 text-slate-600">{m.instructions || '—'}</td>
@@ -2479,33 +2200,57 @@ export function PrescriptionsView({
                   )}
                 </div>
 
-                {/* 10. Post-Operative Instructions / Patient Advice (Grouped Approved Instructions) */}
+                {/* 10. POST-OPERATIVE INSTRUCTIONS (Grouped Approved & Included Instructions) */}
                 {((Array.isArray(previewRx.postOpInstructions) &&
                   previewRx.postOpInstructions.some(
-                    (g) => g.approved && g.instructions?.length > 0
+                    (g) =>
+                      g.approved &&
+                      !g.excludedFromPrescription &&
+                      g.instructions?.some((s) => s.trim().length > 0)
                   )) ||
                   Boolean(previewRx.postTreatmentAdvice?.trim()) ||
                   Boolean(previewRx.oralHygieneAdvice?.trim())) && (
-                  <div className="space-y-2.5 text-xs border-t border-slate-100 pt-3">
-                    <p className="text-sm font-bold text-slate-900">
-                      Post-Operative Instructions / Patient Advice
+                  <div className="space-y-3 text-xs border-t border-slate-200 pt-4">
+                    <p className="text-sm font-bold tracking-wide text-slate-900 border-b-2 border-teal-600 inline-block pb-0.5">
+                      POST-OPERATIVE INSTRUCTIONS
                     </p>
                     {Array.isArray(previewRx.postOpInstructions) &&
                       previewRx.postOpInstructions
-                        .filter((g) => g.approved && g.instructions?.length > 0)
+                        .filter(
+                          (g) =>
+                            g.approved &&
+                            !g.excludedFromPrescription &&
+                            g.instructions?.some((s) => s.trim().length > 0)
+                        )
                         .map((group) => (
                           <div
                             key={group.id}
-                            className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-1"
+                            className="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5 space-y-2"
                           >
-                            <p className="font-bold text-teal-800">
+                            <p className="text-[13px] font-bold text-teal-900">
                               {group.treatmentLabel || group.category}
                             </p>
-                            <ul className="list-disc pl-5 space-y-0.5 text-slate-700">
-                              {group.instructions.map((instr, idx) => (
-                                <li key={idx}>{instr}</li>
-                              ))}
-                            </ul>
+                            <ol className="list-decimal pl-5 space-y-1.5 text-slate-700 leading-relaxed">
+                              {group.instructions
+                                .filter((s) => s && s.trim().length > 0)
+                                .map((rawInstr, idx) => {
+                                  const parsed = parsePostOpInstructionString(rawInstr);
+                                  return (
+                                    <li key={idx} className="print-avoid-break pl-0.5">
+                                      {parsed.heading ? (
+                                        <>
+                                          <strong className="text-slate-900">
+                                            {parsed.heading}:{' '}
+                                          </strong>
+                                          {parsed.text}
+                                        </>
+                                      ) : (
+                                        parsed.text
+                                      )}
+                                    </li>
+                                  );
+                                })}
+                            </ol>
                           </div>
                         ))}
                     {previewRx.postTreatmentAdvice && (
@@ -2595,10 +2340,42 @@ export function PrescriptionsView({
             patientName: shareRx.patientName,
             prescriptionDate: shareRx.prescriptionDate,
             doctorName: shareRx.doctorName || dataset.settings.ownerName,
+            postOpInstructions: shareRx.postOpInstructions,
+            includePostOp:
+              !shareRx.postOpInstructions?.length ||
+              shareRx.postOpInstructions.some((g) => !g.excludedFromPrescription),
           })}
           spreadsheetId={dataset.settings.spreadsheetId}
           generatePdfFile={() =>
             loadPdfGenerator().then((m) => m.buildPrescriptionPdfFile(shareRx, dataset.settings))
+          }
+        />
+      )}
+      {/* Email Prescription PDF Sharing Modal */}
+      {shareEmailRx && (
+        <EmailPdfShareModal
+          open={Boolean(shareEmailRx)}
+          onClose={() => setShareEmailRx(null)}
+          documentKind="prescription"
+          documentId={shareEmailRx.rx.id}
+          documentLabel={`Prescription ${shareEmailRx.rx.id} (v${shareEmailRx.rx.version || 1})`}
+          patientId={shareEmailRx.rx.patientId}
+          patientName={shareEmailRx.rx.patientName}
+          patientEmail={resolvePatientEmail(shareEmailRx.rx)}
+          defaultSubject={buildPrescriptionEmailSubject(dataset.settings)}
+          defaultMessage={buildPrescriptionEmailBody({
+            clinic: dataset.settings,
+            patientName: shareEmailRx.rx.patientName,
+            prescriptionDate: shareEmailRx.rx.prescriptionDate,
+            doctorName: shareEmailRx.rx.doctorName || dataset.settings.ownerName,
+          })}
+          spreadsheetId={dataset.settings.spreadsheetId}
+          autoDownloadOnOpen
+          initialGmailOpenState={shareEmailRx.gmailOpenState}
+          generatePdfFile={() =>
+            loadPdfGenerator().then((m) =>
+              m.buildPrescriptionPdfFile(shareEmailRx.rx, dataset.settings)
+            )
           }
         />
       )}
