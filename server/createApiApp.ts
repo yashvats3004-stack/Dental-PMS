@@ -105,9 +105,9 @@ export function evaluateWorkspaceScopes(scopes: string[]): {
   hasDriveAccess: boolean;
   hasSheetsAccess: boolean;
 } {
-  const hasDriveAccess =
-    scopes.includes('https://www.googleapis.com/auth/drive.file') ||
-    scopes.includes('https://www.googleapis.com/auth/drive');
+  // Strictly allow only the non-sensitive per-file scope (drive.file).
+  // Broad Drive and Sheets scopes are neither requested nor accepted.
+  const hasDriveAccess = scopes.includes('https://www.googleapis.com/auth/drive.file');
   // Google Sheets API v4 operates natively on app-created and Picker-selected spreadsheets
   // under the non-sensitive drive.file scope — no broad spreadsheets scope is requested or required.
   return {
