@@ -88,26 +88,26 @@ export function normalizeTreatmentStatus(raw?: string): PrescriptionTreatmentSta
 function getTreatmentStatusBadgeClass(status?: string): string {
   switch (normalizeTreatmentStatus(status)) {
     case 'Done':
-      return 'border-[#42B883]/30 bg-[#42B883]/12 text-[#7ED9B0]';
+      return 'border-[#247A63]/30 bg-[#247A63]/12 text-[#1D6350]';
     case 'In Progress':
-      return 'border-[#38A8A0]/30 bg-[#38A8A0]/12 text-[#7CE0D8]';
+      return 'border-[#2A7D75]/30 bg-[#2A7D75]/12 text-[#1D665F]';
     case 'Started':
-      return 'border-[#D6B46A]/30 bg-[#D6B46A]/10 text-[#E8CC8D]';
+      return 'border-[#C6A46A]/30 bg-[#E8D6B3]/40 text-[#8F6F36]';
     default:
-      return 'border-[#E6AE52]/30 bg-[#E6AE52]/12 text-[#F5D391]';
+      return 'border-[#B98742]/30 bg-[#B98742]/12 text-[#8C6328]';
   }
 }
 
 function getTreatmentPreviewBadgeClass(status?: string): string {
   switch (normalizeTreatmentStatus(status)) {
     case 'Done':
-      return 'bg-[#42B883]/18 text-[#7ED9B0]';
+      return 'bg-[#247A63]/18 text-[#1D6350]';
     case 'In Progress':
-      return 'bg-[#38A8A0]/18 text-[#7CE0D8]';
+      return 'bg-[#2A7D75]/18 text-[#1D665F]';
     case 'Started':
-      return 'bg-[#D6B46A]/16 text-[#E8CC8D]';
+      return 'bg-[#E8D6B3]/40 text-[#8F6F36]';
     default:
-      return 'bg-[#E6AE52]/18 text-[#F5D391]';
+      return 'bg-[#B98742]/18 text-[#8C6328]';
   }
 }
 
@@ -797,19 +797,19 @@ export function PrescriptionsView({
       {/* Header Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#778190]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#68747C]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search prescriptions by patient, Rx ID, diagnosis, or medicine..."
-            className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] pl-9 pr-3 py-2 text-sm"
+            className="w-full min-h-[42px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-9 pr-3 py-2 text-sm"
           />
         </div>
         <button
           type="button"
           onClick={() => (showEditor ? setShowEditor(false) : startFreshEditor())}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[42px] rounded-lg bg-[#D6B46A] px-4 py-2 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A] whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[42px] rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-4 py-2 text-sm font-semibold text-[#FFFEFB] hover:bg-[#203D50] whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
           <span>{showEditor ? 'Close Editor' : 'New Prescription'}</span>
@@ -820,32 +820,32 @@ export function PrescriptionsView({
       {showEditor && (
         <form
           onSubmit={handleSaveSubmit}
-          className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 sm:p-6 space-y-6"
+          className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-5 sm:p-6 space-y-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE4] pb-3">
             <div>
-              <h2 className="text-base font-bold text-[#F5F5F2]">
+              <h2 className="text-base font-bold text-[#172B3A]">
                 {saveMode === 'edit' && editingSource
                   ? `Edit Prescription ${editingSource.id}`
                   : saveMode === 'version' && editingSource
                     ? `Create Version v${(editingSource.version || 1) + 1} (from ${editingSource.id})`
                     : 'Generate Clinical Prescription'}
               </h2>
-              <p className="text-xs text-[#8E96A4] mt-0.5">
+              <p className="text-xs text-[#68747C] mt-0.5">
                 All clinical fields are editable and saved directly to your Google Sheet.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowEditor(false)}
-              className="rounded-lg p-1.5 text-[#778190] hover:bg-[#1D242C]"
+              className="rounded-lg p-1.5 text-[#68747C] hover:bg-[#F4F0E7]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
           {error && (
-            <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-4 py-3 text-xs text-[#F3A5A5]">
+            <div className="rounded-lg border border-[#B94D4D]/30 bg-[#B94D4D]/12 px-4 py-3 text-xs text-[#9B3A3A]">
               {error}
             </div>
           )}
@@ -853,15 +853,15 @@ export function PrescriptionsView({
           {/* Patient & Appointment Selection */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
-                Patient <span className="text-[#E36B6B]">*</span>
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
+                Patient <span className="text-[#B94D4D]">*</span>
               </label>
               <select
                 required
                 value={patientId}
                 onChange={(e) => handleSelectPatient(e.target.value)}
                 disabled={saveMode === 'edit'}
-                className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm disabled:bg-[#12161B]"
+                className="w-full min-h-[42px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-2 text-sm disabled:bg-[#EFECE4]"
               >
                 <option value="">Select patient...</option>
                 {dataset.patients.map((p) => (
@@ -873,13 +873,13 @@ export function PrescriptionsView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Linked Appointment (optional)
               </label>
               <select
                 value={appointmentId}
                 onChange={(e) => handleSelectAppointment(e.target.value)}
-                className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm"
+                className="w-full min-h-[42px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-2 text-sm"
               >
                 <option value="">No linked appointment</option>
                 {patientAppointments.map((a) => (
@@ -891,7 +891,7 @@ export function PrescriptionsView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Prescription Date
               </label>
               <input
@@ -899,17 +899,17 @@ export function PrescriptionsView({
                 required
                 value={prescriptionDate}
                 onChange={(e) => setPrescriptionDate(e.target.value)}
-                className="w-full min-h-[42px] rounded-lg border border-white/14 px-3 py-2 text-sm font-mono"
+                className="w-full min-h-[42px] rounded-lg border border-[#DDD5C7] px-3 py-2 text-sm font-mono"
               />
             </div>
           </div>
 
           {/* 1. Clinical Details (Separated Sections at Top) */}
-          <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#12161B] p-4">
+          <div className="space-y-3 rounded-xl border border-[#E5DFD3] bg-[#EFECE4] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-[#F5F5F2]">Clinical Details</h3>
-                <p className="text-xs text-[#8E96A4]">
+                <h3 className="text-sm font-bold text-[#172B3A]">Clinical Details</h3>
+                <p className="text-xs text-[#68747C]">
                   Separated, editable clinical assessment fields shown at the top of the prescription.
                 </p>
               </div>
@@ -918,7 +918,7 @@ export function PrescriptionsView({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                   Chief Complaint
                 </label>
                 <VoiceInputField value={chiefComplaint} onChangeValue={setChiefComplaint} multiline label="Chief complaint">
@@ -929,14 +929,14 @@ export function PrescriptionsView({
                       value={chiefComplaint}
                       onChange={(e) => setChiefComplaint(e.target.value)}
                       placeholder="Patient's presenting complaint (e.g., severe pain in lower left back tooth for 3 days)..."
-                      className="w-full rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-2 text-sm"
                     />
                   )}
                 </VoiceInputField>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                   Clinical Findings
                 </label>
                 <VoiceInputField value={clinicalFindings} onChangeValue={setClinicalFindings} multiline label="Clinical findings">
@@ -947,14 +947,14 @@ export function PrescriptionsView({
                       value={clinicalFindings}
                       onChange={(e) => setClinicalFindings(e.target.value)}
                       placeholder="Intraoral examination findings, percussion/vitality tests, radiograph observations..."
-                      className="w-full rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-2 text-sm"
                     />
                   )}
                 </VoiceInputField>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                   Diagnosis
                 </label>
                 <VoiceInputField value={diagnosis} onChangeValue={setDiagnosis} multiline label="Diagnosis">
@@ -965,14 +965,14 @@ export function PrescriptionsView({
                       value={diagnosis}
                       onChange={(e) => setDiagnosis(e.target.value)}
                       placeholder="Working / final clinical diagnosis..."
-                      className="w-full rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-2 text-sm"
                     />
                   )}
                 </VoiceInputField>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                   Relevant Medical History
                 </label>
                 <VoiceInputField value={medicalHistory} onChangeValue={setMedicalHistory} multiline label="Medical history">
@@ -983,14 +983,14 @@ export function PrescriptionsView({
                       value={medicalHistory}
                       onChange={(e) => setMedicalHistory(e.target.value)}
                       placeholder="e.g., Diabetes, Hypertension, Anticoagulants, Pregnancy..."
-                      className="w-full rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-2 text-sm"
                     />
                   )}
                 </VoiceInputField>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                   Known Drug Allergies
                 </label>
                 <VoiceInputField value={knownAllergies} onChangeValue={setKnownAllergies} label="Known drug allergies">
@@ -1001,14 +1001,14 @@ export function PrescriptionsView({
                       value={knownAllergies}
                       onChange={(e) => setKnownAllergies(e.target.value)}
                       placeholder="e.g., Penicillin, Sulfa, NSAIDs (or None reported)"
-                      className="w-full min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-1.5 text-sm"
+                      className="w-full min-h-[40px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-1.5 text-sm"
                     />
                   )}
                 </VoiceInputField>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                   Investigation / X-ray Advice
                 </label>
                 <VoiceInputField value={investigationAdvice} onChangeValue={setInvestigationAdvice} label="Investigation advice">
@@ -1019,7 +1019,7 @@ export function PrescriptionsView({
                       value={investigationAdvice}
                       onChange={(e) => setInvestigationAdvice(e.target.value)}
                       placeholder="e.g., IOPA #36, OPG, CBCT..."
-                      className="w-full min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-1.5 text-sm"
+                      className="w-full min-h-[40px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-1.5 text-sm"
                     />
                   )}
                 </VoiceInputField>
@@ -1028,15 +1028,15 @@ export function PrescriptionsView({
           </div>
 
           {/* 2. Detailed Dental Treatment Plan / Procedures (Tooth-Wise Billing & Status) */}
-          <div className="space-y-3.5 rounded-xl border border-[#D6B46A]/30 bg-[#D6B46A]/10/25 p-4">
+          <div className="space-y-3.5 rounded-xl border border-[#C6A46A]/30 bg-[#E8D6B3]/25 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-2">
-                <Stethoscope className="h-4 w-4 text-[#D6B46A] shrink-0 mt-0.5" />
+                <Stethoscope className="h-4 w-4 text-[#9B7B42] shrink-0 mt-0.5" />
                 <div>
-                  <h3 className="text-sm font-bold text-[#F5F5F2]">
+                  <h3 className="text-sm font-bold text-[#172B3A]">
                     Treatment Plan / Procedures
                   </h3>
-                  <p className="text-xs text-[#A6ADB7]">
+                  <p className="text-xs text-[#68747C]">
                     Add one or more treatments with FDI teeth, charges, and status (Advised / Started / In Progress / Done).
                     Advised treatments do not create payment dues until started.
                   </p>
@@ -1047,7 +1047,7 @@ export function PrescriptionsView({
                 onClick={() =>
                   setTreatmentItems((prev) => [...prev, createEmptyTreatmentItem()])
                 }
-                className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg bg-[#D6B46A] px-3.5 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A] whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[38px] rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-3.5 py-1.5 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50] whitespace-nowrap"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add Treatment</span>
@@ -1066,17 +1066,17 @@ export function PrescriptionsView({
               {treatmentItems.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-white/[0.08] bg-[#171C22] p-3.5 sm:p-4 space-y-3 shadow-2xs"
+                  className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-3.5 sm:p-4 space-y-3 shadow-2xs"
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2">
-                    <span className="font-mono text-xs font-bold text-[#E8CC8D]">
+                  <div className="flex items-center justify-between gap-2 border-b border-[#EFECE4] pb-2">
+                    <span className="font-mono text-xs font-bold text-[#8F6F36]">
                       Treatment {idx + 1}
                     </span>
                     {treatmentItems.length > 1 && (
                       <button
                         type="button"
                         onClick={() => handleRemoveTreatmentRow(item.id)}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#E36B6B] hover:bg-[#E36B6B]/12"
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#B94D4D] hover:bg-[#B94D4D]/12"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Remove
@@ -1087,7 +1087,7 @@ export function PrescriptionsView({
                   {/* TOP ROW: Treatment / Procedure | Tooth Number (FDI) | Treatment Charges | Treatment Status */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-start">
                     <div className="sm:col-span-2 lg:col-span-5 min-w-0">
-                      <label className="block text-[11px] font-semibold text-[#A6ADB7] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#68747C] mb-1">
                         Treatment / Procedure
                       </label>
                       <VoiceInputField
@@ -1103,7 +1103,7 @@ export function PrescriptionsView({
                             value={item.treatmentName}
                             onChange={(e) => handleSelectTreatmentOption(item.id, e.target.value)}
                             placeholder="Search Treatment Master or type procedure..."
-                            className="w-full min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-1.5 text-sm font-medium"
+                            className="w-full min-h-[40px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-1.5 text-sm font-medium"
                           />
                         )}
                       </VoiceInputField>
@@ -1120,7 +1120,7 @@ export function PrescriptionsView({
                             key={quick}
                             type="button"
                             onClick={() => handleSelectTreatmentOption(item.id, quick)}
-                            className="rounded border border-white/[0.08] bg-[#12161B] px-1.5 py-0.5 text-[10px] font-medium text-[#C7CDD6] hover:border-[#D6B46A]/45 hover:bg-[#D6B46A]/10"
+                            className="rounded border border-[#E5DFD3] bg-[#EFECE4] px-1.5 py-0.5 text-[10px] font-medium text-[#3C4D58] hover:border-[#C6A46A]/45 hover:bg-[#E8D6B3]/65"
                           >
                             {quick}
                           </button>
@@ -1129,7 +1129,7 @@ export function PrescriptionsView({
                     </div>
 
                     <div className="lg:col-span-3 min-w-0">
-                      <label className="block text-[11px] font-semibold text-[#A6ADB7] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#68747C] mb-1">
                         Tooth Number (FDI)
                       </label>
                       <FdiToothSelector
@@ -1141,7 +1141,7 @@ export function PrescriptionsView({
                     </div>
 
                     <div className="lg:col-span-2 min-w-0">
-                      <label className="block text-[11px] font-semibold text-[#A6ADB7] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#68747C] mb-1">
                         Treatment Charges ({currency})
                       </label>
                       <input
@@ -1154,12 +1154,12 @@ export function PrescriptionsView({
                             charges: Math.max(0, Number(e.target.value) || 0),
                           })
                         }
-                        className="w-full min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-sm font-mono font-semibold"
+                        className="w-full min-h-[40px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-1.5 text-sm font-mono font-semibold"
                       />
                     </div>
 
                     <div className="sm:col-span-2 lg:col-span-2 min-w-0">
-                      <label className="block text-[11px] font-semibold text-[#A6ADB7] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#68747C] mb-1">
                         Treatment Status
                       </label>
                       <select
@@ -1177,7 +1177,7 @@ export function PrescriptionsView({
                           <option
                             key={statusOpt}
                             value={statusOpt}
-                            className="bg-[#171C22] text-[#F5F5F2] font-medium"
+                            className="bg-[#FFFEFB] text-[#172B3A] font-medium"
                           >
                             {statusOpt}
                           </option>
@@ -1190,7 +1190,7 @@ export function PrescriptionsView({
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <label className="text-[11px] font-semibold text-[#A6ADB7]">
+                        <label className="text-[11px] font-semibold text-[#68747C]">
                           Treatment Description
                         </label>
                         {customDescIds[item.id] && (
@@ -1205,7 +1205,7 @@ export function PrescriptionsView({
                                 ),
                               });
                             }}
-                            className="text-[10px] font-semibold text-[#D6B46A] hover:underline whitespace-nowrap"
+                            className="text-[10px] font-semibold text-[#9B7B42] hover:underline whitespace-nowrap"
                           >
                             Reset Auto-Sentence
                           </button>
@@ -1236,14 +1236,14 @@ export function PrescriptionsView({
                               )
                             }
                             placeholder="e.g., Root Canal Treatment with respect to tooth 36."
-                            className="w-full rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-2 text-sm resize-y"
+                            className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-2 text-sm resize-y"
                           />
                         )}
                       </VoiceInputField>
                     </div>
 
                     <div className="min-w-0">
-                      <label className="block text-[11px] font-semibold text-[#A6ADB7] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#68747C] mb-1">
                         Additional Notes
                       </label>
                       <VoiceInputField
@@ -1259,7 +1259,7 @@ export function PrescriptionsView({
                             value={item.notes}
                             onChange={(e) => updateTreatmentRow(item.id, { notes: e.target.value })}
                             placeholder="Clinical observations, advice, or procedure-related notes..."
-                            className="w-full rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-2 text-sm resize-y"
+                            className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-2 text-sm resize-y"
                           />
                         )}
                       </VoiceInputField>
@@ -1270,15 +1270,15 @@ export function PrescriptionsView({
             </div>
 
             {/* Live Total Treatment Charges Summary */}
-            <div className="rounded-lg border border-[#D6B46A]/30 bg-[#171C22] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-lg border border-[#C6A46A]/30 bg-[#FFFEFB] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 text-xs">
-                <span className="font-semibold text-[#C7CDD6]">
+                <span className="font-semibold text-[#3C4D58]">
                   Procedures:{' '}
-                  <strong className="text-[#F5F5F2]">
+                  <strong className="text-[#172B3A]">
                     {treatmentItems.filter((t) => t.treatmentName.trim()).length}
                   </strong>
                 </span>
-                <span className="text-[#E6AE52] font-medium">
+                <span className="text-[#B98742] font-medium">
                   Advised:{' '}
                   {
                     treatmentItems.filter(
@@ -1286,7 +1286,7 @@ export function PrescriptionsView({
                     ).length
                   }
                 </span>
-                <span className="text-[#D6B46A] font-medium">
+                <span className="text-[#9B7B42] font-medium">
                   Started:{' '}
                   {
                     treatmentItems.filter(
@@ -1294,7 +1294,7 @@ export function PrescriptionsView({
                     ).length
                   }
                 </span>
-                <span className="text-[#38A8A0] font-medium">
+                <span className="text-[#2A7D75] font-medium">
                   In Progress:{' '}
                   {
                     treatmentItems.filter(
@@ -1303,7 +1303,7 @@ export function PrescriptionsView({
                     ).length
                   }
                 </span>
-                <span className="text-[#42B883] font-medium">
+                <span className="text-[#247A63] font-medium">
                   Done:{' '}
                   {
                     treatmentItems.filter(
@@ -1312,7 +1312,7 @@ export function PrescriptionsView({
                   }
                 </span>
               </div>
-              <div className="text-sm font-bold text-[#F5F5F2] font-mono">
+              <div className="text-sm font-bold text-[#172B3A] font-mono">
                 Total Treatment Charges: {formatCurrency(totalTreatmentCharges, currency)}
               </div>
             </div>
@@ -1330,22 +1330,22 @@ export function PrescriptionsView({
               onChangeGroups={setPostOpInstructions}
             />
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#12161B] p-3.5 space-y-3">
+            <div className="rounded-xl border border-[#E5DFD3] bg-[#EFECE4] p-3.5 space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                   Follow-up Date
                 </label>
                 <input
                   type="date"
                   value={followUpDate}
                   onChange={(e) => setFollowUpDate(e.target.value)}
-                  className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-sm font-mono"
+                  className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-1.5 text-sm font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                   Follow-up & Additional Advice
                 </label>
                 <VoiceInputField value={additionalAdvice} onChangeValue={setAdditionalAdvice} label="Follow-up advice">
@@ -1356,7 +1356,7 @@ export function PrescriptionsView({
                       value={additionalAdvice}
                       onChange={(e) => setAdditionalAdvice(e.target.value)}
                       placeholder="e.g., Review in 7 days for suture removal / crown scan..."
-                      className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-1.5 text-sm"
+                      className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-1.5 text-sm"
                     />
                   )}
                 </VoiceInputField>
@@ -1365,14 +1365,14 @@ export function PrescriptionsView({
 
               <details
                 open={Boolean(postTreatmentAdvice.trim() || oralHygieneAdvice.trim())}
-                className="group border-t border-white/[0.08] pt-2.5"
+                className="group border-t border-[#E5DFD3] pt-2.5"
               >
-                <summary className="cursor-pointer list-none inline-flex items-center gap-1.5 text-xs font-semibold text-[#D6B46A] hover:underline">
+                <summary className="cursor-pointer list-none inline-flex items-center gap-1.5 text-xs font-semibold text-[#9B7B42] hover:underline">
                   <span>+ Additional Notes & Oral Hygiene Advice (Optional)</span>
                 </summary>
                 <div className="mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                    <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                       Additional Post-Treatment Notes (Optional)
                     </label>
                     <VoiceInputField value={postTreatmentAdvice} onChangeValue={setPostTreatmentAdvice} multiline label="Additional post-treatment notes">
@@ -1383,13 +1383,13 @@ export function PrescriptionsView({
                           value={postTreatmentAdvice}
                           onChange={(e) => setPostTreatmentAdvice(e.target.value)}
                           placeholder="Optional summary notes..."
-                          className="w-full rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-2 text-xs"
+                          className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-2 text-xs"
                         />
                       )}
                     </VoiceInputField>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                    <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                       Oral Hygiene Advice (Optional)
                     </label>
                     <VoiceInputField value={oralHygieneAdvice} onChangeValue={setOralHygieneAdvice} multiline label="Oral hygiene advice">
@@ -1400,7 +1400,7 @@ export function PrescriptionsView({
                           value={oralHygieneAdvice}
                           onChange={(e) => setOralHygieneAdvice(e.target.value)}
                           placeholder="e.g., Brush twice daily with soft bristles..."
-                          className="w-full rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-2 text-xs"
+                          className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-2 text-xs"
                         />
                       )}
                     </VoiceInputField>
@@ -1412,14 +1412,14 @@ export function PrescriptionsView({
 
           {/* Live Medication Safety & Verification Checklist */}
           {liveSafetyWarnings.length > 0 && (
-            <div className="rounded-xl border border-[#E6AE52]/30 bg-[#E6AE52]/12 p-4 space-y-2.5">
+            <div className="rounded-xl border border-[#B98742]/30 bg-[#B98742]/12 p-4 space-y-2.5">
               <div className="flex items-start gap-2">
-                <ShieldAlert className="h-4 w-4 text-[#F5D391] shrink-0 mt-0.5" />
+                <ShieldAlert className="h-4 w-4 text-[#8C6328] shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-xs font-bold text-[#F5D391]">
+                  <p className="text-xs font-bold text-[#8C6328]">
                     Prescribing Safety & Completeness Review
                   </p>
-                  <p className="text-[11px] text-[#F5D391]">
+                  <p className="text-[11px] text-[#8C6328]">
                     Automated preliminary checks are not clinically validated. Verify allergies,
                     medical history, doses, and interactions before finalizing or signing.
                   </p>
@@ -1431,18 +1431,18 @@ export function PrescriptionsView({
                     key={idx}
                     className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
                       w.severity === 'critical'
-                        ? 'border-[#E36B6B]/30 bg-[#E36B6B]/12 text-[#F3A5A5]'
+                        ? 'border-[#B94D4D]/30 bg-[#B94D4D]/12 text-[#9B3A3A]'
                         : w.severity === 'warning'
-                          ? 'border-[#E6AE52]/30 bg-[#E6AE52]/12 text-[#F5D391]'
-                          : 'border-[#38A8A0]/30 bg-[#38A8A0]/12 text-[#7CE0D8]'
+                          ? 'border-[#B98742]/30 bg-[#B98742]/12 text-[#8C6328]'
+                          : 'border-[#2A7D75]/30 bg-[#2A7D75]/12 text-[#1D665F]'
                     }`}
                   >
                     {w.severity === 'critical' ? (
-                      <ShieldAlert className="h-3.5 w-3.5 text-[#E36B6B] shrink-0 mt-0.5" />
+                      <ShieldAlert className="h-3.5 w-3.5 text-[#B94D4D] shrink-0 mt-0.5" />
                     ) : w.severity === 'warning' ? (
-                      <AlertTriangle className="h-3.5 w-3.5 text-[#E6AE52] shrink-0 mt-0.5" />
+                      <AlertTriangle className="h-3.5 w-3.5 text-[#B98742] shrink-0 mt-0.5" />
                     ) : (
-                      <Info className="h-3.5 w-3.5 text-[#38A8A0] shrink-0 mt-0.5" />
+                      <Info className="h-3.5 w-3.5 text-[#2A7D75] shrink-0 mt-0.5" />
                     )}
                     <div>
                       <span className="font-bold uppercase tracking-wide text-[10px] mr-1.5">
@@ -1456,14 +1456,14 @@ export function PrescriptionsView({
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-white/[0.06]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#EFECE4]">
             <div className="space-y-0.5">
-              <p className="text-[11px] text-[#8E96A4]">
+              <p className="text-[11px] text-[#68747C]">
                 Final prescription is issued solely under the treating dentist’s clinical judgment
                 and signature.
               </p>
               {selectedPatient && !selectedPatientPhoneValidation.valid && (
-                <p className="text-[11px] font-medium text-[#E6AE52]">
+                <p className="text-[11px] font-medium text-[#B98742]">
                   WhatsApp sharing disabled: {selectedPatientPhoneValidation.error}
                 </p>
               )}
@@ -1472,7 +1472,7 @@ export function PrescriptionsView({
               <button
                 type="button"
                 onClick={() => setShowEditor(false)}
-                className="min-h-[42px] rounded-lg border border-white/[0.08] px-3.5 py-2 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                className="min-h-[42px] rounded-lg border border-[#E5DFD3] px-3.5 py-2 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
               >
                 Cancel
               </button>
@@ -1486,7 +1486,7 @@ export function PrescriptionsView({
                   }
                   setPreviewRx(draft);
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
+                className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3.5 py-2 text-xs font-semibold text-[#3C4D58] hover:bg-[#EFECE4]"
               >
                 <Eye className="h-3.5 w-3.5" />
                 Draft Preview
@@ -1494,7 +1494,7 @@ export function PrescriptionsView({
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg bg-[#D6B46A] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A] disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 min-h-[42px] rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-4 py-2 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50] disabled:opacity-60"
               >
                 <Eye className="h-3.5 w-3.5" />
                 {saving
@@ -1545,7 +1545,7 @@ export function PrescriptionsView({
                       treatmentItems: cleanedTreatmentItemsForSave(),
                     })
                   }
-                  className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg bg-[#D6B46A] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A] disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 min-h-[42px] rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-4 py-2 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <CreditCard className="h-3.5 w-3.5" />
                   <span>Generate Invoice</span>
@@ -1555,7 +1555,7 @@ export function PrescriptionsView({
                 type="button"
                 disabled={saving}
                 onClick={() => savePrescriptionAndRun('pdf')}
-                className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3.5 py-2 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 min-h-[42px] rounded-lg border border-[#C6A46A]/30 bg-[#E8D6B3]/40 px-3.5 py-2 text-xs font-semibold text-[#8F6F36] hover:bg-[#E8D6B3]/65 disabled:opacity-60"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download PDF
@@ -1568,12 +1568,12 @@ export function PrescriptionsView({
       {/* Prescriptions History List */}
       <div className="space-y-3">
         {filteredPrescriptions.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.08] bg-[#171C22] px-6 py-12 text-center">
+          <div className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] px-6 py-12 text-center">
             <Pill className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="mt-2 text-sm font-semibold text-[#E4E7EC]">
+            <p className="mt-2 text-sm font-semibold text-[#253A4A]">
               No prescriptions generated yet
             </p>
-            <p className="mt-1 text-xs text-[#8E96A4]">
+            <p className="mt-1 text-xs text-[#68747C]">
               Create a prescription from here or directly from any Patient Profile, Appointment, or
               Treatment record.
             </p>
@@ -1582,36 +1582,36 @@ export function PrescriptionsView({
           visiblePrescriptions.map((rx) => (
             <div
               key={rx.id}
-              className="cv-auto rounded-xl border border-white/[0.08] bg-[#171C22] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              className="cv-auto rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-[#E8CC8D]">{rx.id}</span>
-                  <span className="font-mono text-[11px] font-semibold text-[#A6ADB7] bg-[#1D242C] rounded px-1.5 py-0.5">
+                  <span className="font-mono text-xs font-bold text-[#8F6F36]">{rx.id}</span>
+                  <span className="font-mono text-[11px] font-semibold text-[#68747C] bg-[#F4F0E7] rounded px-1.5 py-0.5">
                     v{rx.version || 1}
                   </span>
                   <span className="text-slate-300">·</span>
-                  <span className="text-sm font-bold text-[#F5F5F2]">
+                  <span className="text-sm font-bold text-[#172B3A]">
                     {rx.patientName || rx.patientId}
                   </span>
-                  <span className="text-xs font-mono text-[#8E96A4]">
+                  <span className="text-xs font-mono text-[#68747C]">
                     {formatDisplayDate(rx.prescriptionDate)}
                   </span>
                   {rx.appointmentId && (
-                    <span className="font-mono text-[11px] text-[#8E96A4]">
+                    <span className="font-mono text-[11px] text-[#68747C]">
                       · Appt {rx.appointmentId}
                     </span>
                   )}
                 </div>
 
-                <p className="text-xs text-[#C7CDD6]">
+                <p className="text-xs text-[#3C4D58]">
                   {rx.diagnosis ? (
                     <>
-                      <strong className="text-[#F5F5F2]">Dx:</strong> {rx.diagnosis}
+                      <strong className="text-[#172B3A]">Dx:</strong> {rx.diagnosis}
                     </>
                   ) : rx.chiefComplaint ? (
                     <>
-                      <strong className="text-[#F5F5F2]">Complaint:</strong> {rx.chiefComplaint}
+                      <strong className="text-[#172B3A]">Complaint:</strong> {rx.chiefComplaint}
                     </>
                   ) : (
                     'Clinical prescription'
@@ -1637,14 +1637,14 @@ export function PrescriptionsView({
                       </span>
                     ))}
                     {typeof rx.totalTreatmentCharges === 'number' && rx.totalTreatmentCharges > 0 && (
-                      <span className="font-mono text-[11px] font-bold text-[#C7CDD6]">
+                      <span className="font-mono text-[11px] font-bold text-[#3C4D58]">
                         · {formatCurrency(rx.totalTreatmentCharges, currency)}
                       </span>
                     )}
                   </div>
                 )}
 
-                <p className="text-xs text-[#8E96A4]">
+                <p className="text-xs text-[#68747C]">
                   {rx.medicines.length} medicine(s)
                   {rx.medicines.length > 0
                     ? `: ${rx.medicines.map((m) => m.name).join(', ')}`
@@ -1657,9 +1657,9 @@ export function PrescriptionsView({
                 <button
                   type="button"
                   onClick={() => setPreviewRx(rx)}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-1.5 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-3 py-1.5 text-xs font-semibold text-[#3C4D58] hover:bg-[#EFECE4]"
                 >
-                  <Eye className="h-3.5 w-3.5 text-[#D6B46A]" />
+                  <Eye className="h-3.5 w-3.5 text-[#9B7B42]" />
                   Preview / Print
                 </button>
                 {(() => {
@@ -1681,7 +1681,7 @@ export function PrescriptionsView({
                             : 'WhatsApp unavailable: patient phone required'
                         }
                         onClick={() => setShareRx({ ...rx, patientPhone: pPhone })}
-                        className="inline-flex items-center justify-center h-9 w-9 min-h-[38px] min-w-[38px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg bg-[#25D366] text-white hover:bg-[#1EBE5D] disabled:bg-[#1D242C] disabled:text-[#6B7482] disabled:border disabled:border-white/[0.08] disabled:cursor-not-allowed transition-colors"
+                        className="inline-flex items-center justify-center h-9 w-9 min-h-[38px] min-w-[38px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg bg-[#25D366] text-white hover:bg-[#1EBE5D] disabled:bg-[#F4F0E7] disabled:text-[#7A858C] disabled:border disabled:border-[#E5DFD3] disabled:cursor-not-allowed transition-colors"
                       >
                         <WhatsAppBrandIcon className="h-4 w-4" />
                       </button>
@@ -1722,7 +1722,7 @@ export function PrescriptionsView({
                         treatmentItems: rx.treatmentItems || [],
                       })
                     }
-                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg bg-[#D6B46A] px-3 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-3 py-1.5 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
                   >
                     <CreditCard className="h-3.5 w-3.5" />
                     <span>Generate Invoice</span>
@@ -1735,7 +1735,7 @@ export function PrescriptionsView({
                       m.downloadPrescriptionPdf(rx, dataset.settings)
                     );
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3 py-1.5 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-[#C6A46A]/30 bg-[#E8D6B3]/40 px-3 py-1.5 text-xs font-semibold text-[#8F6F36] hover:bg-[#E8D6B3]/65"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Download PDF
@@ -1743,7 +1743,7 @@ export function PrescriptionsView({
                 <button
                   type="button"
                   onClick={() => openExistingInEditor(rx, 'edit')}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-3 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   Edit
@@ -1751,7 +1751,7 @@ export function PrescriptionsView({
                 <button
                   type="button"
                   onClick={() => openExistingInEditor(rx, 'version')}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-3 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
                   title="Create a revised version preserving history"
                 >
                   <CopyPlus className="h-3.5 w-3.5" />
@@ -1774,19 +1774,19 @@ export function PrescriptionsView({
       {/* A4 Prescription Print & PDF Preview Modal */}
       {previewRx && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#142B3C]/45 p-3 sm:p-6 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label="Prescription A4 Preview"
         >
-          <div className="w-full max-w-4xl bg-[#171C22] rounded-2xl shadow-2xl border border-white/[0.08] overflow-hidden my-auto">
+          <div className="w-full max-w-4xl bg-[#FFFEFB] rounded-2xl shadow-2xl border border-[#E5DFD3] overflow-hidden my-auto">
             {/* Modal Toolbar (hidden in print) */}
-            <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#12161B] px-4 sm:px-5 py-3.5">
+            <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#E5DFD3] bg-[#EFECE4] px-4 sm:px-5 py-3.5">
               <div>
-                <h3 className="text-sm font-bold text-[#F5F5F2]">
+                <h3 className="text-sm font-bold text-[#172B3A]">
                   A4 Prescription Preview · {previewRx.id} (v{previewRx.version || 1})
                 </h3>
-                <p className="text-xs text-[#8E96A4]">
+                <p className="text-xs text-[#68747C]">
                   {previewRx.id === 'DRAFT-PREVIEW'
                     ? 'Unsaved draft preview — save prescription before sharing via WhatsApp'
                     : 'Saved in Google Sheets · Ready to print, download, or share via WhatsApp'}
@@ -1801,7 +1801,7 @@ export function PrescriptionsView({
                       setPreviewRx(null);
                       openExistingInEditor(target, 'edit');
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-1.5 text-xs font-semibold text-[#E4E7EC] hover:bg-[#1D242C]"
+                    className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3.5 py-1.5 text-xs font-semibold text-[#253A4A] hover:bg-[#F4F0E7]"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                     Edit Rx
@@ -1810,7 +1810,7 @@ export function PrescriptionsView({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-1.5 text-xs font-semibold text-[#E4E7EC] hover:bg-[#1D242C]"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3.5 py-1.5 text-xs font-semibold text-[#253A4A] hover:bg-[#F4F0E7]"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   Print A4
@@ -1833,7 +1833,7 @@ export function PrescriptionsView({
                         }
                         aria-label="Share prescription via WhatsApp"
                         onClick={() => setShareRx({ ...previewRx, patientPhone: pPhone })}
-                        className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1EBE5D] disabled:bg-[#252E38] disabled:text-[#8E96A4] disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1EBE5D] disabled:bg-[#EAE4D6] disabled:text-[#68747C] disabled:cursor-not-allowed"
                       >
                         <WhatsAppBrandIcon className="h-4 w-4" />
                         <span>
@@ -1889,7 +1889,7 @@ export function PrescriptionsView({
                         treatmentItems: target.treatmentItems || [],
                       });
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-[#D6B46A] px-3.5 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
+                    className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-3.5 py-1.5 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
                   >
                     <CreditCard className="h-3.5 w-3.5" />
                     <span>Generate Invoice</span>
@@ -1902,7 +1902,7 @@ export function PrescriptionsView({
                       m.downloadPrescriptionPdf(previewRx, dataset.settings)
                     );
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-lg bg-[#D6B46A] px-3.5 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-3.5 py-1.5 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Download PDF
@@ -1910,7 +1910,7 @@ export function PrescriptionsView({
                 <button
                   type="button"
                   onClick={() => setPreviewRx(null)}
-                  className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg p-1.5 text-[#8E96A4] hover:bg-[#252E38]"
+                  className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg p-1.5 text-[#68747C] hover:bg-[#EAE4D6]"
                   aria-label="Close preview"
                 >
                   <X className="h-4 w-4" />
@@ -2134,8 +2134,8 @@ export function PrescriptionsView({
                         );
                         if (linkedEntries.length === 0) return null;
                         return (
-                          <div className="no-print mt-4 rounded-2xl bg-[#0B0D10] border border-white/[0.08] p-4 space-y-2.5 text-[#F5F5F2]">
-                            <p className="text-[11px] font-bold uppercase tracking-wide text-[#D6B46A]">
+                          <div className="no-print mt-4 rounded-2xl bg-[#F7F5F0] border border-[#E5DFD3] p-4 space-y-2.5 text-[#172B3A]">
+                            <p className="text-[11px] font-bold uppercase tracking-wide text-[#9B7B42]">
                               Visits &amp; Payment Tracking ({linkedEntries.length})
                             </p>
                             {linkedEntries.map((entry) => (

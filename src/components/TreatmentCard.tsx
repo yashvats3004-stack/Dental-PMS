@@ -44,13 +44,13 @@ import type {
 export function getTreatmentStatusStyle(status: TreatmentStatus): string {
   switch (status) {
     case 'Done':
-      return 'border-[#42B883]/30 bg-[#42B883]/12 text-[#7ED9B0]';
+      return 'border-[#247A63]/30 bg-[#247A63]/12 text-[#1D6350]';
     case 'In Progress':
-      return 'border-[#38A8A0]/30 bg-[#38A8A0]/12 text-[#7CE0D8]';
+      return 'border-[#2A7D75]/30 bg-[#2A7D75]/12 text-[#1D665F]';
     case 'Started':
-      return 'border-[#D6B46A]/30 bg-[#D6B46A]/10 text-[#E8CC8D]';
+      return 'border-[#C6A46A]/30 bg-[#E8D6B3]/40 text-[#8F6F36]';
     default:
-      return 'border-[#E6AE52]/30 bg-[#E6AE52]/12 text-[#F5D391]';
+      return 'border-[#B98742]/30 bg-[#B98742]/12 text-[#8C6328]';
   }
 }
 
@@ -345,30 +345,30 @@ export function TreatmentCard({
 
   return (
     <>
-      <div className="rounded-xl border border-white/[0.08] bg-[#171C22] overflow-hidden transition-shadow hover:shadow-xs">
+      <div className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] overflow-hidden transition-shadow hover:shadow-xs">
         {/* Card Header */}
         <div className="p-4 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm sm:text-base font-bold text-[#F5F5F2]">
+                <h3 className="text-sm sm:text-base font-bold text-[#172B3A]">
                   {treatment.treatmentName}
                 </h3>
                 {treatment.toothNumber && (
-                  <span className="rounded-md bg-[#D6B46A]/10 border border-[#D6B46A]/30 px-2 py-0.5 font-mono text-xs font-bold text-[#E8CC8D]">
+                  <span className="rounded-md bg-[#E8D6B3]/40 border border-[#C6A46A]/30 px-2 py-0.5 font-mono text-xs font-bold text-[#8F6F36]">
                     #{treatment.toothNumber}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-[#A6ADB7] mt-0.5">
+              <p className="text-xs text-[#68747C] mt-0.5">
                 {entry.patientName}{' '}
                 {entry.patientPhone && (
-                  <span className="font-mono text-[#8E96A4]">· {entry.patientPhone}</span>
+                  <span className="font-mono text-[#68747C]">· {entry.patientPhone}</span>
                 )}{' '}
-                · <span className="font-mono text-[#8E96A4]">{formatDisplayDate(treatment.treatmentDate)}</span>
+                · <span className="font-mono text-[#68747C]">{formatDisplayDate(treatment.treatmentDate)}</span>
               </p>
               {(treatment.details || treatment.notes) && (
-                <p className="text-xs text-[#8E96A4] mt-1 line-clamp-2">
+                <p className="text-xs text-[#68747C] mt-1 line-clamp-2">
                   {treatment.details}
                   {treatment.details && treatment.notes ? ' · ' : ''}
                   {treatment.notes}
@@ -387,7 +387,7 @@ export function TreatmentCard({
                 )}`}
               >
                 {TREATMENT_STATUS_LIST.map((st) => (
-                  <option key={st} value={st} className="bg-[#171C22] text-[#F5F5F2] font-medium">
+                  <option key={st} value={st} className="bg-[#FFFEFB] text-[#172B3A] font-medium">
                     {st}
                   </option>
                 ))}
@@ -397,13 +397,13 @@ export function TreatmentCard({
 
           {/* Simple Financial Summary Row */}
           {status === 'Advised' ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 px-3 py-2 text-xs">
-              <div className="text-[#F5D391]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#B98742]/30 bg-[#B98742]/12 px-3 py-2 text-xs">
+              <div className="text-[#8C6328]">
                 <span className="font-semibold">Estimated Charges: </span>
                 <span className="font-mono font-bold">
                   {formatCurrency(totalCharges, currency)}
                 </span>
-                <span className="ml-2 text-[#F5D391]">
+                <span className="ml-2 text-[#8C6328]">
                   · Advised (no payment due yet)
                 </span>
               </div>
@@ -411,36 +411,36 @@ export function TreatmentCard({
                 type="button"
                 disabled={busy}
                 onClick={() => handleStatusChange('Started')}
-                className="rounded-md bg-[#E6AE52] px-2.5 py-1 text-[11px] font-semibold text-[#0B0D10] hover:bg-[#E6AE52] disabled:opacity-60"
+                className="rounded-md bg-[#B98742] px-2.5 py-1 text-[11px] font-semibold text-[#FFFEFB] hover:bg-[#B98742] disabled:opacity-60"
               >
                 Start Treatment
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2 rounded-lg border border-white/[0.06] bg-[#12161B] px-3 py-2 text-xs">
+            <div className="grid grid-cols-3 gap-2 rounded-lg border border-[#EFECE4] bg-[#EFECE4] px-3 py-2 text-xs">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8E96A4]">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-[#68747C]">
                   Total Charges
                 </p>
-                <p className="font-mono text-sm font-bold text-[#F5F5F2] tabular-nums">
+                <p className="font-mono text-sm font-bold text-[#172B3A] tabular-nums">
                   {formatCurrency(totalCharges, currency)}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8E96A4]">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-[#68747C]">
                   Total Paid
                 </p>
-                <p className="font-mono text-sm font-bold text-[#42B883] tabular-nums">
+                <p className="font-mono text-sm font-bold text-[#247A63] tabular-nums">
                   {formatCurrency(totalPaid, currency)}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8E96A4]">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-[#68747C]">
                   Remaining
                 </p>
                 <p
                   className={`font-mono text-sm font-bold tabular-nums ${
-                    remainingBalance > 0 ? 'text-[#E6AE52]' : 'text-[#42B883]'
+                    remainingBalance > 0 ? 'text-[#B98742]' : 'text-[#247A63]'
                   }`}
                 >
                   {formatCurrency(remainingBalance, currency)}
@@ -460,8 +460,8 @@ export function TreatmentCard({
                 }}
                 className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   activeForm === 'visit'
-                    ? 'border-[#D6B46A]/65 bg-[#D6B46A] text-[#0B0D10]'
-                    : 'border-[#D6B46A]/30 bg-[#D6B46A]/10 text-[#E8CC8D] hover:bg-[#D6B46A]/16'
+                    ? 'border-[#C6A46A]/65 bg-[#142B3C] text-[#FFFEFB]'
+                    : 'border-[#C6A46A]/30 bg-[#E8D6B3]/40 text-[#8F6F36] hover:bg-[#E8D6B3]/65'
                 }`}
               >
                 <CalendarPlus className="h-3.5 w-3.5" />
@@ -477,8 +477,8 @@ export function TreatmentCard({
                   }}
                   className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     activeForm === 'payment'
-                      ? 'border-amber-600 bg-[#E6AE52] text-[#0B0D10]'
-                      : 'border-[#E6AE52]/30 bg-[#E6AE52]/12 text-[#F5D391] hover:bg-[#E6AE52]/18'
+                      ? 'border-amber-600 bg-[#B98742] text-[#FFFEFB]'
+                      : 'border-[#B98742]/30 bg-[#B98742]/12 text-[#8C6328] hover:bg-[#B98742]/18'
                   }`}
                 >
                   <CreditCard className="h-3.5 w-3.5" />
@@ -501,9 +501,9 @@ export function TreatmentCard({
                 <button
                   type="button"
                   onClick={() => onGeneratePrescription(treatment.patientId, treatment.appointmentId)}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-white/[0.08] bg-[#171C22] px-2.5 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2.5 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
                 >
-                  <Pill className="h-3.5 w-3.5 text-[#D6B46A]" />
+                  <Pill className="h-3.5 w-3.5 text-[#9B7B42]" />
                   Rx
                 </button>
               )}
@@ -514,9 +514,9 @@ export function TreatmentCard({
                   onClick={() =>
                     onGenerateInvoice(treatment.patientId, treatment.appointmentId, treatment.id)
                   }
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-white/[0.08] bg-[#171C22] px-2.5 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2.5 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
                 >
-                  <FileText className="h-3.5 w-3.5 text-[#38A8A0]" />
+                  <FileText className="h-3.5 w-3.5 text-[#2A7D75]" />
                   Invoice
                 </button>
               )}
@@ -525,7 +525,7 @@ export function TreatmentCard({
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-white/[0.08] px-2.5 py-1 text-xs font-medium text-[#A6ADB7] hover:bg-[#12161B]"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#E5DFD3] px-2.5 py-1 text-xs font-medium text-[#68747C] hover:bg-[#EFECE4]"
             >
               <span>
                 {visits.length} {visits.length === 1 ? 'visit' : 'visits'} · {payments.length}{' '}
@@ -540,7 +540,7 @@ export function TreatmentCard({
           </div>
 
           {formError && (
-            <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3 py-2 text-xs text-[#F3A5A5]">
+            <div className="rounded-lg border border-[#B94D4D]/30 bg-[#B94D4D]/12 px-3 py-2 text-xs text-[#9B3A3A]">
               {formError}
             </div>
           )}
@@ -553,12 +553,12 @@ export function TreatmentCard({
               e.preventDefault();
               executeSaveVisit(false);
             }}
-            className="border-t border-[#D6B46A]/30 bg-[#D6B46A]/10 p-4 space-y-3"
+            className="border-t border-[#C6A46A]/30 bg-[#E8D6B3]/40 p-4 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Stethoscope className="h-4 w-4 text-[#D6B46A]" />
-                <p className="text-xs font-bold text-[#E8CC8D]">
+                <Stethoscope className="h-4 w-4 text-[#9B7B42]" />
+                <p className="text-xs font-bold text-[#8F6F36]">
                   Add Visit for {treatmentLabel}
                 </p>
               </div>
@@ -567,7 +567,7 @@ export function TreatmentCard({
                 <button
                   type="button"
                   onClick={() => setActiveForm('none')}
-                  className="rounded p-1 text-[#8E96A4] hover:bg-[#171C22]"
+                  className="rounded p-1 text-[#68747C] hover:bg-[#FFFEFB]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -576,20 +576,20 @@ export function TreatmentCard({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
-                  Visit Date <span className="text-[#E36B6B]">*</span>
+                <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
+                  Visit Date <span className="text-[#B94D4D]">*</span>
                 </label>
                 <input
                   type="date"
                   required
                   value={visitDate}
                   onChange={(e) => setVisitDate(e.target.value)}
-                  className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-2.5 py-1.5 text-sm font-mono"
+                  className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-2.5 py-1.5 text-sm font-mono"
                 />
               </div>
               <div className="sm:col-span-2 lg:col-span-3">
-                <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
-                  Procedure Performed <span className="text-[#E36B6B]">*</span>
+                <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
+                  Procedure Performed <span className="text-[#B94D4D]">*</span>
                 </label>
                 <VoiceInputField
                   value={visitProcedure}
@@ -605,13 +605,13 @@ export function TreatmentCard({
                       value={visitProcedure}
                       onChange={(e) => setVisitProcedure(e.target.value)}
                       placeholder="e.g., Access opening & BMP, Obturation, Dressing change..."
-                      className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-8 py-1.5 text-sm"
+                      className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-8 py-1.5 text-sm"
                     />
                   )}
                 </VoiceInputField>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
                   Clinical Notes
                 </label>
                 <VoiceInputField
@@ -627,13 +627,13 @@ export function TreatmentCard({
                       value={visitNotes}
                       onChange={(e) => setVisitNotes(e.target.value)}
                       placeholder="Working length, dressing placed, next step..."
-                      className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-8 py-1.5 text-sm"
+                      className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-8 py-1.5 text-sm"
                     />
                   )}
                 </VoiceInputField>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
                   Payment Received (Opt, {currency})
                 </label>
                 <input
@@ -643,17 +643,17 @@ export function TreatmentCard({
                   value={visitPayAmount}
                   onChange={(e) => setVisitPayAmount(e.target.value)}
                   placeholder="0"
-                  className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-2.5 py-1.5 text-sm font-mono"
+                  className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-2.5 py-1.5 text-sm font-mono"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
                   Payment Mode (Opt)
                 </label>
                 <select
                   value={visitPayMode}
                   onChange={(e) => setVisitPayMode(e.target.value)}
-                  className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-2.5 py-1.5 text-sm"
+                  className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-2.5 py-1.5 text-sm"
                 >
                   <option value="">Not Specified</option>
                   {SIMPLE_PAYMENT_MODES.map((m) => (
@@ -666,7 +666,7 @@ export function TreatmentCard({
             </div>
 
             {status === 'Advised' && (
-              <p className="text-[11px] text-[#F5D391]">
+              <p className="text-[11px] text-[#8C6328]">
                 Saving a visit will automatically change this treatment status from Advised to Started.
               </p>
             )}
@@ -675,14 +675,14 @@ export function TreatmentCard({
               <button
                 type="button"
                 onClick={() => setActiveForm('none')}
-                className="min-h-[36px] rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-1.5 text-xs font-medium text-[#C7CDD6]"
+                className="min-h-[36px] rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-3 py-1.5 text-xs font-medium text-[#3C4D58]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="min-h-[36px] rounded-lg bg-[#D6B46A] px-4 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] disabled:opacity-60"
+                className="min-h-[36px] rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-4 py-1.5 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50] disabled:opacity-60"
               >
                 {busy ? 'Saving...' : 'Save Visit'}
               </button>
@@ -697,17 +697,17 @@ export function TreatmentCard({
               e.preventDefault();
               executeSavePayment(false);
             }}
-            className="border-t border-[#E6AE52]/30 bg-[#E6AE52]/12 p-4 space-y-3"
+            className="border-t border-[#B98742]/30 bg-[#B98742]/12 p-4 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-[#F5D391]">
+              <p className="text-xs font-bold text-[#8C6328]">
                 Add Payment · Remaining Balance:{' '}
                 <span className="font-mono">{formatCurrency(remainingBalance, currency)}</span>
               </p>
               <button
                 type="button"
                 onClick={() => setActiveForm('none')}
-                className="rounded p-1 text-[#8E96A4] hover:bg-[#171C22]"
+                className="rounded p-1 text-[#68747C] hover:bg-[#FFFEFB]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -715,8 +715,8 @@ export function TreatmentCard({
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
-                  Amount Received ({currency}) <span className="text-[#E36B6B]">*</span>
+                <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
+                  Amount Received ({currency}) <span className="text-[#B94D4D]">*</span>
                 </label>
                 <input
                   type="number"
@@ -726,11 +726,11 @@ export function TreatmentCard({
                   value={payAmount}
                   onChange={(e) => setPayAmount(e.target.value)}
                   placeholder={remainingBalance > 0 ? String(remainingBalance) : '0'}
-                  className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-2.5 py-1.5 text-sm font-mono"
+                  className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-2.5 py-1.5 text-sm font-mono"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
                   Payment Date
                 </label>
                 <input
@@ -738,17 +738,17 @@ export function TreatmentCard({
                   required
                   value={payDate}
                   onChange={(e) => setPayDate(e.target.value)}
-                  className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-2.5 py-1.5 text-sm font-mono"
+                  className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-2.5 py-1.5 text-sm font-mono"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
                   Payment Mode (Optional)
                 </label>
                 <select
                   value={payMode}
                   onChange={(e) => setPayMode(e.target.value)}
-                  className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-2.5 py-1.5 text-sm"
+                  className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-2.5 py-1.5 text-sm"
                 >
                   <option value="">Not Specified</option>
                   {SIMPLE_PAYMENT_MODES.map((m) => (
@@ -759,7 +759,7 @@ export function TreatmentCard({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
+                <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
                   Notes (Optional)
                 </label>
                 <input
@@ -767,7 +767,7 @@ export function TreatmentCard({
                   value={payNotes}
                   onChange={(e) => setPayNotes(e.target.value)}
                   placeholder="UPI ref / remark"
-                  className="w-full min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-2.5 py-1.5 text-sm"
+                  className="w-full min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-2.5 py-1.5 text-sm"
                 />
               </div>
             </div>
@@ -776,14 +776,14 @@ export function TreatmentCard({
               <button
                 type="button"
                 onClick={() => setActiveForm('none')}
-                className="min-h-[36px] rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-1.5 text-xs font-medium text-[#C7CDD6]"
+                className="min-h-[36px] rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-3 py-1.5 text-xs font-medium text-[#3C4D58]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="min-h-[36px] rounded-lg bg-[#E6AE52] px-4 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#E6AE52] disabled:opacity-60"
+                className="min-h-[36px] rounded-lg bg-[#B98742] px-4 py-1.5 text-xs font-semibold text-[#FFFEFB] hover:bg-[#B98742] disabled:opacity-60"
               >
                 {busy ? 'Saving...' : 'Save Payment'}
               </button>
@@ -793,14 +793,14 @@ export function TreatmentCard({
 
         {/* Expanded Visits & Payment History */}
         {expanded && (
-          <div className="border-t border-white/[0.08] bg-[#12161B] p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="border-t border-[#E5DFD3] bg-[#EFECE4] p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Visits */}
             <div className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#A6ADB7]">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#68747C]">
                 Visits ({visits.length})
               </p>
               {visits.length === 0 ? (
-                <p className="text-xs text-[#8E96A4]">
+                <p className="text-xs text-[#68747C]">
                   No visits recorded yet. Click "Add Visit" for multi-visit procedures like RCT.
                 </p>
               ) : (
@@ -808,21 +808,21 @@ export function TreatmentCard({
                   {visits.map((v, idx) => (
                     <div
                       key={v.id}
-                      className="rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-2 text-xs space-y-0.5"
+                      className="rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-3 py-2 text-xs space-y-0.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[#F5F5F2]">
+                        <span className="font-semibold text-[#172B3A]">
                           Visit {visits.length - idx}: {v.procedurePerformed}
                         </span>
-                        <span className="font-mono text-[11px] text-[#8E96A4] shrink-0">
+                        <span className="font-mono text-[11px] text-[#68747C] shrink-0">
                           {formatDisplayDate(v.date)}
                         </span>
                       </div>
                       {v.clinicalNotes && (
-                        <p className="text-[#A6ADB7]">{v.clinicalNotes}</p>
+                        <p className="text-[#68747C]">{v.clinicalNotes}</p>
                       )}
                       {v.paymentAmount && v.paymentAmount > 0 && (
-                        <p className="text-[11px] font-mono text-[#42B883] font-semibold">
+                        <p className="text-[11px] font-mono text-[#247A63] font-semibold">
                           Paid {formatCurrency(v.paymentAmount, currency)} ({v.paymentMode || 'Not Specified'})
                         </p>
                       )}
@@ -834,26 +834,26 @@ export function TreatmentCard({
 
             {/* Payments */}
             <div className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#A6ADB7]">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#68747C]">
                 Payments ({payments.length})
               </p>
               {payments.length === 0 ? (
-                <p className="text-xs text-[#8E96A4]">No payments recorded yet.</p>
+                <p className="text-xs text-[#68747C]">No payments recorded yet.</p>
               ) : (
                 <div className="space-y-1.5">
                   {payments.map((p) => (
                     <div
                       key={p.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-2 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-3 py-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="font-mono font-bold text-[#F5F5F2]">
+                        <p className="font-mono font-bold text-[#172B3A]">
                           {formatCurrency(p.amount, currency)}{' '}
-                          <span className="font-sans font-medium text-[#E8CC8D]">
+                          <span className="font-sans font-medium text-[#8F6F36]">
                             · {p.paymentMode || 'Not Specified'}
                           </span>
                         </p>
-                        <p className="text-[11px] text-[#8E96A4] font-mono">
+                        <p className="text-[11px] text-[#68747C] font-mono">
                           {formatDisplayDate(p.paymentDate)} · {p.id}
                           {p.notes ? ` · ${p.notes}` : ''}
                         </p>
@@ -861,9 +861,9 @@ export function TreatmentCard({
                       <button
                         type="button"
                         onClick={() => openReceiptFor(p)}
-                        className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#12161B] px-2.5 py-1 text-[11px] font-semibold text-[#C7CDD6] hover:bg-[#1D242C] shrink-0"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#EFECE4] px-2.5 py-1 text-[11px] font-semibold text-[#3C4D58] hover:bg-[#F4F0E7] shrink-0"
                       >
-                        <Receipt className="h-3 w-3 text-[#D6B46A]" />
+                        <Receipt className="h-3 w-3 text-[#9B7B42]" />
                         Receipt
                       </button>
                     </div>

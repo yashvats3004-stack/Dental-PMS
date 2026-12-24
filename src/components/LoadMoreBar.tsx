@@ -22,16 +22,16 @@ export function LoadMoreBar({
   const nextBatch = Math.min(pageSize, remaining);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#171C22] px-4 py-3 text-xs text-[#A6ADB7]">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] px-4 py-3 text-xs text-[#68747C]">
       <span>
-        Showing <strong className="font-mono text-[#F5F5F2] tabular-nums">{shownCount}</strong> of{' '}
-        <strong className="font-mono text-[#F5F5F2] tabular-nums">{totalCount}</strong> {itemLabel}
+        Showing <strong className="font-mono text-[#172B3A] tabular-nums">{shownCount}</strong> of{' '}
+        <strong className="font-mono text-[#172B3A] tabular-nums">{totalCount}</strong> {itemLabel}
       </span>
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onShowMore}
-          className="min-h-[38px] rounded-lg border border-[#D6B46A]/35 bg-[#D6B46A]/12 px-3 py-1.5 font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/20 transition-colors"
+          className="min-h-[38px] rounded-lg border border-[#C6A46A]/35 bg-[#E8D6B3]/40 px-3 py-1.5 font-semibold text-[#8F6F36] hover:bg-[#E8D6B3]/65 transition-colors"
         >
           Load {nextBatch} More
         </button>
@@ -39,7 +39,7 @@ export function LoadMoreBar({
           <button
             type="button"
             onClick={onShowAll}
-            className="min-h-[38px] rounded-lg border border-white/12 bg-[#1D242C] px-3 py-1.5 font-medium text-[#C7CDD6] hover:bg-[#252E38] hover:text-[#F5F5F2] transition-colors"
+            className="min-h-[38px] rounded-lg border border-[#DFD7C8] bg-[#F4F0E7] px-3 py-1.5 font-medium text-[#3C4D58] hover:bg-[#EAE4D6] hover:text-[#172B3A] transition-colors"
           >
             Show All ({totalCount})
           </button>

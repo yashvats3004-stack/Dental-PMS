@@ -55,16 +55,16 @@ export function PWAInstallButton({
   if (variant === 'card') {
     return (
       <>
-        <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-[20px] border border-[#E5DFD3] bg-[#FFFEFB] shadow-[0_2px_10px_rgba(20,43,60,0.04)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D6B46A]/12 border border-[#D6B46A]/25 text-[#D6B46A]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8D6B3]/45 border border-[#C6A46A]/35 text-[#9B7B42]">
               <Smartphone className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-[#F5F5F2]">
+              <h3 className="font-display text-sm font-bold text-[#142B3C]">
                 Install DentFlow App (PWA)
               </h3>
-              <p className="text-xs text-[#A6ADB7] mt-0.5 leading-relaxed">
+              <p className="text-xs text-[#68747C] mt-0.5 leading-relaxed">
                 {isInstalled
                   ? 'DentFlow is already installed and running in standalone app mode on this device.'
                   : canPromptNative
@@ -78,7 +78,7 @@ export function PWAInstallButton({
             </div>
           </div>
           {isInstalled ? (
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#42B883]/30 bg-[#42B883]/12 px-3.5 py-2 text-xs font-semibold text-[#7ED9B0] shrink-0 self-start sm:self-center">
+            <span className="inline-flex items-center gap-1.5 rounded-[14px] border border-[#247A63]/30 bg-[#247A63]/10 px-3.5 py-2 text-xs font-semibold text-[#1E6652] shrink-0 self-start sm:self-center">
               <CheckCircle2 className="h-4 w-4" />
               Installed
             </span>
@@ -86,9 +86,9 @@ export function PWAInstallButton({
             <button
               type="button"
               onClick={handleInstallClick}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] rounded-xl bg-[#D6B46A] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] transition-colors shrink-0 self-start sm:self-center"
+              className="df-btn-primary min-h-[42px] px-4 py-2 text-xs shrink-0 self-start sm:self-center"
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4 text-[#E8D6B3]" />
               <span>
                 {canPromptNative
                   ? 'Install App'
@@ -123,7 +123,7 @@ export function PWAInstallButton({
           onClick={handleInstallClick}
           title={canShowIOSGuide ? 'Add to Home Screen on iOS' : 'Install DentFlow App'}
           aria-label="Install DentFlow App"
-          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-2.5 py-1.5 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/18 transition-colors whitespace-nowrap cursor-pointer"
+          className="df-btn-cta min-h-[44px] sm:min-h-[40px] px-3 py-1.5 text-xs whitespace-nowrap"
         >
           <Download className="h-3.5 w-3.5 shrink-0" />
           <span className="hidden md:inline">{buttonLabel}</span>
@@ -144,12 +144,12 @@ export function PWAInstallButton({
         type="button"
         onClick={handleInstallClick}
         title={canShowIOSGuide ? 'Add to Home Screen on iOS' : 'Install DentFlow App'}
-        className={`w-full flex items-center rounded-xl border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-2.5 py-2 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/18 transition-colors cursor-pointer ${
+        className={`w-full flex items-center rounded-[14px] border border-[#C6A46A]/45 bg-[#E8D6B3]/35 px-3 py-2 text-xs font-semibold text-[#142B3C] hover:bg-[#E8D6B3]/55 transition-colors cursor-pointer ${
           collapsed ? 'justify-center' : 'justify-between gap-2'
         }`}
       >
         <span className="inline-flex items-center gap-2 truncate">
-          <Download className="h-3.5 w-3.5 text-[#D6B46A] shrink-0" />
+          <Download className="h-3.5 w-3.5 text-[#9B7B42] shrink-0" />
           {!collapsed && <span className="truncate">Install DentFlow App</span>}
         </span>
       </button>
@@ -203,56 +203,56 @@ function InstallGuideModal({
           : 'Install DentFlow as a standalone app from your browser menu or address bar.';
 
   const stepClass =
-    'flex items-start gap-3 rounded-xl border border-white/[0.08] bg-[#12161B] p-3';
+    'flex items-start gap-3 rounded-[14px] border border-[#E5DFD3] bg-[#F7F5F0] p-3';
   const numClass =
-    'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#D6B46A] text-[11px] font-bold text-[#0B0D10]';
+    'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#142B3C] text-[11px] font-bold text-[#E8D6B3]';
 
   return (
     <div
-      className="no-print fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/75 sm:p-4"
+      className="no-print fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#142B3C]/45 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pwa-install-title"
     >
-      <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-white/[0.12] bg-[#171C22] p-5 sm:p-6 shadow-[0_24px_64px_rgba(0,0,0,0.65)] space-y-4 max-h-[90dvh] overflow-y-auto footer-badge-safe sm:pb-6">
+      <div className="w-full max-w-md rounded-t-[24px] sm:rounded-[24px] border border-[#E5DFD3] bg-[#FFFEFB] p-5 sm:p-6 shadow-[0_24px_64px_rgba(20,43,60,0.22)] space-y-4 max-h-[90dvh] overflow-y-auto footer-badge-safe sm:pb-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 id="pwa-install-title" className="font-display text-base font-bold text-[#F5F5F2]">
+            <h3 id="pwa-install-title" className="font-display text-base font-bold text-[#142B3C]">
               {title}
             </h3>
-            <p className="text-xs text-[#A6ADB7] mt-0.5">{subtitle}</p>
+            <p className="text-xs text-[#68747C] mt-0.5">{subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close installation instructions"
-            className="rounded-lg p-1.5 text-[#A6ADB7] hover:bg-white/[0.06] hover:text-[#F5F5F2]"
+            className="rounded-lg p-1.5 text-[#68747C] hover:bg-[#EFECE4] hover:text-[#142B3C] cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {platformGuide === 'ios' && (
-          <ol className="space-y-2.5 text-xs text-[#C7CDD6]">
+          <ol className="space-y-2.5 text-xs text-[#4B5861]">
             <li className={stepClass}>
               <span className={numClass}>1</span>
               <div className="leading-relaxed">
-                Open this page in <strong className="text-[#F5F5F2]">Safari</strong> and tap{' '}
-                <strong className="text-[#F5F5F2]">Share</strong>{' '}
-                <Share className="inline h-3.5 w-3.5 text-[#38A8A0] align-text-bottom mx-0.5" />.
+                Open this page in <strong className="text-[#142B3C]">Safari</strong> and tap{' '}
+                <strong className="text-[#142B3C]">Share</strong>{' '}
+                <Share className="inline h-3.5 w-3.5 text-[#247A63] align-text-bottom mx-0.5" />.
               </div>
             </li>
             <li className={stepClass}>
               <span className={numClass}>2</span>
               <div className="leading-relaxed">
-                Scroll down and tap <strong className="text-[#F5F5F2]">Add to Home Screen</strong>{' '}
-                <PlusSquare className="inline h-3.5 w-3.5 text-[#C7CDD6] align-text-bottom mx-0.5" />.
+                Scroll down and tap <strong className="text-[#142B3C]">Add to Home Screen</strong>{' '}
+                <PlusSquare className="inline h-3.5 w-3.5 text-[#142B3C] align-text-bottom mx-0.5" />.
               </div>
             </li>
             <li className={stepClass}>
               <span className={numClass}>3</span>
               <div className="leading-relaxed">
-                Tap <strong className="text-[#F5F5F2]">Add</strong> in the top-right corner to
+                Tap <strong className="text-[#142B3C]">Add</strong> in the top-right corner to
                 launch in standalone mode.
               </div>
             </li>
@@ -260,75 +260,75 @@ function InstallGuideModal({
         )}
 
         {platformGuide === 'macos-safari' && (
-          <ol className="space-y-2.5 text-xs text-[#C7CDD6]">
+          <ol className="space-y-2.5 text-xs text-[#4B5861]">
             <li className={stepClass}>
               <span className={numClass}>1</span>
               <div className="leading-relaxed">
-                In Safari (macOS Sonoma+), click <strong className="text-[#F5F5F2]">File</strong>{' '}
-                or the <strong className="text-[#F5F5F2]">Share</strong> icon{' '}
-                <Share className="inline h-3.5 w-3.5 text-[#38A8A0] align-text-bottom mx-0.5" />.
+                In Safari (macOS Sonoma+), click <strong className="text-[#142B3C]">File</strong>{' '}
+                or the <strong className="text-[#142B3C]">Share</strong> icon{' '}
+                <Share className="inline h-3.5 w-3.5 text-[#247A63] align-text-bottom mx-0.5" />.
               </div>
             </li>
             <li className={stepClass}>
               <span className={numClass}>2</span>
               <div className="leading-relaxed">
-                Select <strong className="text-[#F5F5F2]">Add to Dock...</strong> and confirm{' '}
-                <strong className="text-[#F5F5F2]">Add</strong>.
+                Select <strong className="text-[#142B3C]">Add to Dock...</strong> and confirm{' '}
+                <strong className="text-[#142B3C]">Add</strong>.
               </div>
             </li>
             <li className={stepClass}>
               <span className={numClass}>3</span>
               <div className="leading-relaxed">
-                On older macOS versions, open in <strong className="text-[#F5F5F2]">Chrome</strong>{' '}
-                or <strong className="text-[#F5F5F2]">Edge</strong> to install.
+                On older macOS versions, open in <strong className="text-[#142B3C]">Chrome</strong>{' '}
+                or <strong className="text-[#142B3C]">Edge</strong> to install.
               </div>
             </li>
           </ol>
         )}
 
         {platformGuide === 'desktop-chromium' && (
-          <ol className="space-y-2.5 text-xs text-[#C7CDD6]">
+          <ol className="space-y-2.5 text-xs text-[#4B5861]">
             <li className={stepClass}>
               <span className={numClass}>1</span>
               <div className="leading-relaxed">
-                Click the <strong className="text-[#F5F5F2]">Install</strong> icon{' '}
-                <Monitor className="inline h-3.5 w-3.5 text-[#D6B46A] align-text-bottom mx-0.5" />{' '}
+                Click the <strong className="text-[#142B3C]">Install</strong> icon{' '}
+                <Monitor className="inline h-3.5 w-3.5 text-[#9B7B42] align-text-bottom mx-0.5" />{' '}
                 on the right side of the Chrome or Edge address bar.
               </div>
             </li>
             <li className={stepClass}>
               <span className={numClass}>2</span>
               <div className="leading-relaxed">
-                Or open the browser menu (<strong className="text-[#F5F5F2]">⋮</strong> /{' '}
-                <strong className="text-[#F5F5F2]">⋯</strong>) →{' '}
-                <strong className="text-[#F5F5F2]">Install DentFlow PMS</strong>.
+                Or open the browser menu (<strong className="text-[#142B3C]">⋮</strong> /{' '}
+                <strong className="text-[#142B3C]">⋯</strong>) →{' '}
+                <strong className="text-[#142B3C]">Install DentFlow PMS</strong>.
               </div>
             </li>
           </ol>
         )}
 
         {platformGuide === 'android-chromium' && (
-          <ol className="space-y-2.5 text-xs text-[#C7CDD6]">
+          <ol className="space-y-2.5 text-xs text-[#4B5861]">
             <li className={stepClass}>
               <span className={numClass}>1</span>
               <div className="leading-relaxed">
-                Tap the <strong className="text-[#F5F5F2]">⋮</strong> menu in the top-right corner
+                Tap the <strong className="text-[#142B3C]">⋮</strong> menu in the top-right corner
                 of Chrome on Android.
               </div>
             </li>
             <li className={stepClass}>
               <span className={numClass}>2</span>
               <div className="leading-relaxed">
-                Tap <strong className="text-[#F5F5F2]">Add to Home screen</strong> →{' '}
-                <strong className="text-[#F5F5F2]">Install</strong>.
+                Tap <strong className="text-[#142B3C]">Add to Home screen</strong> →{' '}
+                <strong className="text-[#142B3C]">Install</strong>.
               </div>
             </li>
           </ol>
         )}
 
         {platformGuide === 'unsupported' && (
-          <div className="space-y-3 text-xs text-[#C7CDD6]">
-            <div className="rounded-xl border border-[#E6AE52]/30 bg-[#E6AE52]/10 p-3.5 text-[#F5D391] leading-relaxed">
+          <div className="space-y-3 text-xs text-[#4B5861]">
+            <div className="rounded-[14px] border border-[#B98742]/35 bg-[#B98742]/10 p-3.5 text-[#7A5623] leading-relaxed">
               Your current browser does not natively install standalone web apps. Open DentFlow in{' '}
               <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong>, or{' '}
               <strong>Apple Safari</strong>.
@@ -336,16 +336,16 @@ function InstallGuideModal({
             <button
               type="button"
               onClick={handleCopyUrl}
-              className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/14 bg-[#1D242C] px-4 py-2 text-xs font-semibold text-[#F5F5F2] hover:bg-[#252E38]"
+              className="df-btn-secondary w-full min-h-[42px] px-4 py-2 text-xs"
             >
               {copied ? (
                 <>
-                  <Check className="h-4 w-4 text-[#42B883]" />
+                  <Check className="h-4 w-4 text-[#247A63]" />
                   <span>App Link Copied</span>
                 </>
               ) : (
                 <>
-                  <Copy className="h-4 w-4 text-[#A6ADB7]" />
+                  <Copy className="h-4 w-4 text-[#68747C]" />
                   <span>Copy App URL</span>
                 </>
               )}
@@ -356,7 +356,7 @@ function InstallGuideModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[44px] rounded-xl bg-[#D6B46A] px-4 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] transition-colors"
+          className="df-btn-primary w-full min-h-[44px] px-4 py-2.5 text-sm"
         >
           Got it
         </button>

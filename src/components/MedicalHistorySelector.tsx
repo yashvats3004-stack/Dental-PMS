@@ -161,8 +161,8 @@ export function ChiefComplaintSelector({ value, onChange }: ChiefComplaintSelect
               onClick={() => toggleOption(option)}
               className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 active
-                  ? 'border-[#D6B46A]/65 bg-[#D6B46A] text-[#0B0D10]'
-                  : 'border-white/[0.08] bg-[#171C22] text-[#C7CDD6] hover:border-[#D6B46A]/45 hover:bg-[#D6B46A]/10'
+                  ? 'border-[#C6A46A]/65 bg-[#142B3C] text-[#FFFEFB]'
+                  : 'border-[#E5DFD3] bg-[#FFFEFB] text-[#3C4D58] hover:border-[#C6A46A]/45 hover:bg-[#E8D6B3]/65'
               }`}
             >
               {option}
@@ -182,19 +182,19 @@ export function ChiefComplaintSelector({ value, onChange }: ChiefComplaintSelect
             value={parsed.customText}
             onChange={(e) => handleCustomChange(e.target.value)}
             placeholder="Additional / custom chief complaint details (optional)..."
-            className="w-full rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-2 text-xs text-[#E4E7EC] placeholder:text-[#778190]"
+            className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-2 text-xs text-[#253A4A] placeholder:text-[#68747C]"
           />
         )}
       </VoiceInputField>
       {value && (
-        <div className="flex items-start justify-between gap-2 text-[11px] text-[#8E96A4]">
+        <div className="flex items-start justify-between gap-2 text-[11px] text-[#68747C]">
           <span className="truncate">
-            Saved as: <strong className="text-[#C7CDD6]">{value}</strong>
+            Saved as: <strong className="text-[#3C4D58]">{value}</strong>
           </span>
           <button
             type="button"
             onClick={() => onChange('')}
-            className="text-[#778190] hover:text-[#E36B6B] shrink-0"
+            className="text-[#68747C] hover:text-[#B94D4D] shrink-0"
             title="Clear chief complaint"
           >
             <X className="h-3.5 w-3.5" />
@@ -254,45 +254,45 @@ export function MedicalHistorySelector({
   };
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#12161B] overflow-hidden">
+    <div className="rounded-xl border border-[#E5DFD3] bg-[#EFECE4] overflow-hidden">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#1D242C] transition-colors"
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#F4F0E7] transition-colors"
       >
         <div className="flex items-center gap-2 min-w-0">
           {expanded ? (
-            <ChevronUp className="h-4 w-4 text-[#D6B46A] shrink-0" />
+            <ChevronUp className="h-4 w-4 text-[#9B7B42] shrink-0" />
           ) : (
-            <Plus className="h-4 w-4 text-[#D6B46A] shrink-0" />
+            <Plus className="h-4 w-4 text-[#9B7B42] shrink-0" />
           )}
-          <span className="text-xs font-semibold text-[#F5F5F2]">
+          <span className="text-xs font-semibold text-[#172B3A]">
             Medical History (Optional)
             {!expanded && ' – Add Medical History +'}
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {hasNoneSelected ? (
-            <span className="rounded bg-[#42B883]/18 px-2 py-0.5 text-[10px] font-semibold text-[#7ED9B0]">
+            <span className="rounded bg-[#247A63]/18 px-2 py-0.5 text-[10px] font-semibold text-[#1D6350]">
               None of the Above
             </span>
           ) : selectedCount > 0 ? (
-            <span className="rounded bg-[#E6AE52]/18 px-2 py-0.5 text-[10px] font-semibold text-[#F5D391]">
+            <span className="rounded bg-[#B98742]/18 px-2 py-0.5 text-[10px] font-semibold text-[#8C6328]">
               {selectedCount} recorded
             </span>
           ) : (
-            <span className="text-[11px] text-[#8E96A4]">Optional</span>
+            <span className="text-[11px] text-[#68747C]">Optional</span>
           )}
-          {expanded && <ChevronDown className="h-4 w-4 text-[#778190] rotate-180" />}
+          {expanded && <ChevronDown className="h-4 w-4 text-[#68747C] rotate-180" />}
         </div>
       </button>
 
       {expanded && (
-        <div className="border-t border-white/[0.08] bg-[#171C22] p-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
-            <p className="text-[11px] text-[#8E96A4] flex items-center gap-1.5">
-              <ShieldAlert className="h-3.5 w-3.5 text-[#E6AE52] shrink-0" />
+        <div className="border-t border-[#E5DFD3] bg-[#FFFEFB] p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EFECE4]">
+            <p className="text-[11px] text-[#68747C] flex items-center gap-1.5">
+              <ShieldAlert className="h-3.5 w-3.5 text-[#B98742] shrink-0" />
               Select any applicable conditions, allergies, or history. Leave blank if unknown.
             </p>
             <button
@@ -300,8 +300,8 @@ export function MedicalHistorySelector({
               onClick={toggleNone}
               className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 hasNoneSelected
-                  ? 'border-emerald-600 bg-[#42B883] text-[#0B0D10]'
-                  : 'border-[#42B883]/30 bg-[#42B883]/12 text-[#7ED9B0] hover:bg-[#42B883]/18'
+                  ? 'border-emerald-600 bg-[#247A63] text-[#FFFEFB]'
+                  : 'border-[#247A63]/30 bg-[#247A63]/12 text-[#1D6350] hover:bg-[#247A63]/18'
               }`}
             >
               {hasNoneSelected ? '✓ None of the Above' : 'None of the Above'}
@@ -310,7 +310,7 @@ export function MedicalHistorySelector({
 
           {MEDICAL_HISTORY_CATEGORIES.map((category) => (
             <div key={category.key} className="space-y-2">
-              <h4 className="text-[11px] font-bold uppercase tracking-wide text-[#A6ADB7]">
+              <h4 className="text-[11px] font-bold uppercase tracking-wide text-[#68747C]">
                 {category.label}
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -321,15 +321,15 @@ export function MedicalHistorySelector({
                       key={option}
                       className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs cursor-pointer transition-colors ${
                         checked
-                          ? 'border-[#D6B46A]/65 bg-[#D6B46A]/10 text-[#E8CC8D] font-medium'
-                          : 'border-white/[0.08] bg-[#171C22] text-[#C7CDD6] hover:bg-[#12161B]'
+                          ? 'border-[#C6A46A]/65 bg-[#E8D6B3]/40 text-[#8F6F36] font-medium'
+                          : 'border-[#E5DFD3] bg-[#FFFEFB] text-[#3C4D58] hover:bg-[#EFECE4]'
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleOption(option)}
-                        className="h-3.5 w-3.5 rounded accent-[#D6B46A] shrink-0"
+                        className="h-3.5 w-3.5 rounded accent-[#C6A46A] shrink-0"
                       />
                       <span className="leading-snug">{option}</span>
                     </label>
@@ -339,8 +339,8 @@ export function MedicalHistorySelector({
             </div>
           ))}
 
-          <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
-            <label className="block text-[11px] font-bold uppercase tracking-wide text-[#A6ADB7]">
+          <div className="space-y-1.5 pt-2 border-t border-[#EFECE4]">
+            <label className="block text-[11px] font-bold uppercase tracking-wide text-[#68747C]">
               Additional / Custom Medical History Details
             </label>
             <VoiceInputField
@@ -355,21 +355,21 @@ export function MedicalHistorySelector({
                   value={hasNoneSelected ? '' : parsed.customText}
                   onChange={(e) => handleCustomChange(e.target.value)}
                   placeholder="e.g., Taking Aspirin 75 mg daily, Penicillin rash in 2021, HbA1c 7.2%..."
-                  className="w-full rounded-lg border border-white/14 bg-[#171C22] pl-3 pr-9 py-2 text-xs text-[#E4E7EC] placeholder:text-[#778190]"
+                  className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-9 py-2 text-xs text-[#253A4A] placeholder:text-[#68747C]"
                 />
               )}
             </VoiceInputField>
           </div>
 
           {value && (
-            <div className="flex items-start justify-between gap-2 rounded-lg bg-[#12161B] border border-white/[0.08] px-3 py-2 text-[11px] text-[#A6ADB7]">
+            <div className="flex items-start justify-between gap-2 rounded-lg bg-[#EFECE4] border border-[#E5DFD3] px-3 py-2 text-[11px] text-[#68747C]">
               <span>
-                Recorded summary: <strong className="text-[#F5F5F2]">{value}</strong>
+                Recorded summary: <strong className="text-[#172B3A]">{value}</strong>
               </span>
               <button
                 type="button"
                 onClick={() => onChange('')}
-                className="text-[#778190] hover:text-[#E36B6B] shrink-0 font-semibold"
+                className="text-[#68747C] hover:text-[#B94D4D] shrink-0 font-semibold"
               >
                 Clear
               </button>

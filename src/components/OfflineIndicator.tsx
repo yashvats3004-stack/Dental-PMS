@@ -37,9 +37,9 @@ export function OfflineIndicator() {
       <div
         role="status"
         aria-live="polite"
-        className="no-print border-b border-[#E6AE52]/30 bg-[#1B1710] px-4 py-2 text-xs text-[#F5D391] flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 text-center"
+        className="no-print border-b border-[#B98742]/30 bg-[#FBF5E8] px-4 py-2 text-xs text-[#8C6328] flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 text-center"
       >
-        <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#E6AE52]" />
+        <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#B98742]" />
         <span>
           Offline — open forms stay on screen, but saving and syncing require internet.
         </span>
@@ -47,7 +47,7 @@ export function OfflineIndicator() {
           type="button"
           onClick={handleRetry}
           disabled={checking}
-          className="inline-flex items-center gap-1 rounded-md border border-[#E6AE52]/40 bg-[#E6AE52]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#F5D391] hover:bg-[#E6AE52]/25 transition-colors disabled:opacity-60"
+          className="inline-flex items-center gap-1 rounded-md border border-[#B98742]/40 bg-[#B98742]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#8C6328] hover:bg-[#B98742]/25 transition-colors disabled:opacity-60"
         >
           <RefreshCw className={`h-3 w-3 ${checking ? 'animate-spin' : ''}`} />
           <span>{checking ? 'Checking…' : 'Retry'}</span>
@@ -61,9 +61,9 @@ export function OfflineIndicator() {
       <div
         role="status"
         aria-live="polite"
-        className="no-print border-b border-[#42B883]/30 bg-[#121D19] px-4 py-1.5 text-xs text-[#BFEAD4] flex items-center justify-center gap-2 text-center"
+        className="no-print border-b border-[#247A63]/30 bg-[#ECF5F1] px-4 py-1.5 text-xs font-medium text-[#1D6350] flex items-center justify-center gap-2 text-center"
       >
-        <Wifi className="h-3.5 w-3.5 shrink-0 text-[#42B883]" />
+        <Wifi className="h-3.5 w-3.5 shrink-0 text-[#247A63]" />
         <span>Back online. You can continue saving and syncing clinic records.</span>
       </div>
     );
@@ -74,9 +74,9 @@ export function OfflineIndicator() {
       <div
         role="status"
         aria-live="polite"
-        className="no-print border-b border-white/[0.08] bg-[#12161B] px-4 py-1.5 text-[11px] text-[#C7CDD6] flex items-center justify-center gap-2 text-center"
+        className="no-print border-b border-[#E5DFD3] bg-[#EFECE4] px-4 py-1.5 text-[11px] text-[#3C4D58] flex items-center justify-center gap-2 text-center"
       >
-        <SignalLow className="h-3.5 w-3.5 shrink-0 text-[#D6B46A]" />
+        <SignalLow className="h-3.5 w-3.5 shrink-0 text-[#9B7B42]" />
         <span>Low-bandwidth connection detected — screens load progressively to save data.</span>
       </div>
     );

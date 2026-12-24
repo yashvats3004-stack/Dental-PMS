@@ -1,7 +1,14 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'clinical' | 'danger' | 'icon';
+export type ButtonVariant =
+  | 'primary'
+  | 'cta'
+  | 'secondary'
+  | 'tertiary'
+  | 'clinical'
+  | 'danger'
+  | 'icon';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -14,29 +21,31 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#D6B46A] text-[#0B0D10] hover:bg-[#E8CC8D] active:bg-[#C6A257] font-semibold shadow-[0_2px_10px_rgba(214,180,106,0.18)] disabled:bg-[#D6B46A]/45',
+    'bg-[#142B3C] text-[#FFFEFB] border border-[#E8D6B3]/30 hover:bg-[#203D50] hover:border-[#C6A46A]/55 active:bg-[#0F2230] font-semibold shadow-[0_6px_18px_rgba(20,43,60,0.20),inset_0_1px_0_rgba(232,214,179,0.22)]',
+  cta:
+    'bg-gradient-to-br from-[#E8D6B3] via-[#D4B379] to-[#C6A46A] text-[#142B3C] border border-[#9E7E46]/35 hover:brightness-[1.03] font-bold shadow-[0_6px_18px_rgba(198,164,106,0.28),inset_0_1px_0_rgba(255,254,251,0.55)]',
   secondary:
-    'bg-[#1D242C] text-[#F5F5F2] border border-white/12 hover:bg-[#252E38] hover:border-white/20 font-medium',
+    'bg-[#FFFEFB] text-[#142B3C] border border-[#DFD7C8] hover:bg-[#F7F5F0] hover:border-[#C6A46A] active:bg-[#EFECE4] font-semibold shadow-[0_2px_6px_rgba(20,43,60,0.05)]',
   tertiary:
-    'bg-transparent text-[#A6ADB7] hover:text-[#F5F5F2] hover:bg-white/[0.06] font-medium',
+    'bg-transparent text-[#68747C] hover:text-[#142B3C] hover:bg-[#EFECE4]/80 font-medium',
   clinical:
-    'bg-[#38A8A0]/15 text-[#7CE0D8] border border-[#38A8A0]/30 hover:bg-[#38A8A0]/25 font-semibold',
+    'bg-[#247A63]/10 text-[#1D6350] border border-[#247A63]/28 hover:bg-[#247A63]/16 font-semibold shadow-[0_1px_3px_rgba(36,122,99,0.08)]',
   danger:
-    'bg-[#E36B6B]/12 text-[#F3A5A5] border border-[#E36B6B]/30 hover:bg-[#E36B6B]/22 font-semibold',
+    'bg-[#B94D4D]/8 text-[#9E3C3C] border border-[#B94D4D]/28 hover:bg-[#B94D4D]/15 font-semibold',
   icon:
-    'bg-transparent text-[#A6ADB7] hover:text-[#F5F5F2] hover:bg-white/[0.07] border border-transparent hover:border-white/10',
+    'bg-transparent text-[#68747C] hover:text-[#142B3C] hover:bg-[#EFECE4]/85 border border-transparent hover:border-[#E5DFD3]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'min-h-[36px] px-3 py-1.5 text-xs rounded-lg gap-1.5',
-  md: 'min-h-[42px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm rounded-xl gap-2',
-  lg: 'min-h-[46px] px-5 py-2.5 text-sm rounded-xl gap-2',
+  sm: 'min-h-[38px] px-3.5 py-1.5 text-xs rounded-[14px] gap-1.5',
+  md: 'min-h-[44px] sm:min-h-[42px] px-4 py-2 text-xs sm:text-sm rounded-[15px] gap-2',
+  lg: 'min-h-[48px] px-5 py-2.5 text-sm rounded-[16px] gap-2',
 };
 
 const ICON_SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-9 w-9 rounded-lg',
-  md: 'h-11 w-11 sm:h-10 sm:w-10 rounded-xl',
-  lg: 'h-11 w-11 rounded-xl',
+  sm: 'h-9 w-9 rounded-[12px]',
+  md: 'h-11 w-11 sm:h-10 sm:w-10 rounded-[14px]',
+  lg: 'h-11 w-11 rounded-[14px]',
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -62,7 +71,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       ref={ref}
       type={type}
       disabled={isDisabled}
-      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.98] disabled:opacity-55 disabled:cursor-not-allowed disabled:active:scale-100 cursor-pointer ${VARIANT_CLASSES[variant]} ${sizing} ${className}`}
+      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 cursor-pointer ${VARIANT_CLASSES[variant]} ${sizing} ${className}`}
       {...rest}
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin shrink-0" /> : leftIcon}

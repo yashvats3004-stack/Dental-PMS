@@ -14,11 +14,11 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-2xl border transition-colors duration-150 ${
+      className={`rounded-[20px] border transition-all duration-150 bg-[#FFFEFB] border-[#E5DFD3] ${
         elevated
-          ? 'bg-[#1D242C] border-white/12 shadow-[0_12px_32px_rgba(0,0,0,0.4)]'
-          : 'bg-[#171C22] border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.35)]'
-      } ${interactive ? 'hover:border-[#D6B46A]/40' : ''} ${className}`}
+          ? 'shadow-[0_14px_34px_rgba(20,43,60,0.09),0_3px_10px_rgba(20,43,60,0.04)]'
+          : 'shadow-[0_2px_10px_rgba(20,43,60,0.04),0_1px_2px_rgba(20,43,60,0.03)]'
+      } ${interactive ? 'hover:border-[#C6A46A]/65 hover:shadow-[0_8px_22px_rgba(20,43,60,0.08)]' : ''} ${className}`}
       {...rest}
     >
       {children}
@@ -40,10 +40,10 @@ export function SectionHeader({
   return (
     <div className={`flex flex-wrap items-center justify-between gap-3 ${className}`}>
       <div className="min-w-0">
-        <h3 className="font-display text-sm sm:text-[15px] font-bold tracking-tight text-[#F5F5F2] truncate">
+        <h3 className="font-display text-sm sm:text-[15px] font-bold tracking-tight text-[#172B3A] truncate">
           {title}
         </h3>
-        {subtitle && <p className="mt-0.5 text-xs text-[#A6ADB7] truncate">{subtitle}</p>}
+        {subtitle && <p className="mt-0.5 text-xs text-[#68747C] truncate">{subtitle}</p>}
       </div>
       {action && <div className="flex items-center gap-2 shrink-0">{action}</div>}
     </div>
@@ -65,12 +65,12 @@ export function EmptyState({
 }) {
   return (
     <div className={`px-6 py-10 text-center flex flex-col items-center justify-center ${className}`}>
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.04] border border-white/[0.08] text-[#A6ADB7]">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EFECE4] border border-[#E5DFD3] text-[#68747C]">
         {icon}
       </div>
-      <p className="mt-3.5 text-sm font-semibold text-[#F5F5F2]">{title}</p>
+      <p className="mt-3.5 text-sm font-semibold text-[#172B3A]">{title}</p>
       {description && (
-        <p className="mt-1 text-xs text-[#A6ADB7] max-w-xs leading-relaxed">{description}</p>
+        <p className="mt-1 text-xs text-[#68747C] max-w-xs leading-relaxed">{description}</p>
       )}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -78,5 +78,5 @@ export function EmptyState({
 }
 
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`df-skeleton rounded-lg ${className}`} aria-hidden="true" />;
+  return <div className={`df-skeleton rounded-xl ${className}`} aria-hidden="true" />;
 }

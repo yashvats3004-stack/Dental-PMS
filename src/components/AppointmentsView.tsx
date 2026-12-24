@@ -33,19 +33,19 @@ function getRowStatusOptions(current: AppointmentStatus): AppointmentStatus[] {
 function getStatusClasses(status: AppointmentStatus): string {
   switch (status) {
     case 'Completed':
-      return 'border-[#42B883]/30 text-[#7ED9B0]';
+      return 'border-[#247A63]/30 text-[#1D6350]';
     case 'Confirmed':
-      return 'border-[#D6B46A]/30 text-[#E8CC8D]';
+      return 'border-[#C6A46A]/30 text-[#8F6F36]';
     case 'Checked In':
     case 'Waiting':
-      return 'border-[#E6AE52]/30 text-[#F5D391]';
+      return 'border-[#B98742]/30 text-[#8C6328]';
     case 'In Progress':
-      return 'border-[#38A8A0]/30 text-[#7CE0D8]';
+      return 'border-[#2A7D75]/30 text-[#1D665F]';
     case 'Cancelled':
     case 'No Show':
-      return 'border-[#E36B6B]/30 text-[#E36B6B]';
+      return 'border-[#B94D4D]/30 text-[#B94D4D]';
     default:
-      return 'border-[#38A8A0]/30 text-[#7CE0D8]';
+      return 'border-[#2A7D75]/30 text-[#1D665F]';
   }
 }
 
@@ -55,23 +55,23 @@ const PRIORITY_BADGE_MAP: Record<
 > = {
   today: {
     label: 'Today',
-    className: 'bg-[#D6B46A]/10 text-[#E8CC8D] border-[#D6B46A]/30',
+    className: 'bg-[#E8D6B3]/40 text-[#8F6F36] border-[#C6A46A]/30',
   },
   future: {
     label: 'Upcoming',
-    className: 'bg-[#38A8A0]/12 text-[#7CE0D8] border-[#38A8A0]/30',
+    className: 'bg-[#2A7D75]/12 text-[#1D665F] border-[#2A7D75]/30',
   },
   past: {
     label: 'Past',
-    className: 'bg-[#E6AE52]/12 text-[#F5D391] border-[#E6AE52]/30',
+    className: 'bg-[#B98742]/12 text-[#8C6328] border-[#B98742]/30',
   },
   completed: {
     label: 'Completed',
-    className: 'bg-[#42B883]/12 text-[#7ED9B0] border-[#42B883]/30',
+    className: 'bg-[#247A63]/12 text-[#1D6350] border-[#247A63]/30',
   },
   cancelled: {
     label: 'Closed',
-    className: 'bg-[#1D242C] text-[#A6ADB7] border-white/[0.08]',
+    className: 'bg-[#F4F0E7] text-[#68747C] border-[#E5DFD3]',
   },
 };
 
@@ -200,14 +200,14 @@ export function AppointmentsView({
     <div className="space-y-5">
       {/* Post-booking Confirmation Card */}
       {recentlyBooked && (
-        <div className="rounded-2xl border border-[#42B883]/30 bg-[#42B883]/12 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="rounded-2xl border border-[#247A63]/30 bg-[#247A63]/12 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="h-5 w-5 text-[#42B883] shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-5 w-5 text-[#247A63] shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-bold text-[#7ED9B0]">
+              <p className="text-sm font-bold text-[#1D6350]">
                 Appointment Saved ({recentlyBooked.id})
               </p>
-              <p className="text-xs text-[#7ED9B0] mt-0.5">
+              <p className="text-xs text-[#1D6350] mt-0.5">
                 {recentlyBooked.patientName || 'Patient'} ·{' '}
                 {formatDisplayDate(recentlyBooked.date)} at {formatDisplayTime(recentlyBooked.time)}
                 {recentlyBooked.chiefComplaint ? ` · ${recentlyBooked.chiefComplaint}` : ''}
@@ -223,7 +223,7 @@ export function AppointmentsView({
               <button
                 type="button"
                 onClick={() => onOpenPatientProfile(recentlyBooked.patientId)}
-                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#42B883]/30 bg-[#171C22] px-3 py-1.5 text-xs font-semibold text-[#7ED9B0] hover:bg-[#42B883]/18"
+                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#247A63]/30 bg-[#FFFEFB] px-3 py-1.5 text-xs font-semibold text-[#1D6350] hover:bg-[#247A63]/18"
               >
                 <User className="h-3.5 w-3.5" />
                 Patient Profile
@@ -232,9 +232,9 @@ export function AppointmentsView({
             <button
               type="button"
               onClick={() => onGeneratePrescription(recentlyBooked.patientId, recentlyBooked.id)}
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#D6B46A]/30 bg-[#171C22] px-3 py-1.5 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/10"
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#C6A46A]/30 bg-[#FFFEFB] px-3 py-1.5 text-xs font-semibold text-[#8F6F36] hover:bg-[#E8D6B3]/65"
             >
-              <Pill className="h-3.5 w-3.5 text-[#D6B46A]" />
+              <Pill className="h-3.5 w-3.5 text-[#9B7B42]" />
               Create Rx
             </button>
             <PatientCommGroup
@@ -255,7 +255,7 @@ export function AppointmentsView({
             <button
               type="button"
               onClick={onDismissRecentlyBooked}
-              className="rounded-lg p-1.5 text-[#42B883] hover:bg-[#42B883]/18"
+              className="rounded-lg p-1.5 text-[#247A63] hover:bg-[#247A63]/18"
               aria-label="Dismiss confirmation"
             >
               <X className="h-4 w-4" />
@@ -268,17 +268,17 @@ export function AppointmentsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 flex-1">
           <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#778190]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#68747C]" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search patient, complaint, treatment, or ID..."
-              className="w-full min-h-[42px] rounded-xl border border-white/[0.08] bg-[#171C22] pl-9 pr-3 py-2 text-sm"
+              className="w-full min-h-[42px] rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] pl-9 pr-3 py-2 text-sm"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[#1D242C] p-1 self-start">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[#F4F0E7] p-1 self-start">
             {(
               [
                 ['today', 'Today'],
@@ -292,8 +292,8 @@ export function AppointmentsView({
                 onClick={() => setDateFilter(val)}
                 className={`min-h-[34px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   dateFilter === val
-                    ? 'bg-[#171C22] text-[#F5F5F2] shadow-xs'
-                    : 'text-[#A6ADB7] hover:text-[#F5F5F2]'
+                    ? 'bg-[#FFFEFB] text-[#172B3A] shadow-xs'
+                    : 'text-[#68747C] hover:text-[#172B3A]'
                 }`}
               >
                 {label}
@@ -304,7 +304,7 @@ export function AppointmentsView({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'All' | AppointmentStatus)}
-            className="w-full sm:w-auto min-h-[42px] rounded-xl border border-white/[0.08] bg-[#171C22] px-3 py-2 text-xs font-medium text-[#C7CDD6]"
+            className="w-full sm:w-auto min-h-[42px] rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] px-3 py-2 text-xs font-medium text-[#3C4D58]"
           >
             <option value="All">All statuses</option>
             {STATUS_LIST.map((s) => (
@@ -318,7 +318,7 @@ export function AppointmentsView({
         <button
           type="button"
           onClick={() => onOpenBookingModal()}
-          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#D6B46A] px-4 py-2 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A] transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[15px] bg-[#142B3C] shadow-[0_6px_18px_rgba(20,43,60,0.18)] border border-[#E8D6B3]/25 px-4 py-2 text-sm font-semibold text-[#FFFEFB] hover:bg-[#203D50] transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
           <span>New Appointment</span>
@@ -326,18 +326,18 @@ export function AppointmentsView({
       </div>
 
       {/* Appointments List */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] overflow-hidden">
+      <div className="rounded-2xl border border-[#E5DFD3] bg-[#FFFEFB] overflow-hidden">
         {filteredAppointments.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <Calendar className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="mt-2 text-sm font-semibold text-[#E4E7EC]">No appointments found</p>
-            <p className="mt-1 text-xs text-[#8E96A4]">
+            <p className="mt-2 text-sm font-semibold text-[#253A4A]">No appointments found</p>
+            <p className="mt-1 text-xs text-[#68747C]">
               Try switching date filters or click New Appointment to book a visit.
             </p>
             <button
               type="button"
               onClick={() => onOpenBookingModal()}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#D6B46A] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-4 py-2 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
             >
               <Plus className="h-3.5 w-3.5" />
               Book Appointment
@@ -346,7 +346,7 @@ export function AppointmentsView({
         ) : (
           <>
             {/* Mobile Appointment Cards (< md) */}
-            <div className="md:hidden divide-y divide-white/[0.06]">
+            <div className="md:hidden divide-y divide-[#EFECE4]">
               {visibleAppointments.map((apt) => {
                 const priorityGroup = getAppointmentPriorityGroup(apt, todayISO);
                 const priorityBadge = PRIORITY_BADGE_MAP[priorityGroup];
@@ -355,13 +355,13 @@ export function AppointmentsView({
                 <div
                   key={apt.id}
                   className={`cv-auto p-4 space-y-2.5 ${
-                    recentlyBooked?.id === apt.id ? 'bg-[#D6B46A]/10' : ''
+                    recentlyBooked?.id === apt.id ? 'bg-[#E8D6B3]/40' : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="text-sm font-bold text-[#F5F5F2] truncate">
+                        <p className="text-sm font-bold text-[#172B3A] truncate">
                           {apt.patientName || 'Unnamed Patient'}
                         </p>
                         <span
@@ -370,7 +370,7 @@ export function AppointmentsView({
                           {priorityBadge.label}
                         </span>
                       </div>
-                      <p className="text-xs font-mono text-[#8E96A4]">
+                      <p className="text-xs font-mono text-[#68747C]">
                         {formatDisplayDate(apt.date)} · {formatDisplayTime(apt.time)} · {apt.id}
                       </p>
                     </div>
@@ -383,7 +383,7 @@ export function AppointmentsView({
                           setPendingStatusChange({ appointment: apt, nextStatus: next });
                         }
                       }}
-                      className={`rounded-lg border px-2 py-1 text-xs font-semibold bg-[#171C22] shrink-0 ${getStatusClasses(
+                      className={`rounded-lg border px-2 py-1 text-xs font-semibold bg-[#FFFEFB] shrink-0 ${getStatusClasses(
                         apt.status
                       )}`}
                     >
@@ -397,19 +397,19 @@ export function AppointmentsView({
 
                   <div className="text-xs space-y-1">
                     {apt.chiefComplaint ? (
-                      <p className="font-medium text-[#E4E7EC]">{apt.chiefComplaint}</p>
+                      <p className="font-medium text-[#253A4A]">{apt.chiefComplaint}</p>
                     ) : (
-                      <p className="text-[#778190] italic">No chief complaint recorded</p>
+                      <p className="text-[#68747C] italic">No chief complaint recorded</p>
                     )}
                     {linkedPatient?.medicalHistory && (
-                      <p className="text-[11px] text-[#F5D391] bg-[#E6AE52]/12 border border-[#E6AE52]/30/70 rounded px-2 py-0.5 inline-block">
+                      <p className="text-[11px] text-[#8C6328] bg-[#B98742]/12 border border-[#B98742]/30/70 rounded px-2 py-0.5 inline-block">
                         History: {linkedPatient.medicalHistory}
                       </p>
                     )}
-                    {apt.purpose && <p className="text-[#A6ADB7]">{apt.purpose}</p>}
-                    {apt.notes && <p className="text-[#8E96A4]">{apt.notes}</p>}
+                    {apt.purpose && <p className="text-[#68747C]">{apt.purpose}</p>}
+                    {apt.notes && <p className="text-[#68747C]">{apt.notes}</p>}
                     {apt.totalCharges > 0 && (
-                      <p className="font-mono font-semibold text-[#E8CC8D]">
+                      <p className="font-mono font-semibold text-[#8F6F36]">
                         Est. Charges: {formatCurrency(apt.totalCharges, currency)}
                       </p>
                     )}
@@ -420,26 +420,26 @@ export function AppointmentsView({
                       <button
                         type="button"
                         onClick={() => onOpenPatientProfile(apt.patientId)}
-                        className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#171C22] px-2.5 py-1.5 text-xs font-medium text-[#C7CDD6]"
+                        className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2.5 py-1.5 text-xs font-medium text-[#3C4D58]"
                       >
-                        <User className="h-3.5 w-3.5 text-[#A6ADB7]" />
+                        <User className="h-3.5 w-3.5 text-[#68747C]" />
                         Profile
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => onEditAppointment(apt)}
-                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#171C22] px-2.5 py-1.5 text-xs font-medium text-[#C7CDD6]"
+                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2.5 py-1.5 text-xs font-medium text-[#3C4D58]"
                     >
-                      <Pencil className="h-3.5 w-3.5 text-[#A6ADB7]" />
+                      <Pencil className="h-3.5 w-3.5 text-[#68747C]" />
                       Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => onGeneratePrescription(apt.patientId, apt.id)}
-                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-2.5 py-1.5 text-xs font-semibold text-[#E8CC8D]"
+                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[#C6A46A]/30 bg-[#E8D6B3]/40 px-2.5 py-1.5 text-xs font-semibold text-[#8F6F36]"
                     >
-                      <Pill className="h-3.5 w-3.5 text-[#D6B46A]" />
+                      <Pill className="h-3.5 w-3.5 text-[#9B7B42]" />
                       Rx
                     </button>
                     <PatientCommGroup
@@ -459,17 +459,17 @@ export function AppointmentsView({
                     <button
                       type="button"
                       onClick={() => onGenerateInvoice(apt.patientId, apt.id)}
-                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#171C22] px-2.5 py-1.5 text-xs font-medium text-[#C7CDD6]"
+                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2.5 py-1.5 text-xs font-medium text-[#3C4D58]"
                     >
-                      <FileText className="h-3.5 w-3.5 text-[#38A8A0]" />
+                      <FileText className="h-3.5 w-3.5 text-[#2A7D75]" />
                       Invoice
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenDentalChart(apt.patientId)}
-                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#171C22] px-2.5 py-1.5 text-xs font-medium text-[#C7CDD6]"
+                      className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2.5 py-1.5 text-xs font-medium text-[#3C4D58]"
                     >
-                      <Smile className="h-3.5 w-3.5 text-[#D6B46A]" />
+                      <Smile className="h-3.5 w-3.5 text-[#9B7B42]" />
                       Chart
                     </button>
                   </div>
@@ -480,7 +480,7 @@ export function AppointmentsView({
             {/* Desktop Table (md+) */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-white/[0.08] bg-[#12161B] text-xs font-semibold text-[#A6ADB7]">
+                <thead className="border-b border-[#E5DFD3] bg-[#EFECE4] text-xs font-semibold text-[#68747C]">
                   <tr>
                     <th className="px-4 py-3">Date & Time</th>
                     <th className="px-4 py-3">Patient</th>
@@ -490,7 +490,7 @@ export function AppointmentsView({
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-[#EFECE4]">
                   {visibleAppointments.map((apt) => {
                     const priorityGroup = getAppointmentPriorityGroup(apt, todayISO);
                     const priorityBadge = PRIORITY_BADGE_MAP[priorityGroup];
@@ -498,13 +498,13 @@ export function AppointmentsView({
                     return (
                     <tr
                       key={apt.id}
-                      className={`hover:bg-[#12161B] ${
-                        recentlyBooked?.id === apt.id ? 'bg-[#D6B46A]/10' : ''
+                      className={`hover:bg-[#EFECE4] ${
+                        recentlyBooked?.id === apt.id ? 'bg-[#E8D6B3]/40' : ''
                       }`}
                     >
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
-                          <p className="font-mono text-xs font-semibold text-[#F5F5F2] tabular-nums">
+                          <p className="font-mono text-xs font-semibold text-[#172B3A] tabular-nums">
                             {formatDisplayDate(apt.date)}
                           </p>
                           <span
@@ -513,7 +513,7 @@ export function AppointmentsView({
                             {priorityBadge.label}
                           </span>
                         </div>
-                        <p className="font-mono text-xs text-[#D6B46A] tabular-nums">
+                        <p className="font-mono text-xs text-[#9B7B42] tabular-nums">
                           {formatDisplayTime(apt.time)}
                         </p>
                       </td>
@@ -522,21 +522,21 @@ export function AppointmentsView({
                           <button
                             type="button"
                             onClick={() => onOpenPatientProfile(apt.patientId)}
-                            className="font-semibold text-[#F5F5F2] hover:text-[#D6B46A] hover:underline text-left"
+                            className="font-semibold text-[#172B3A] hover:text-[#9B7B42] hover:underline text-left"
                           >
                             {apt.patientName || 'Unnamed Patient'}
                           </button>
                         ) : (
-                          <p className="font-semibold text-[#F5F5F2]">
+                          <p className="font-semibold text-[#172B3A]">
                             {apt.patientName || 'Unnamed Patient'}
                           </p>
                         )}
-                        <p className="text-xs text-[#8E96A4] font-mono">
+                        <p className="text-xs text-[#68747C] font-mono">
                           {apt.id} · {apt.patientPhone || 'No phone'}
                         </p>
                         {linkedPatient?.medicalHistory && (
                           <p
-                            className="mt-0.5 text-[10px] text-[#F5D391] truncate max-w-[200px]"
+                            className="mt-0.5 text-[10px] text-[#8C6328] truncate max-w-[200px]"
                             title={linkedPatient.medicalHistory}
                           >
                             History: {linkedPatient.medicalHistory}
@@ -545,18 +545,18 @@ export function AppointmentsView({
                       </td>
                       <td className="px-4 py-3 max-w-xs">
                         {apt.chiefComplaint ? (
-                          <p className="text-xs font-medium text-[#F5F5F2]">{apt.chiefComplaint}</p>
+                          <p className="text-xs font-medium text-[#172B3A]">{apt.chiefComplaint}</p>
                         ) : (
-                          <p className="text-xs text-[#778190] italic">—</p>
+                          <p className="text-xs text-[#68747C] italic">—</p>
                         )}
                         {apt.purpose && (
-                          <p className="text-xs text-[#8E96A4] truncate">{apt.purpose}</p>
+                          <p className="text-xs text-[#68747C] truncate">{apt.purpose}</p>
                         )}
                         {apt.notes && (
-                          <p className="text-xs text-[#8E96A4] truncate">{apt.notes}</p>
+                          <p className="text-xs text-[#68747C] truncate">{apt.notes}</p>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-[#F5F5F2] tabular-nums whitespace-nowrap">
+                      <td className="px-4 py-3 font-mono text-xs font-semibold text-[#172B3A] tabular-nums whitespace-nowrap">
                         {apt.totalCharges > 0 ? formatCurrency(apt.totalCharges, currency) : '—'}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -569,7 +569,7 @@ export function AppointmentsView({
                               setPendingStatusChange({ appointment: apt, nextStatus: next });
                             }
                           }}
-                          className={`rounded-md border px-2.5 py-1 text-xs font-semibold bg-[#171C22] ${getStatusClasses(
+                          className={`rounded-md border px-2.5 py-1 text-xs font-semibold bg-[#FFFEFB] ${getStatusClasses(
                             apt.status
                           )}`}
                         >
@@ -587,9 +587,9 @@ export function AppointmentsView({
                               type="button"
                               onClick={() => onOpenPatientProfile(apt.patientId)}
                               title="Open Patient Profile"
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#171C22] px-2 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
                             >
-                              <User className="h-3.5 w-3.5 text-[#8E96A4]" />
+                              <User className="h-3.5 w-3.5 text-[#68747C]" />
                               Profile
                             </button>
                           )}
@@ -597,25 +597,25 @@ export function AppointmentsView({
                             type="button"
                             onClick={() => onEditAppointment(apt)}
                             title="Edit Appointment"
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#171C22] px-2 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
                           >
-                            <Pencil className="h-3.5 w-3.5 text-[#8E96A4]" />
+                            <Pencil className="h-3.5 w-3.5 text-[#68747C]" />
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => onGeneratePrescription(apt.patientId, apt.id)}
                             title="Create Prescription"
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-2 py-1.5 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#C6A46A]/30 bg-[#E8D6B3]/40 px-2 py-1.5 text-xs font-semibold text-[#8F6F36] hover:bg-[#E8D6B3]/65"
                           >
-                            <Pill className="h-3.5 w-3.5 text-[#D6B46A]" />
+                            <Pill className="h-3.5 w-3.5 text-[#9B7B42]" />
                             Rx
                           </button>
                           <button
                             type="button"
                             onClick={() => onOpenDentalChart(apt.patientId)}
                             title="Open Dental Chart"
-                            className="rounded-lg border border-white/[0.08] bg-[#171C22] px-2 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                            className="rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
                           >
                             Chart
                           </button>
@@ -623,7 +623,7 @@ export function AppointmentsView({
                             type="button"
                             onClick={() => onGenerateInvoice(apt.patientId, apt.id)}
                             title="Generate Invoice"
-                            className="rounded-lg border border-white/[0.08] bg-[#171C22] px-2 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                            className="rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
                           >
                             Invoice
                           </button>
@@ -648,7 +648,7 @@ export function AppointmentsView({
                 </tbody>
               </table>
             </div>
-            <div className="p-3 border-t border-white/[0.06]">
+            <div className="p-3 border-t border-[#EFECE4]">
               <LoadMoreBar
                 shownCount={visibleAppointments.length}
                 totalCount={filteredAppointments.length}

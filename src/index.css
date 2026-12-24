@@ -2,41 +2,54 @@
 
 @theme {
   --font-display: "Manrope", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* DentFlow Obsidian & Champagne Gold Design Tokens */
-  --color-obsidian: #0B0D10;
-  --color-surface: #12161B;
-  --color-card: #171C22;
-  --color-elevated: #1D242C;
-  --color-gold: #D6B46A;
-  --color-gold-light: #E8CC8D;
-  --color-gold-dim: #9E8348;
-  --color-ivory: #F5F5F2;
-  --color-silver: #A6ADB7;
-  --color-clinical: #38A8A0;
-  --color-success: #42B883;
-  --color-warning: #E6AE52;
-  --color-danger: #E36B6B;
+  /* DentFlow Light Luxury Brand Palette */
+  --color-pearl: #F7F5F0;
+  --color-ivory: #EFECE4;
+  --color-porcelain: #FFFEFB;
+  --color-navy: #142B3C;
+  --color-navy-hover: #203D50;
+  --color-gold: #C6A46A;
+  --color-gold-soft: #E8D6B3;
+  --color-gold-dim: #9E7E46;
+  --color-ink: #172B3A;
+  --color-slate-muted: #68747C;
+  --color-border-warm: #E5DFD3;
+  --color-success: #247A63;
+  --color-warning: #B98742;
+  --color-danger: #B94D4D;
+  --color-clinical: #2A7D75;
 }
 
 /* Reserve unobstructed space for the host platform's bottom-edge "Powered by Netlify" badge */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   --netlify-badge-clearance: 48px;
-  --df-bg: #0B0D10;
-  --df-surface: #12161B;
-  --df-card: #171C22;
-  --df-elevated: #1D242C;
-  --df-border: rgba(255, 255, 255, 0.08);
-  --df-border-strong: rgba(255, 255, 255, 0.14);
-  --df-gold: #D6B46A;
-  --df-gold-light: #E8CC8D;
-  --df-text: #F5F5F2;
-  --df-text-muted: #A6ADB7;
-  --df-teal: #38A8A0;
+  --df-bg: #F7F5F0;
+  --df-surface: #EFECE4;
+  --df-card: #FFFEFB;
+  --df-elevated: #FFFEFB;
+  --df-border: #E5DFD3;
+  --df-border-strong: #D7CEBE;
+  --df-navy: #142B3C;
+  --df-navy-hover: #203D50;
+  --df-gold: #C6A46A;
+  --df-gold-soft: #E8D6B3;
+  --df-gold-deep: #9B7B42;
+  --df-text: #172B3A;
+  --df-text-muted: #68747C;
+  --df-success: #247A63;
+  --df-warning: #B98742;
+  --df-danger: #B94D4D;
+  --df-teal: #2A7D75;
   --df-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --df-shadow-card: 0 2px 10px rgba(20, 43, 60, 0.04), 0 1px 2px rgba(20, 43, 60, 0.03);
+  --df-shadow-elevated: 0 14px 36px rgba(20, 43, 60, 0.09), 0 3px 10px rgba(20, 43, 60, 0.04);
+  --df-shadow-navy: 0 6px 18px rgba(20, 43, 60, 0.22), inset 0 1px 0 rgba(232, 214, 179, 0.22);
+  --df-shadow-gold: 0 6px 18px rgba(198, 164, 106, 0.28), inset 0 1px 0 rgba(255, 254, 251, 0.55);
 }
 
 @layer base {
@@ -51,40 +64,45 @@
 
   body {
     background-color: var(--df-bg);
+    background-image:
+      radial-gradient(ellipse 90% 55% at 50% -10%, rgba(232, 214, 179, 0.32) 0%, transparent 62%),
+      radial-gradient(ellipse 65% 45% at 96% 100%, rgba(198, 164, 106, 0.11) 0%, transparent 60%),
+      radial-gradient(rgba(20, 43, 60, 0.028) 0.7px, transparent 0.7px);
+    background-size: 100% 100%, 100% 100%, 22px 22px;
     color: var(--df-text);
     overflow-x: clip;
     min-height: 100dvh;
-    letter-spacing: 0.005em;
+    letter-spacing: 0.003em;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     text-wrap: balance;
     letter-spacing: -0.02em;
+    color: var(--df-text);
   }
 
   button, a, select, input, textarea {
-    outline-color: #D6B46A;
+    outline-color: #C6A46A;
   }
 
   :focus-visible {
-    outline: 2px solid #D6B46A;
+    outline: 2px solid #C6A46A;
     outline-offset: 2px;
   }
 
-  /* Native dark form controls & selects */
+  /* Native light form controls & selects */
   input, select, textarea {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   input[type="date"]::-webkit-calendar-picker-indicator,
   input[type="time"]::-webkit-calendar-picker-indicator {
-    filter: invert(0.85) sepia(0.15) saturate(0.8) hue-rotate(5deg);
-    opacity: 0.78;
+    opacity: 0.65;
     cursor: pointer;
   }
 
-  /* Keep white A4 printable previews strictly light-mode for clean paper output */
+  /* White A4 printable previews strictly light-mode for crisp paper output */
   .print-only-sheet,
   .print-only-sheet input,
   .print-only-sheet select,
@@ -106,44 +124,153 @@
   .df-card {
     background-color: var(--df-card);
     border: 1px solid var(--df-border);
-    border-radius: 1rem;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    border-radius: 1.125rem;
+    box-shadow: var(--df-shadow-card);
   }
 
   .df-card-elevated {
     background-color: var(--df-elevated);
-    border: 1px solid var(--df-border-strong);
-    border-radius: 1rem;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--df-border);
+    border-radius: 1.25rem;
+    box-shadow: var(--df-shadow-elevated);
+  }
+
+  /* Subtle warm champagne-ivory textured surface reserved for hero & key cards */
+  .df-hero-surface {
+    background-color: #FFFEFB;
+    background-image:
+      linear-gradient(135deg, #FFFEFB 0%, #F9F5EC 58%, #F2EADB 100%),
+      radial-gradient(rgba(198, 164, 106, 0.08) 0.75px, transparent 0.75px);
+    background-size: 100% 100%, 16px 16px;
+    border: 1px solid #E5DFD3;
+    box-shadow: 0 10px 30px rgba(20, 43, 60, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  /* Soft pearl paper background texture for main shell */
+  .df-pearl-canvas {
+    background-color: #F7F5F0;
+    background-image:
+      radial-gradient(ellipse 85% 42% at 15% -5%, rgba(232, 214, 179, 0.28) 0%, transparent 65%),
+      radial-gradient(ellipse 70% 45% at 92% 8%, rgba(239, 236, 228, 0.7) 0%, transparent 60%),
+      radial-gradient(rgba(20, 43, 60, 0.025) 0.7px, transparent 0.7px);
+    background-size: 100% 100%, 100% 100%, 24px 24px;
+  }
+
+  /* Primary Midnight Navy Luxury Button */
+  .df-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: #142B3C;
+    color: #FFFEFB;
+    border: 1px solid rgba(232, 214, 179, 0.28);
+    border-radius: 15px;
+    font-weight: 600;
+    box-shadow: var(--df-shadow-navy);
+    transition: background-color 160ms var(--df-ease), transform 140ms var(--df-ease), box-shadow 160ms var(--df-ease), border-color 160ms var(--df-ease);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .df-btn-primary:hover:not(:disabled) {
+    background-color: #203D50;
+    border-color: rgba(198, 164, 106, 0.5);
+    box-shadow: 0 8px 22px rgba(20, 43, 60, 0.26), inset 0 1px 0 rgba(232, 214, 179, 0.35);
+  }
+
+  .df-btn-primary:active:not(:disabled) {
+    transform: scale(0.985);
+    background-color: #0F2230;
+  }
+
+  .df-btn-primary:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+  }
+
+  /* Secondary Pearl Ivory Luxury Button */
+  .df-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: #FFFEFB;
+    color: #142B3C;
+    border: 1px solid #DFD7C8;
+    border-radius: 15px;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(20, 43, 60, 0.05);
+    transition: background-color 160ms var(--df-ease), border-color 160ms var(--df-ease), transform 140ms var(--df-ease), box-shadow 160ms var(--df-ease);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .df-btn-secondary:hover:not(:disabled) {
+    background-color: #F7F5F0;
+    border-color: #C6A46A;
+    box-shadow: 0 4px 12px rgba(20, 43, 60, 0.08);
+  }
+
+  .df-btn-secondary:active:not(:disabled) {
+    transform: scale(0.985);
+    background-color: #EFECE4;
+  }
+
+  /* Special Champagne Gold Gradient CTA Button */
+  .df-btn-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-image: linear-gradient(135deg, #E8D6B3 0%, #D3B277 52%, #C6A46A 100%);
+    color: #142B3C;
+    border: 1px solid rgba(158, 126, 70, 0.35);
+    border-radius: 15px;
+    font-weight: 700;
+    box-shadow: var(--df-shadow-gold);
+    transition: filter 160ms var(--df-ease), transform 140ms var(--df-ease), box-shadow 160ms var(--df-ease);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .df-btn-cta:hover:not(:disabled) {
+    filter: brightness(1.03);
+    box-shadow: 0 8px 22px rgba(198, 164, 106, 0.36), inset 0 1px 0 rgba(255, 254, 251, 0.65);
+  }
+
+  .df-btn-cta:active:not(:disabled) {
+    transform: scale(0.985);
+    filter: brightness(0.98);
   }
 
   .df-input {
     width: 100%;
-    border-radius: 0.625rem;
-    border: 1px solid var(--df-border-strong);
-    background-color: #101419;
-    color: var(--df-text);
+    border-radius: 0.75rem;
+    border: 1px solid #DDD5C7;
+    background-color: #FFFEFB;
+    color: #172B3A;
     padding: 0.5rem 0.75rem;
     font-size: 0.875rem;
     transition: border-color 160ms var(--df-ease), box-shadow 160ms var(--df-ease), background-color 160ms var(--df-ease);
   }
 
   .df-input::placeholder {
-    color: #6B7482;
+    color: #8D969C;
   }
 
   .df-input:focus {
     outline: none;
-    border-color: rgba(214, 180, 106, 0.65);
-    box-shadow: 0 0 0 3px rgba(214, 180, 106, 0.14);
-    background-color: #12161B;
+    border-color: #C6A46A;
+    box-shadow: 0 0 0 3px rgba(198, 164, 106, 0.18);
+    background-color: #FFFFFF;
   }
 
   .df-label {
     display: block;
     font-size: 0.75rem;
     font-weight: 600;
-    color: #C7CDD6;
+    color: #384955;
     margin-bottom: 0.375rem;
     letter-spacing: 0.01em;
   }
@@ -165,6 +292,10 @@
 @layer utilities {
   .font-display {
     font-family: var(--font-display);
+  }
+
+  .font-luxury-serif {
+    font-family: var(--font-serif);
   }
 
   .safe-pb {
@@ -233,40 +364,41 @@
   contain-intrinsic-size: auto 120px;
 }
 
-/* Refined Obsidian Google Sign-In Material Button */
+/* Refined Light Luxury Google Sign-In Material Button */
 .gsi-material-button {
   user-select: none;
-  background-color: #F5F5F2;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 12px;
+  background-color: #142B3C;
+  border: 1px solid rgba(232, 214, 179, 0.35);
+  border-radius: 16px;
   box-sizing: border-box;
-  color: #0B0D10;
+  color: #FFFEFB;
   cursor: pointer;
   font-family: var(--font-display);
   font-size: 14.5px;
   font-weight: 700;
-  height: 48px;
+  height: 50px;
   letter-spacing: 0.005em;
   outline: none;
   overflow: hidden;
   padding: 0 20px;
   position: relative;
   text-align: center;
-  transition: background-color 180ms var(--df-ease), transform 140ms var(--df-ease), box-shadow 180ms var(--df-ease);
+  transition: background-color 180ms var(--df-ease), transform 140ms var(--df-ease), box-shadow 180ms var(--df-ease), border-color 180ms var(--df-ease);
   vertical-align: middle;
   white-space: nowrap;
   width: 100%;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 22px rgba(20, 43, 60, 0.22), inset 0 1px 0 rgba(232, 214, 179, 0.25);
 }
 
 .gsi-material-button:hover:not(:disabled) {
-  background-color: #FFFFFF;
-  box-shadow: 0 6px 24px rgba(214, 180, 106, 0.16);
+  background-color: #203D50;
+  border-color: rgba(198, 164, 106, 0.65);
+  box-shadow: 0 10px 26px rgba(20, 43, 60, 0.28);
 }
 
 .gsi-material-button:active:not(:disabled) {
   transform: scale(0.99);
-  background-color: #E8E8E3;
+  background-color: #0F2230;
 }
 
 .gsi-material-button:disabled {
@@ -285,12 +417,18 @@
 }
 
 .gsi-material-button-icon {
-  height: 20px;
-  width: 20px;
-  min-width: 20px;
+  height: 28px;
+  width: 28px;
+  min-width: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #FFFEFB;
+  border-radius: 9999px;
+  padding: 4px;
 }
 
-/* Subtle dark obsidian scrollbars */
+/* Subtle warm ivory scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -301,15 +439,15 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(20, 43, 60, 0.16);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(214, 180, 106, 0.45);
+  background: rgba(198, 164, 106, 0.62);
 }
 
-/* Subtle skeleton shimmer */
+/* Subtle warm porcelain skeleton shimmer */
 @keyframes df-shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -318,9 +456,9 @@
 .df-skeleton {
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.04) 25%,
-    rgba(255, 255, 255, 0.09) 50%,
-    rgba(255, 255, 255, 0.04) 75%
+    #EFECE4 25%,
+    #F8F5EE 50%,
+    #EFECE4 75%
   );
   background-size: 200% 100%;
   animation: df-shimmer 1.6s ease-in-out infinite;
@@ -340,6 +478,7 @@
   html,
   body {
     background: #ffffff !important;
+    background-image: none !important;
     color: #0f172a !important;
     overflow: visible !important;
     height: auto !important;

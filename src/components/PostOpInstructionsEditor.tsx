@@ -150,19 +150,19 @@ export function PostOpInstructionsEditor({
   }, 0);
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#171C22] px-4 py-3 space-y-3">
+    <div className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] px-4 py-3 space-y-3">
       {/* Compact Header Row (always clean & minimal) */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
-          <ClipboardCheck className="h-4 w-4 text-[#D6B46A] shrink-0" />
-          <h3 className="text-sm font-bold text-[#F5F5F2]">Post-Operative Instructions</h3>
+          <ClipboardCheck className="h-4 w-4 text-[#9B7B42] shrink-0" />
+          <h3 className="text-sm font-bold text-[#172B3A]">Post-Operative Instructions</h3>
           {groups.length > 0 && includePostOp && totalSelectedCount > 0 && (
-            <span className="rounded-md bg-[#D6B46A]/10 border border-[#D6B46A]/30 px-2 py-0.5 text-[11px] font-semibold text-[#E8CC8D]">
+            <span className="rounded-md bg-[#E8D6B3]/40 border border-[#C6A46A]/30 px-2 py-0.5 text-[11px] font-semibold text-[#8F6F36]">
               {totalSelectedCount} selected
             </span>
           )}
           {groups.length > 0 && !includePostOp && (
-            <span className="rounded-md bg-[#1D242C] px-2 py-0.5 text-[11px] font-medium text-[#8E96A4]">
+            <span className="rounded-md bg-[#F4F0E7] px-2 py-0.5 text-[11px] font-medium text-[#68747C]">
               Hidden from Rx
             </span>
           )}
@@ -170,12 +170,12 @@ export function PostOpInstructionsEditor({
 
         <div className="flex flex-wrap items-center gap-2">
           {groups.length > 0 && (
-            <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-[#C7CDD6] mr-1">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-[#3C4D58] mr-1">
               <input
                 type="checkbox"
                 checked={includePostOp}
                 onChange={(e) => onToggleIncludePostOp(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[#D6B46A]"
+                className="h-3.5 w-3.5 accent-[#C6A46A]"
               />
               <span>Include in Rx</span>
             </label>
@@ -183,7 +183,7 @@ export function PostOpInstructionsEditor({
           <button
             type="button"
             onClick={() => setPickerOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-[#C6A46A]/30 bg-[#E8D6B3]/40 px-3 text-xs font-semibold text-[#8F6F36] hover:bg-[#E8D6B3]/65 transition-colors whitespace-nowrap"
           >
             {pickerOpen ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             <span>{pickerOpen ? 'Close Picker' : 'Add Instructions +'}</span>
@@ -193,15 +193,15 @@ export function PostOpInstructionsEditor({
 
       {/* Expandable Procedure Picker (ONLY visible after clicking "Add Instructions +") */}
       {pickerOpen && (
-        <div className="rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 p-3 space-y-3">
+        <div className="rounded-lg border border-[#C6A46A]/30 bg-[#E8D6B3]/40 p-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#E4E7EC]">
+            <p className="text-xs font-semibold text-[#253A4A]">
               Select a procedure to load its instruction template:
             </p>
             <button
               type="button"
               onClick={handleAddCustomGroup}
-              className="inline-flex items-center gap-1 rounded-md border border-white/14 bg-[#171C22] px-2.5 py-1 text-[11px] font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
+              className="inline-flex items-center gap-1 rounded-md border border-[#DDD5C7] bg-[#FFFEFB] px-2.5 py-1 text-[11px] font-semibold text-[#3C4D58] hover:bg-[#EFECE4]"
             >
               <Plus className="h-3 w-3" />
               Custom Instructions
@@ -220,8 +220,8 @@ export function PostOpInstructionsEditor({
                   onClick={() => handleAddTemplate(proc.category, proc.label)}
                   className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     alreadyAdded
-                      ? 'border-[#D6B46A]/65 bg-[#D6B46A] text-[#0B0D10]'
-                      : 'border-white/[0.08] bg-[#171C22] text-[#C7CDD6] hover:border-[#D6B46A]/45 hover:bg-[#D6B46A]/10'
+                      ? 'border-[#C6A46A]/65 bg-[#142B3C] text-[#FFFEFB]'
+                      : 'border-[#E5DFD3] bg-[#FFFEFB] text-[#3C4D58] hover:border-[#C6A46A]/45 hover:bg-[#E8D6B3]/65'
                   }`}
                 >
                   {proc.label}
@@ -231,7 +231,7 @@ export function PostOpInstructionsEditor({
           </div>
 
           {/* Optional extra library templates */}
-          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#D6B46A]/30/60">
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#C6A46A]/30">
             <select
               aria-label="More post-operative instruction templates"
               value={selectedLibraryTemplate}
@@ -240,7 +240,7 @@ export function PostOpInstructionsEditor({
                   handleAddTemplate(e.target.value as PostOpCategory);
                 }
               }}
-              className="h-8 rounded-md border border-white/14 bg-[#171C22] px-2 text-xs text-[#C7CDD6] max-w-xs"
+              className="h-8 rounded-md border border-[#DDD5C7] bg-[#FFFEFB] px-2 text-xs text-[#3C4D58] max-w-xs"
             >
               <option value="">More templates (e.g., Re-RCT, Aligners, Biopsy)...</option>
               {POST_OP_LIBRARY_GROUPS.map((libGroup) => (
@@ -272,7 +272,7 @@ export function PostOpInstructionsEditor({
             return (
               <div
                 key={group.id}
-                className="rounded-lg border border-white/[0.08] bg-[#12161B] p-3 space-y-2.5"
+                className="rounded-lg border border-[#E5DFD3] bg-[#EFECE4] p-3 space-y-2.5"
               >
                 {/* Group Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -303,11 +303,11 @@ export function PostOpInstructionsEditor({
                             )
                           }
                           aria-label="Instruction group heading"
-                          className="w-full rounded-md border border-white/[0.08] bg-[#171C22] pl-2.5 pr-8 py-1 text-xs font-bold text-[#E8CC8D]"
+                          className="w-full rounded-md border border-[#E5DFD3] bg-[#FFFEFB] pl-2.5 pr-8 py-1 text-xs font-bold text-[#8F6F36]"
                         />
                       )}
                     </VoiceInputField>
-                    <span className="text-[11px] font-mono text-[#8E96A4]">
+                    <span className="text-[11px] font-mono text-[#68747C]">
                       {selectedInGroup}/{items.length} selected
                     </span>
                   </div>
@@ -316,7 +316,7 @@ export function PostOpInstructionsEditor({
                     <button
                       type="button"
                       onClick={() => toggleCollapse(group.id)}
-                      className="rounded p-1.5 text-[#8E96A4] hover:bg-[#252E38]"
+                      className="rounded p-1.5 text-[#68747C] hover:bg-[#EAE4D6]"
                       title={isCollapsed ? 'Expand instructions' : 'Collapse instructions'}
                     >
                       {isCollapsed ? (
@@ -328,7 +328,7 @@ export function PostOpInstructionsEditor({
                     <button
                       type="button"
                       onClick={() => handleRemoveGroup(group.id)}
-                      className="rounded p-1.5 text-[#778190] hover:bg-[#E36B6B]/12 hover:text-[#E36B6B]"
+                      className="rounded p-1.5 text-[#68747C] hover:bg-[#B94D4D]/12 hover:text-[#B94D4D]"
                       title="Remove instruction group"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -340,8 +340,8 @@ export function PostOpInstructionsEditor({
                   <>
                     {/* Optional Add-On Procedures (only for templates with add-ons) */}
                     {tplDef?.addOns && tplDef.addOns.length > 0 && (
-                      <div className="rounded-md border border-[#38A8A0]/30 bg-[#38A8A0]/12 p-2 space-y-1.5">
-                        <p className="text-[11px] font-semibold text-[#7CE0D8]">
+                      <div className="rounded-md border border-[#2A7D75]/30 bg-[#2A7D75]/12 p-2 space-y-1.5">
+                        <p className="text-[11px] font-semibold text-[#1D665F]">
                           Optional Add-Ons:
                         </p>
                         <div className="flex flex-wrap gap-1.5">
@@ -353,8 +353,8 @@ export function PostOpInstructionsEditor({
                                 title={addOn.clinicalSummary}
                                 className={`inline-flex items-center gap-1.5 cursor-pointer rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                                   active
-                                    ? 'border-sky-600 bg-[#38A8A0] text-[#0B0D10]'
-                                    : 'border-[#38A8A0]/30 bg-[#171C22] text-[#7CE0D8] hover:bg-[#38A8A0]/18'
+                                    ? 'border-sky-600 bg-[#2A7D75] text-[#FFFEFB]'
+                                    : 'border-[#2A7D75]/30 bg-[#FFFEFB] text-[#1D665F] hover:bg-[#2A7D75]/18'
                                 }`}
                               >
                                 <input
@@ -369,7 +369,7 @@ export function PostOpInstructionsEditor({
                                       )
                                     )
                                   }
-                                  className="h-3 w-3 accent-white"
+                                  className="h-3 w-3 accent-[#142B3C]"
                                 />
                                 <span>{addOn.label}</span>
                               </label>
@@ -389,7 +389,7 @@ export function PostOpInstructionsEditor({
                               curr.map((it) => ({ ...it, selected: true }))
                             )
                           }
-                          className="font-semibold text-[#D6B46A] hover:underline"
+                          className="font-semibold text-[#9B7B42] hover:underline"
                         >
                           Select All
                         </button>
@@ -400,12 +400,12 @@ export function PostOpInstructionsEditor({
                               curr.map((it) => ({ ...it, selected: false }))
                             )
                           }
-                          className="font-semibold text-[#A6ADB7] hover:underline"
+                          className="font-semibold text-[#68747C] hover:underline"
                         >
                           Deselect All
                         </button>
                       </div>
-                      <span className="text-[#8E96A4]">
+                      <span className="text-[#68747C]">
                         Only checked lines appear on Rx & PDF
                       </span>
                     </div>
@@ -423,8 +423,8 @@ export function PostOpInstructionsEditor({
                             key={item.id}
                             className={`rounded-md border p-2 flex items-start gap-2 transition-colors ${
                               item.selected
-                                ? 'border-white/[0.08] bg-[#171C22]'
-                                : 'border-white/[0.08] bg-[#12161B] opacity-60'
+                                ? 'border-[#E5DFD3] bg-[#FFFEFB]'
+                                : 'border-[#E5DFD3] bg-[#EFECE4] opacity-60'
                             }`}
                           >
                             <div className="flex items-center gap-1 pt-1 shrink-0">
@@ -441,13 +441,13 @@ export function PostOpInstructionsEditor({
                                   )
                                 }
                                 aria-label={`Include instruction ${item.heading || ''}`}
-                                className="h-3.5 w-3.5 accent-[#D6B46A] cursor-pointer"
+                                className="h-3.5 w-3.5 accent-[#C6A46A] cursor-pointer"
                               />
                               <span
                                 className={`inline-flex h-4 min-w-[18px] items-center justify-center rounded px-1 font-mono text-[10px] font-bold ${
                                   currentNum !== null
-                                    ? 'bg-[#D6B46A]/10 text-[#E8CC8D] border border-[#D6B46A]/30'
-                                    : 'bg-[#1D242C] text-[#778190]'
+                                    ? 'bg-[#E8D6B3]/40 text-[#8F6F36] border border-[#C6A46A]/30'
+                                    : 'bg-[#F4F0E7] text-[#68747C]'
                                 }`}
                               >
                                 {currentNum ?? '—'}
@@ -484,12 +484,12 @@ export function PostOpInstructionsEditor({
                                           )
                                         )
                                       }
-                                      className="w-full rounded border border-white/[0.08] bg-[#12161B] pl-2 pr-8 py-0.5 text-xs font-semibold text-[#F5F5F2] placeholder:font-normal placeholder:text-[#778190]"
+                                      className="w-full rounded border border-[#E5DFD3] bg-[#EFECE4] pl-2 pr-8 py-0.5 text-xs font-semibold text-[#172B3A] placeholder:font-normal placeholder:text-[#68747C]"
                                     />
                                   )}
                                 </VoiceInputField>
                                 {item.addOnLabel && (
-                                  <span className="rounded bg-[#38A8A0]/18 px-1.5 py-0.5 text-[10px] font-semibold text-[#7CE0D8]">
+                                  <span className="rounded bg-[#2A7D75]/18 px-1.5 py-0.5 text-[10px] font-semibold text-[#1D665F]">
                                     {item.addOnLabel}
                                   </span>
                                 )}
@@ -520,7 +520,7 @@ export function PostOpInstructionsEditor({
                                         )
                                       )
                                     }
-                                    className="w-full rounded border border-white/[0.08] bg-[#171C22] pl-2 pr-8 py-1 text-xs leading-relaxed text-[#E4E7EC] resize-y"
+                                    className="w-full rounded border border-[#E5DFD3] bg-[#FFFEFB] pl-2 pr-8 py-1 text-xs leading-relaxed text-[#253A4A] resize-y"
                                   />
                                 )}
                               </VoiceInputField>
@@ -533,7 +533,7 @@ export function PostOpInstructionsEditor({
                                   curr.filter((it) => it.id !== item.id)
                                 )
                               }
-                              className="mt-1 rounded p-1 text-[#778190] hover:bg-[#E36B6B]/12 hover:text-[#E36B6B] shrink-0"
+                              className="mt-1 rounded p-1 text-[#68747C] hover:bg-[#B94D4D]/12 hover:text-[#B94D4D] shrink-0"
                               title="Delete instruction"
                             >
                               <X className="h-3.5 w-3.5" />
@@ -555,7 +555,7 @@ export function PostOpInstructionsEditor({
                             },
                           ])
                         }
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#D6B46A] hover:underline pt-0.5"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#9B7B42] hover:underline pt-0.5"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         Add Custom Instruction

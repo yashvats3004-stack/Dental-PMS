@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  parseSpokenPhoneNumber,
+  processSpeechTranscript,
+  type PhoneParseResult,
+  type SpeechCorrectionResult,
+  type SpeechFieldContext,
+  type SpeechSuggestion,
+} from '../lib/speechCorrection';
 
+export type { PhoneParseResult, SpeechCorrectionResult, SpeechFieldContext, SpeechSuggestion };
 export type VoiceLanguage = 'en-IN' | 'hi-IN';
 export type VoiceInputMode = 'text' | 'age' | 'phone' | 'number';
 export type VoicePermissionState = 'prompt' | 'granted' | 'denied' | 'unknown';
@@ -399,57 +408,23 @@ function clearActiveSession(ownerId: string) {
   }
 }
 
-// --- Pure text & numeric formatting helpers (never translate or alter clinical terminology) ---
+// --- Field-aware text & numeric formatting helpers powered by local speechCorrection.ts ---
 
 export function extractSpokenDigits(raw: string): string {
-  // Support common spoken digits/number words in English (basic single words) without overwriting unrelated text
-  const normalized = raw
-    .trim()
-    .replace(/\bzero\b/gi, '0')
-    .replace(/\bone\b/gi, '1')
-    .replace(/\btwo\b/gi, '2')
-    .replace(/\bthree\b/gi, '3')
-    .replace(/\bfour\b/gi, '4')
-    .replace(/\bfive\b/gi, '5')
-    .replace(/\bsix\b/gi, '6')
-    .replace(/\bseven\b/gi, '7')
-    .replace(/\beight\b/gi, '8')
-    .replace(/\bnine\b/gi, '9')
-    // Devanagari numerals ०-९ -> ASCII 0-9
-    .replace(/[०-९]/g, (ch) => String(ch.charCodeAt(0) - 0x0966));
-
-  return normalized.replace(/\D/g, '');
+  return parseSpokenPhoneNumber(raw).digits;
 }
 
-export function formatVoiceTranscript(raw: string, mode: VoiceInputMode): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-
-  if (mode === 'age') {
-    const match = trimmed
-      .replace(/[०-९]/g, (ch) => String(ch.charCodeAt(0) - 0x0966))
-      .match(/\d{1,3}/);
-    if (match) return match[0];
-    const digits = extractSpokenDigits(trimmed);
-    return digits ? digits.slice(0, 3) : '';
-  }
-
-  if (mode === 'number') {
-    const ascii = trimmed.replace(/[०-९]/g, (ch) => String(ch.charCodeAt(0) - 0x0966));
-    const match = ascii.match(/\d+(?:\.\d+)?/);
-    if (match) return match[0];
-    return extractSpokenDigits(trimmed);
-  }
-
-  if (mode === 'phone') {
-    const hasLeadingPlus = trimmed.startsWith('+') || /^plus\b/i.test(trimmed);
-    const digits = extractSpokenDigits(trimmed);
-    if (!digits) return '';
-    return hasLeadingPlus ? `+${digits}` : digits;
-  }
-
-  // Default text mode: preserve original language, script, and clinical terminology untouched
-  return trimmed;
+export function formatVoiceTranscript(
+  raw: string,
+  mode: VoiceInputMode,
+  options?: { fieldContext?: SpeechFieldContext; label?: string; existingValue?: string }
+): string {
+  return processSpeechTranscript(raw, {
+    mode,
+    fieldContext: options?.fieldContext,
+    label: options?.label,
+    existingValue: options?.existingValue,
+  }).correctedText;
 }
 
 export function applyVoiceText(
@@ -457,28 +432,38 @@ export function applyVoiceText(
   spokenRaw: string,
   mode: VoiceInputMode = 'text',
   selectionStart?: number | null,
-  selectionEnd?: number | null
-): { nextValue: string; nextCursor: number | null } {
-  const formatted = formatVoiceTranscript(spokenRaw, mode);
+  selectionEnd?: number | null,
+  options?: { fieldContext?: SpeechFieldContext; label?: string }
+): { nextValue: string; nextCursor: number | null; correction: SpeechCorrectionResult } {
+  const safeValue = currentValue || '';
+  const correction = processSpeechTranscript(spokenRaw, {
+    mode,
+    fieldContext: options?.fieldContext,
+    label: options?.label,
+    existingValue: safeValue,
+  });
+  const formatted = correction.correctedText;
   if (!formatted) {
-    return { nextValue: currentValue, nextCursor: null };
+    return { nextValue: safeValue, nextCursor: null, correction };
   }
 
   // Age/numeric fields replace cleanly only when valid numeric speech was detected
-  if (mode === 'age' || mode === 'number') {
-    return { nextValue: formatted, nextCursor: null };
+  if (correction.fieldContext === 'age' || correction.fieldContext === 'number') {
+    return { nextValue: formatted, nextCursor: null, correction };
   }
 
-  // Phone mode appends digits cleanly if partial phone exists, or inserts cleanly if empty
-  if (mode === 'phone') {
-    const nextValue = currentValue.trim()
-      ? `${currentValue}${formatted.startsWith('+') ? '' : ''}${formatted}`
-      : formatted;
-    return { nextValue, nextCursor: nextValue.length };
+  // Phone mode preserves leading zeros, repeated digits, and existing digits without adding/dropping
+  if (correction.fieldContext === 'phone') {
+    const existingTrimmed = safeValue.trim();
+    let chunk = formatted;
+    if (existingTrimmed && chunk.startsWith('+')) {
+      chunk = chunk.slice(1);
+    }
+    const nextValue = existingTrimmed ? `${existingTrimmed}${chunk}` : chunk;
+    return { nextValue, nextCursor: nextValue.length, correction };
   }
 
   // Text mode: intelligently insert at cursor position without overwriting surrounding text
-  const safeValue = currentValue || '';
   const hasSelection =
     typeof selectionStart === 'number' &&
     typeof selectionEnd === 'number' &&
@@ -493,7 +478,10 @@ export function applyVoiceText(
   const after = safeValue.slice(end);
 
   const needsLeadingSpace =
-    before.length > 0 && !/[\s(\[{/.,;:\-–—]$/.test(before) && !/^[,.;:!?)\]}]/.test(formatted);
+    before.length > 0 &&
+    !/[\s(\[{/\-–—]$/.test(before) &&
+    !/^[,.;:!?)\]}]/.test(formatted) &&
+    !(/\.$/.test(before) && /^\d/.test(formatted));
   const needsTrailingSpace =
     after.length > 0 && !/^[\s,.;:!?)\]}\-/]/.test(after) && !/\s$/.test(formatted);
 
@@ -501,7 +489,7 @@ export function applyVoiceText(
   const nextValue = `${before}${insertion}${after}`;
   const nextCursor = before.length + (needsLeadingSpace ? 1 : 0) + formatted.length;
 
-  return { nextValue, nextCursor };
+  return { nextValue, nextCursor, correction };
 }
 
 export function mapSpeechErrorToMessage(errorCode: string): string {
@@ -552,6 +540,7 @@ export interface UseVoiceRecognitionResult {
 let sessionCounter = 0;
 
 export function useVoiceRecognition({
+  mode = 'text',
   onFinalResult,
 }: UseVoiceRecognitionOptions): UseVoiceRecognitionResult {
   const ownerIdRef = useRef<string>('');
@@ -575,6 +564,9 @@ export function useVoiceRecognition({
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const requestTokenRef = useRef(0);
+  const lastFinalIndexRef = useRef(-1);
+  const modeRef = useRef<VoiceInputMode>(mode);
+  modeRef.current = mode;
   const onFinalResultRef = useRef(onFinalResult);
   onFinalResultRef.current = onFinalResult;
 
@@ -672,7 +664,8 @@ export function useVoiceRecognition({
         recognition.lang = getGlobalVoiceLanguage();
         recognition.continuous = false; // Auto-stop cleanly after speech ends
         recognition.interimResults = true;
-        recognition.maxAlternatives = 1;
+        recognition.maxAlternatives = 3;
+        lastFinalIndexRef.current = -1;
 
         recognition.onstart = () => {
           if (requestTokenRef.current !== token) return;
@@ -689,9 +682,32 @@ export function useVoiceRecognition({
           let interimChunk = '';
           for (let i = event.resultIndex; i < event.results.length; i += 1) {
             const result = event.results[i];
-            const text = result?.[0]?.transcript || '';
+            if (!result) continue;
+            let text = result?.[0]?.transcript || '';
             if (!text) continue;
             if (result.isFinal) {
+              // Guard against mobile browsers re-emitting the same final segment index
+              if (i <= lastFinalIndexRef.current) continue;
+              lastFinalIndexRef.current = i;
+
+              // In phone mode, safely prefer a cleaner numeric alternative if alt[0] has unrecognized words
+              if (modeRef.current === 'phone' && result.length > 1) {
+                const topParsed = parseSpokenPhoneNumber(text);
+                if (topParsed.unrecognizedTokens.length > 0) {
+                  for (let a = 1; a < result.length; a += 1) {
+                    const altText = result[a]?.transcript || '';
+                    if (!altText) continue;
+                    const altParsed = parseSpokenPhoneNumber(altText);
+                    if (
+                      altParsed.digits &&
+                      altParsed.unrecognizedTokens.length < topParsed.unrecognizedTokens.length
+                    ) {
+                      text = altText;
+                      break;
+                    }
+                  }
+                }
+              }
               finalChunk += `${text} `;
             } else {
               interimChunk += `${text} `;

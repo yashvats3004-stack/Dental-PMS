@@ -327,31 +327,31 @@ export function EmailPdfShareModal({
 
   return (
     <div
-      className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-3 sm:p-5 overflow-y-auto"
+      className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#142B3C]/45 p-3 sm:p-5 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Send Document via Gmail"
     >
-      <div className="w-full max-w-xl rounded-2xl border border-white/[0.08] bg-[#171C22] shadow-2xl overflow-hidden my-auto">
+      <div className="w-full max-w-xl rounded-2xl border border-[#E5DFD3] bg-[#FFFEFB] shadow-2xl overflow-hidden my-auto">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#38A8A0]/12 px-5 py-3.5">
+        <div className="flex items-center justify-between gap-3 border-b border-[#E5DFD3] bg-[#2A7D75]/12 px-5 py-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#38A8A0] text-[#0B0D10] shrink-0">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#2A7D75] text-[#FFFEFB] shrink-0">
               <Mail className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[#F5F5F2] truncate">
+              <h3 className="text-sm font-bold text-[#172B3A] truncate">
                 {documentKind === 'prescription'
                   ? 'Send Prescription by Email'
                   : 'Send Invoice by Email'}
               </h3>
-              <p className="text-xs text-[#A6ADB7] truncate">{documentLabel}</p>
+              <p className="text-xs text-[#68747C] truncate">{documentLabel}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#8E96A4] hover:bg-[#252E38]"
+            className="rounded-lg p-1.5 text-[#68747C] hover:bg-[#EAE4D6]"
             aria-label="Close email share dialog"
           >
             <X className="h-4 w-4" />
@@ -360,24 +360,24 @@ export function EmailPdfShareModal({
 
         <div className="p-4 sm:p-5 space-y-4 max-h-[85dvh] overflow-y-auto safe-pb">
           {/* Recipient & PDF Status */}
-          <div className="rounded-xl border border-white/[0.08] bg-[#12161B] p-3.5 space-y-2.5">
+          <div className="rounded-xl border border-[#E5DFD3] bg-[#EFECE4] p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span>
-                <span className="text-[#8E96A4]">Patient: </span>
-                <strong className="text-[#F5F5F2]">{patientName}</strong>
-                <span className="ml-1 font-mono text-[#8E96A4]">({patientId})</span>
+                <span className="text-[#68747C]">Patient: </span>
+                <strong className="text-[#172B3A]">{patientName}</strong>
+                <span className="ml-1 font-mono text-[#68747C]">({patientId})</span>
               </span>
               {pdfGenerating ? (
-                <span className="inline-flex items-center gap-1 rounded bg-[#171C22] border border-white/[0.08] px-2 py-0.5 font-mono text-[11px] text-[#A6ADB7]">
+                <span className="inline-flex items-center gap-1 rounded bg-[#FFFEFB] border border-[#E5DFD3] px-2 py-0.5 font-mono text-[11px] text-[#68747C]">
                   Generating PDF...
                 </span>
               ) : pdfAsset ? (
-                <span className="inline-flex items-center gap-1 rounded bg-[#171C22] border border-white/[0.08] px-2 py-0.5 font-mono text-[11px] text-[#C7CDD6]">
-                  <FileText className="h-3 w-3 text-[#38A8A0]" />
+                <span className="inline-flex items-center gap-1 rounded bg-[#FFFEFB] border border-[#E5DFD3] px-2 py-0.5 font-mono text-[11px] text-[#3C4D58]">
+                  <FileText className="h-3 w-3 text-[#2A7D75]" />
                   {pdfAsset.filename}
                 </span>
               ) : pdfError ? (
-                <span className="inline-flex items-center gap-1 rounded bg-[#E36B6B]/12 border border-[#E36B6B]/30 px-2 py-0.5 text-[11px] text-[#E36B6B]">
+                <span className="inline-flex items-center gap-1 rounded bg-[#B94D4D]/12 border border-[#B94D4D]/30 px-2 py-0.5 text-[11px] text-[#B94D4D]">
                   {pdfError}
                 </span>
               ) : null}
@@ -386,10 +386,10 @@ export function EmailPdfShareModal({
             <div>
               <label
                 htmlFor="email-share-recipient"
-                className="block text-xs font-semibold text-[#C7CDD6] mb-1"
+                className="block text-xs font-semibold text-[#3C4D58] mb-1"
               >
                 Patient Email Address{' '}
-                <span className="font-normal text-[#8E96A4]">(optional — pre-filled if available)</span>
+                <span className="font-normal text-[#68747C]">(optional — pre-filled if available)</span>
               </label>
               <input
                 id="email-share-recipient"
@@ -397,10 +397,10 @@ export function EmailPdfShareModal({
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 placeholder="Enter recipient email (or add it inside Gmail)"
-                className="w-full min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm text-[#F5F5F2] focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full min-h-[40px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-2 text-sm text-[#172B3A] focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
               {emailTrimmed && !emailValidation.valid && (
-                <p className="mt-1.5 flex items-start gap-1.5 text-xs text-[#F5D391]">
+                <p className="mt-1.5 flex items-start gap-1.5 text-xs text-[#8C6328]">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                   <span>{emailValidation.error} Gmail will open without a recipient pre-filled.</span>
                 </p>
@@ -415,17 +415,17 @@ export function EmailPdfShareModal({
                 outcome.type === 'gmail_blocked' ||
                 outcome.type === 'error' ||
                 outcome.type === 'native_cancelled'
-                  ? 'border-[#E6AE52]/30 bg-[#E6AE52]/12 text-[#F5D391]'
-                  : 'border-[#42B883]/30 bg-[#42B883]/12 text-[#7ED9B0]'
+                  ? 'border-[#B98742]/30 bg-[#B98742]/12 text-[#8C6328]'
+                  : 'border-[#247A63]/30 bg-[#247A63]/12 text-[#1D6350]'
               }`}
               role="status"
             >
               {outcome.type === 'gmail_blocked' ||
               outcome.type === 'error' ||
               outcome.type === 'native_cancelled' ? (
-                <AlertTriangle className="h-4 w-4 text-[#E6AE52] shrink-0 mt-0.5" />
+                <AlertTriangle className="h-4 w-4 text-[#B98742] shrink-0 mt-0.5" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 text-[#42B883] shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-4 w-4 text-[#247A63] shrink-0 mt-0.5" />
               )}
               <div className="leading-relaxed space-y-1">
                 <p className="font-semibold">
@@ -441,8 +441,8 @@ export function EmailPdfShareModal({
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-[#38A8A0]/30 bg-[#38A8A0]/12 p-3 text-xs text-[#7CE0D8] flex items-start gap-2">
-              <Info className="h-4 w-4 text-[#38A8A0] shrink-0 mt-0.5" />
+            <div className="rounded-xl border border-[#2A7D75]/30 bg-[#2A7D75]/12 p-3 text-xs text-[#1D665F] flex items-start gap-2">
+              <Info className="h-4 w-4 text-[#2A7D75] shrink-0 mt-0.5" />
               <p className="leading-relaxed">
                 <strong>Manual attachment required:</strong> The PDF will download as{' '}
                 <span className="font-mono font-semibold">{targetFilename}</span>. Gmail Compose
@@ -454,7 +454,7 @@ export function EmailPdfShareModal({
 
           {/* Subject */}
           <div className="space-y-1">
-            <label htmlFor="email-share-subject" className="block text-xs font-semibold text-[#C7CDD6]">
+            <label htmlFor="email-share-subject" className="block text-xs font-semibold text-[#3C4D58]">
               Email Subject
             </label>
             <input
@@ -462,24 +462,24 @@ export function EmailPdfShareModal({
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className="w-full min-h-[40px] rounded-lg border border-white/14 px-3 py-2 text-xs text-[#F5F5F2]"
+              className="w-full min-h-[40px] rounded-lg border border-[#DDD5C7] px-3 py-2 text-xs text-[#172B3A]"
             />
           </div>
 
           {/* Message Body */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="email-share-body" className="text-xs font-semibold text-[#C7CDD6]">
+              <label htmlFor="email-share-body" className="text-xs font-semibold text-[#3C4D58]">
                 Email Message
               </label>
               <button
                 type="button"
                 onClick={handleCopyMessage}
-                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#171C22] px-2 py-1 text-[11px] font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                className="inline-flex items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FFFEFB] px-2 py-1 text-[11px] font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
               >
                 {copiedMessage ? (
                   <>
-                    <Check className="h-3 w-3 text-[#42B883]" />
+                    <Check className="h-3 w-3 text-[#247A63]" />
                     Copied
                   </>
                 ) : (
@@ -495,12 +495,12 @@ export function EmailPdfShareModal({
               rows={5}
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
-              className="w-full rounded-lg border border-white/14 px-3 py-2 text-xs leading-relaxed text-[#E4E7EC] font-sans"
+              className="w-full rounded-lg border border-[#DDD5C7] px-3 py-2 text-xs leading-relaxed text-[#253A4A] font-sans"
             />
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col gap-2.5 pt-1 border-t border-white/[0.06]">
+          <div className="flex flex-col gap-2.5 pt-1 border-t border-[#EFECE4]">
             {/* Primary Open Gmail button uses native anchor navigation on fallback/direct open so popup blockers never block it */}
             {gmailBlocked || initialGmailOpenState !== 'opened' ? (
               <a
@@ -519,7 +519,7 @@ export function EmailPdfShareModal({
                   });
                   recordShareAudit('gmail_compose');
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-[#38A8A0] px-4 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#38A8A0] transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-[#2A7D75] px-4 py-2.5 text-sm font-semibold text-[#FFFEFB] hover:bg-[#2A7D75] transition-colors"
               >
                 <Mail className="h-4 w-4" />
                 <span>{pdfDownloaded ? 'Open Gmail' : 'Download PDF & Open Gmail'}</span>
@@ -529,7 +529,7 @@ export function EmailPdfShareModal({
               <button
                 type="button"
                 onClick={handleOpenGmailClick}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#38A8A0]/30 bg-[#38A8A0]/12 px-4 py-2.5 text-sm font-semibold text-[#7CE0D8] hover:bg-[#38A8A0]/18 transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#2A7D75]/30 bg-[#2A7D75]/12 px-4 py-2.5 text-sm font-semibold text-[#1D665F] hover:bg-[#2A7D75]/18 transition-colors"
               >
                 <Mail className="h-4 w-4" />
                 <span>Open Gmail Again</span>
@@ -543,7 +543,7 @@ export function EmailPdfShareModal({
                   <button
                     type="button"
                     onClick={handleDownloadOnly}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3 py-1.5 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-[#C6A46A]/30 bg-[#E8D6B3]/40 px-3 py-1.5 text-xs font-semibold text-[#8F6F36] hover:bg-[#E8D6B3]/65"
                   >
                     <Download className="h-3.5 w-3.5" />
                     {pdfDownloaded ? 'Download PDF Again' : 'Download PDF'}
@@ -553,7 +553,7 @@ export function EmailPdfShareModal({
                   <button
                     type="button"
                     onClick={handleNativeShare}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-1.5 text-xs font-semibold text-[#3C4D58] hover:bg-[#EFECE4]"
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     Device Share Sheet
@@ -564,7 +564,7 @@ export function EmailPdfShareModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[38px] rounded-lg border border-white/[0.08] px-4 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
+                className="min-h-[38px] rounded-lg border border-[#E5DFD3] px-4 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]"
               >
                 Close
               </button>

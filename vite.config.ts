@@ -13,6 +13,8 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'prompt',
         includeAssets: [
+          'favicon.ico',
+          'favicon-32x32.png',
           'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
@@ -24,8 +26,8 @@ export default defineConfig(() => {
           name: 'DentFlow PMS',
           short_name: 'DentFlow',
           description: 'Dental Clinic Management Software. Designed by Dentists, for Dentists.',
-          theme_color: '#0B0D10',
-          background_color: '#0B0D10',
+          theme_color: '#F7F5F0',
+          background_color: '#F7F5F0',
           display: 'standalone',
           orientation: 'any',
           scope: '/',
@@ -34,25 +36,25 @@ export default defineConfig(() => {
           categories: ['medical', 'productivity'],
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/pwa-192x192.png?v=2',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/pwa-512x512.png?v=2',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/pwa-maskable-512x512.png?v=2',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
             },
             {
-              src: '/icon.svg',
+              src: '/icon.svg?v=2',
               sizes: 'any',
               type: 'image/svg+xml',
               purpose: 'any',

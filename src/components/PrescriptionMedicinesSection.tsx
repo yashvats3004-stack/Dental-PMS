@@ -254,13 +254,13 @@ function MedicineEntryRow({
     customFreqMode || (Boolean(medicine.frequency) && !PRESET_FREQUENCY_VALUES.has(medicine.frequency));
 
   const controlClass =
-    'w-full h-[34px] rounded-md border border-white/14 bg-[#171C22] px-2 text-xs text-[#F5F5F2] placeholder:text-[#778190] focus:border-[#D6B46A]/65 focus:outline-none focus:ring-1 focus:ring-[#D6B46A]/25';
+    'w-full h-[34px] rounded-md border border-[#DDD5C7] bg-[#FFFEFB] px-2 text-xs text-[#172B3A] placeholder:text-[#68747C] focus:border-[#C6A46A]/65 focus:outline-none focus:ring-1 focus:ring-[#C6A46A]/25';
 
   return (
-    <div className={`${MEDICINE_ROW_GRID_CLASS} border-t border-white/[0.06] bg-[#171C22] px-2 py-1.5 hover:bg-[#12161B] transition-colors`}>
+    <div className={`${MEDICINE_ROW_GRID_CLASS} border-t border-[#EFECE4] bg-[#FFFEFB] px-2 py-1.5 hover:bg-[#EFECE4] transition-colors`}>
       {/* 1. Medicine Name (widest column, searchable autocomplete via portal) */}
       <div className="flex items-center gap-1.5 min-w-0">
-        <span className="w-5 text-[11px] font-mono font-semibold text-[#778190] shrink-0 text-right">
+        <span className="w-5 text-[11px] font-mono font-semibold text-[#68747C] shrink-0 text-right">
           {index + 1}.
         </span>
         <div className="relative flex-1 min-w-0">
@@ -314,7 +314,7 @@ function MedicineEntryRow({
               width: `${dropdownRect.width}px`,
               zIndex: 9999,
             }}
-            className="max-h-60 overflow-y-auto rounded-lg border border-white/[0.08] bg-[#171C22] shadow-xl divide-y divide-white/[0.06]"
+            className="max-h-60 overflow-y-auto rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] shadow-xl divide-y divide-[#EFECE4]"
           >
             {suggestions.map((sug, sIdx) => (
               <button
@@ -327,47 +327,47 @@ function MedicineEntryRow({
                   selectSuggestion(sug);
                 }}
                 className={`w-full text-left px-3 py-2 text-xs transition-colors ${
-                  sIdx === activeIdx ? 'bg-[#D6B46A]/10' : 'hover:bg-[#12161B]'
+                  sIdx === activeIdx ? 'bg-[#E8D6B3]/40' : 'hover:bg-[#EFECE4]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="font-semibold text-[#F5F5F2] block leading-snug">
+                    <span className="font-semibold text-[#172B3A] block leading-snug">
                       {sug.name}
                     </span>
-                    <span className="text-[11px] text-[#A6ADB7] block truncate">
+                    <span className="text-[11px] text-[#68747C] block truncate">
                       {sug.genericName}
                     </span>
                   </div>
                   <div className="flex items-center gap-1 shrink-0 pt-0.5">
                     {sug.isPediatric && (
-                      <span className="rounded bg-[#38A8A0]/18 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#7CE0D8]">
+                      <span className="rounded bg-[#2A7D75]/18 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#1D665F]">
                         Paed
                       </span>
                     )}
                     {sug.rxStatus === 'Controlled' && (
-                      <span className="rounded bg-[#E36B6B]/18 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#F3A5A5]">
+                      <span className="rounded bg-[#B94D4D]/18 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#9B3A3A]">
                         Controlled
                       </span>
                     )}
                     {sug.rxStatus === 'Rx' && (
-                      <span className="rounded bg-[#E6AE52]/12 border border-[#E6AE52]/30 px-1 py-0.5 text-[9px] font-semibold text-[#F5D391]">
+                      <span className="rounded bg-[#B98742]/12 border border-[#B98742]/30 px-1 py-0.5 text-[9px] font-semibold text-[#8C6328]">
                         Rx
                       </span>
                     )}
-                    <span className="rounded bg-[#1D242C] px-1.5 py-0.5 text-[10px] font-medium text-[#C7CDD6]">
+                    <span className="rounded bg-[#F4F0E7] px-1.5 py-0.5 text-[10px] font-medium text-[#3C4D58]">
                       {sug.dosageForm}
                     </span>
                   </div>
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-[#8E96A4]">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-[#68747C]">
                   <span>{sug.category}</span>
                   <span>·</span>
                   <span className="font-mono">{sug.defaultStrength}</span>
                   {sug.brandName && (
                     <>
                       <span>·</span>
-                      <span className="text-[#D6B46A] font-medium">Brand: {sug.brandName}</span>
+                      <span className="text-[#9B7B42] font-medium">Brand: {sug.brandName}</span>
                     </>
                   )}
                 </div>
@@ -433,7 +433,7 @@ function MedicineEntryRow({
               onClick={handleExitCustomFrequency}
               title="Switch back to frequency list"
               aria-label={`Use preset frequency list for medicine ${index + 1}`}
-              className="inline-flex h-[34px] w-7 shrink-0 items-center justify-center rounded-md border border-white/14 bg-[#12161B] text-[#8E96A4] hover:bg-[#1D242C] hover:text-[#E4E7EC]"
+              className="inline-flex h-[34px] w-7 shrink-0 items-center justify-center rounded-md border border-[#DDD5C7] bg-[#EFECE4] text-[#68747C] hover:bg-[#F4F0E7] hover:text-[#253A4A]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -525,7 +525,7 @@ function MedicineEntryRow({
           type="button"
           disabled={!canRemove}
           onClick={() => onRemove(index)}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#778190] hover:bg-[#E36B6B]/12 hover:text-[#E36B6B] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#778190]"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#68747C] hover:bg-[#B94D4D]/12 hover:text-[#B94D4D] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#68747C]"
           title={canRemove ? 'Remove medicine row' : 'At least one row required'}
           aria-label={`Remove medicine row ${index + 1}`}
         >
@@ -583,20 +583,20 @@ export function PrescriptionMedicinesSection({
   );
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#12161B] p-3.5 sm:p-4 space-y-2.5">
+    <div className="rounded-xl border border-[#E5DFD3] bg-[#EFECE4] p-3.5 sm:p-4 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Pill className="h-4 w-4 text-[#D6B46A] shrink-0" />
+          <Pill className="h-4 w-4 text-[#9B7B42] shrink-0" />
           <div className="min-w-0">
-            <h3 className="text-sm font-bold text-[#F5F5F2] truncate">
+            <h3 className="text-sm font-bold text-[#172B3A] truncate">
               Medicines (Rx)
               {filledCount > 0 && (
-                <span className="ml-2 text-xs font-medium text-[#D6B46A]">
+                <span className="ml-2 text-xs font-medium text-[#9B7B42]">
                   {filledCount} entered
                 </span>
               )}
             </h3>
-            <p className="text-[11px] text-[#8E96A4] truncate">
+            <p className="text-[11px] text-[#68747C] truncate">
               Search Indian brand or generic name. Dosage = quantity only (e.g., 1, 2, ½, 5 ml).
             </p>
           </div>
@@ -605,8 +605,8 @@ export function PrescriptionMedicinesSection({
       </div>
 
       {duplicateIngredients.length > 0 && (
-        <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3 py-2 text-xs text-[#F3A5A5] flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 text-[#E36B6B] shrink-0 mt-0.5" />
+        <div className="rounded-lg border border-[#B94D4D]/30 bg-[#B94D4D]/12 px-3 py-2 text-xs text-[#9B3A3A] flex items-start gap-2">
+          <AlertTriangle className="h-4 w-4 text-[#B94D4D] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             {duplicateIngredients.map((dup) => (
               <p key={dup.ingredient}>
@@ -619,10 +619,10 @@ export function PrescriptionMedicinesSection({
       )}
 
       {/* Compact single-line prescription table (horizontal scroll on narrow viewports) */}
-      <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-[#171C22]">
+      <div className="overflow-x-auto rounded-lg border border-[#E5DFD3] bg-[#FFFEFB]">
         {/* Column Headers */}
         <div
-          className={`${MEDICINE_ROW_GRID_CLASS} bg-[#1D242C]/90 px-2 py-2 text-[10px] font-bold uppercase tracking-wide text-[#A6ADB7]`}
+          className={`${MEDICINE_ROW_GRID_CLASS} bg-[#F4F0E7]/90 px-2 py-2 text-[10px] font-bold uppercase tracking-wide text-[#68747C]`}
         >
           <span className="pl-6">Medicine Name</span>
           <span>Dosage</span>
@@ -652,12 +652,12 @@ export function PrescriptionMedicinesSection({
         <button
           type="button"
           onClick={handleAddRow}
-          className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16 transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-[#C6A46A]/30 bg-[#E8D6B3]/40 px-3 text-xs font-semibold text-[#8F6F36] hover:bg-[#E8D6B3]/65 transition-colors whitespace-nowrap"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>Add Medicine +</span>
         </button>
-        <span className="text-[10px] text-[#778190] sm:hidden">
+        <span className="text-[10px] text-[#68747C] sm:hidden">
           Swipe row sideways to view all 5 fields
         </span>
       </div>

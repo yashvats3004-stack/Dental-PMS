@@ -1294,29 +1294,29 @@ export default function App() {
 
   if (routePath === '/privacy-policy' || routePath === '/terms') {
     return (
-      <div className="min-h-[100dvh] bg-[#0B0D10] flex flex-col items-center justify-center p-6 text-center safe-pt footer-badge-safe">
-        <Loader2 className="h-7 w-7 animate-spin text-[#D6B46A]" />
-        <p className="mt-3 text-xs font-medium text-[#A6ADB7]">Opening legal document...</p>
+      <div className="min-h-[100dvh] bg-[#F7F5F0] flex flex-col items-center justify-center p-6 text-center safe-pt footer-badge-safe">
+        <Loader2 className="h-7 w-7 animate-spin text-[#9B7B42]" />
+        <p className="mt-3 text-xs font-medium text-[#68747C]">Opening legal document...</p>
       </div>
     );
   }
 
   if (stage === 'initializing' || stage === 'discovering') {
     return (
-      <div className="min-h-[100dvh] bg-[#0B0D10] flex flex-col items-center justify-center p-6 text-center safe-pt footer-badge-safe">
-        <div className="w-full max-w-xs rounded-2xl border border-white/[0.1] bg-[#171C22] p-7 shadow-[0_24px_64px_rgba(0,0,0,0.55)] flex flex-col items-center gap-4">
+      <div className="min-h-[100dvh] bg-[#F7F5F0] flex flex-col items-center justify-center p-6 text-center safe-pt footer-badge-safe">
+        <div className="w-full max-w-xs rounded-2xl border border-[#E5DFD3] bg-[#FFFEFB] p-7 shadow-[0_24px_64px_rgba(20,43,60,0.16)] flex flex-col items-center gap-4">
           <ClinicLogo size="lg" />
           <div className="space-y-1">
-            <p className="font-display text-base font-bold tracking-[0.06em] text-[#F5F5F2]">
+            <p className="font-display text-base font-bold tracking-[0.06em] text-[#172B3A]">
               DENTFLOW
             </p>
-            <p className="text-xs font-medium text-[#A6ADB7] leading-relaxed">
+            <p className="text-xs font-medium text-[#68747C] leading-relaxed">
               {stage === 'discovering'
                 ? 'Loading your clinic workspace & Google Spreadsheet…'
                 : 'Restoring your secure clinic session…'}
             </p>
           </div>
-          <Loader2 className="h-5 w-5 animate-spin text-[#D6B46A]" aria-label="Loading" />
+          <Loader2 className="h-5 w-5 animate-spin text-[#9B7B42]" aria-label="Loading" />
         </div>
       </div>
     );
@@ -1342,9 +1342,9 @@ export default function App() {
       <ErrorBoundary>
         <Suspense
           fallback={
-            <div className="min-h-[100dvh] bg-[#0B0D10] flex flex-col items-center justify-center p-6 text-center safe-pt footer-badge-safe">
-              <Loader2 className="h-7 w-7 animate-spin text-[#D6B46A]" />
-              <p className="mt-3 text-xs font-medium text-[#A6ADB7]">Loading Clinic Setup...</p>
+            <div className="min-h-[100dvh] bg-[#F7F5F0] flex flex-col items-center justify-center p-6 text-center safe-pt footer-badge-safe">
+              <Loader2 className="h-7 w-7 animate-spin text-[#9B7B42]" />
+              <p className="mt-3 text-xs font-medium text-[#68747C]">Loading Clinic Setup...</p>
             </div>
           }
         >
@@ -1382,7 +1382,7 @@ export default function App() {
       >
         <Suspense
           fallback={
-            <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-6 sm:p-8 space-y-4">
+            <div className="rounded-2xl border border-[#E5DFD3] bg-[#FFFEFB] p-6 sm:p-8 space-y-4">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-xl df-skeleton" />
                 <div className="space-y-2 flex-1 max-w-xs">
@@ -1576,16 +1576,16 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`no-print fixed toast-safe-bottom left-3 right-3 sm:left-auto sm:right-6 z-50 sm:max-w-md rounded-xl border px-4 py-3 shadow-[0_14px_32px_rgba(0,0,0,0.55)] flex items-start gap-2.5 text-xs ${
+          className={`no-print fixed toast-safe-bottom left-3 right-3 sm:left-auto sm:right-6 z-50 sm:max-w-md rounded-xl border px-4 py-3 shadow-[0_14px_32px_rgba(20,43,60,0.16)] flex items-start gap-2.5 text-xs ${
             toast.kind === 'success'
-              ? 'border-[#42B883]/35 bg-[#121D19]/95 text-[#D8F3E6]'
-              : 'border-[#E36B6B]/40 bg-[#221416]/95 text-[#FAD4D4]'
+              ? 'border-[#247A63]/35 bg-[#ECF5F1] text-[#1D6350]'
+              : 'border-[#B94D4D]/40 bg-[#FBF0EF] text-[#9B3A3A]'
           }`}
         >
           {toast.kind === 'success' ? (
-            <CheckCircle2 className="h-4 w-4 text-[#42B883] shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-4 w-4 text-[#247A63] shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle className="h-4 w-4 text-[#E36B6B] shrink-0 mt-0.5" />
+            <AlertCircle className="h-4 w-4 text-[#B94D4D] shrink-0 mt-0.5" />
           )}
           <span className="leading-relaxed flex-1 font-medium">{toast.text}</span>
           <button

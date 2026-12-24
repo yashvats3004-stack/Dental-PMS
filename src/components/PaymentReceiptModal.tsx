@@ -54,19 +54,19 @@ export function PaymentReceiptModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 p-3 sm:p-6 flex items-center justify-center overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#142B3C]/45 p-3 sm:p-6 flex items-center justify-center overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Payment Receipt"
     >
-      <div className="w-full max-w-lg rounded-2xl bg-[#171C22] shadow-2xl border border-white/[0.08] overflow-hidden my-auto">
-        <div className="no-print flex items-center justify-between border-b border-white/[0.08] bg-[#12161B] px-5 py-3">
-          <h3 className="text-sm font-bold text-[#F5F5F2]">Payment Receipt</h3>
+      <div className="w-full max-w-lg rounded-2xl bg-[#FFFEFB] shadow-2xl border border-[#E5DFD3] overflow-hidden my-auto">
+        <div className="no-print flex items-center justify-between border-b border-[#E5DFD3] bg-[#EFECE4] px-5 py-3">
+          <h3 className="text-sm font-bold text-[#172B3A]">Payment Receipt</h3>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#171C22] px-2.5 py-1.5 text-xs font-semibold text-[#C7CDD6] hover:bg-[#1D242C]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2.5 py-1.5 text-xs font-semibold text-[#3C4D58] hover:bg-[#F4F0E7]"
             >
               <Printer className="h-3.5 w-3.5" />
               Print
@@ -74,7 +74,7 @@ export function PaymentReceiptModal({
             <button
               type="button"
               onClick={handleDownloadPdf}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#D6B46A] px-3 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#E8CC8D]"
+              className="inline-flex items-center gap-1 rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-3 py-1.5 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
             >
               <Download className="h-3.5 w-3.5" />
               Download PDF
@@ -83,7 +83,7 @@ export function PaymentReceiptModal({
               type="button"
               onClick={onClose}
               aria-label="Close receipt"
-              className="rounded-lg p-1.5 text-[#778190] hover:bg-[#252E38] hover:text-[#C7CDD6]"
+              className="rounded-lg p-1.5 text-[#68747C] hover:bg-[#EAE4D6] hover:text-[#3C4D58]"
             >
               <X className="h-4 w-4" />
             </button>

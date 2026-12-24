@@ -277,16 +277,16 @@ export function SettingsView({
   return (
     <div className="space-y-6">
       {/* Google Drive & Picker Connection Status Banner */}
-      <section className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <ShieldCheck className="h-5 w-5 text-[#D6B46A] shrink-0 mt-0.5" />
+          <ShieldCheck className="h-5 w-5 text-[#9B7B42] shrink-0 mt-0.5" />
           <div>
-            <h2 className="text-sm font-bold text-[#F5F5F2]">
+            <h2 className="text-sm font-bold text-[#172B3A]">
               Google Drive Connected
             </h2>
-            <p className="text-xs text-[#A6ADB7] mt-0.5">
+            <p className="text-xs text-[#68747C] mt-0.5">
               Authorized for{' '}
-              <span className="font-semibold text-[#E4E7EC]">{dataset.settings.ownerEmail}</span> ·
+              <span className="font-semibold text-[#253A4A]">{dataset.settings.ownerEmail}</span> ·
               DentFlow only accesses clinic files created by this app or selected by you.
             </p>
           </div>
@@ -296,7 +296,7 @@ export function SettingsView({
             type="button"
             onClick={handleOpenPickerForSwitch}
             disabled={pickingSheet}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3.5 py-2 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6A46A]/30 bg-[#E8D6B3]/40 px-3.5 py-2 text-xs font-semibold text-[#8F6F36] hover:bg-[#E8D6B3]/65 disabled:opacity-60"
           >
             {pickingSheet ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -309,21 +309,21 @@ export function SettingsView({
             href={getGoogleSheetUrl(dataset.settings.spreadsheetId)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#171C22] px-3.5 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-3.5 py-2 text-xs font-semibold text-[#3C4D58] hover:bg-[#EFECE4]"
           >
-            <Table2 className="h-3.5 w-3.5 text-[#42B883]" />
+            <Table2 className="h-3.5 w-3.5 text-[#247A63]" />
             View My Google Sheet
-            <ExternalLink className="h-3 w-3 text-[#778190]" />
+            <ExternalLink className="h-3 w-3 text-[#68747C]" />
           </a>
           <a
             href={getGoogleDriveFolderUrl(dataset.settings.clinicFolderId)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#171C22] px-3.5 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-3.5 py-2 text-xs font-semibold text-[#3C4D58] hover:bg-[#EFECE4]"
           >
-            <FolderOpen className="h-3.5 w-3.5 text-[#38A8A0]" />
+            <FolderOpen className="h-3.5 w-3.5 text-[#2A7D75]" />
             Open My Google Drive
-            <ExternalLink className="h-3 w-3 text-[#778190]" />
+            <ExternalLink className="h-3 w-3 text-[#68747C]" />
           </a>
         </div>
       </section>
@@ -347,7 +347,7 @@ export function SettingsView({
       <PWAInstallButton variant="card" />
 
       {/* Settings Sub-navigation Tabs */}
-      <div className="flex items-center gap-1 overflow-x-auto rounded-xl bg-[#1D242C] p-1">
+      <div className="flex items-center gap-1 overflow-x-auto rounded-xl bg-[#F4F0E7] p-1">
         {(
           [
             ['clinic', 'Clinic Profile'],
@@ -363,8 +363,8 @@ export function SettingsView({
             onClick={() => setActiveTab(id)}
             className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
               activeTab === id
-                ? 'bg-[#171C22] text-[#E8CC8D] shadow-xs'
-                : 'text-[#A6ADB7] hover:text-[#F5F5F2]'
+                ? 'bg-[#FFFEFB] text-[#8F6F36] shadow-xs'
+                : 'text-[#68747C] hover:text-[#172B3A]'
             }`}
           >
             {label}
@@ -374,20 +374,20 @@ export function SettingsView({
 
       {/* Clinic Profile Tab */}
       {activeTab === 'clinic' && (
-        <section className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 sm:p-6 space-y-5">
-          <div className="border-b border-white/[0.06] pb-3">
-            <h3 className="text-base font-bold text-[#F5F5F2]">Clinic Profile & Hours</h3>
-            <p className="text-xs text-[#8E96A4]">
+        <section className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-5 sm:p-6 space-y-5">
+          <div className="border-b border-[#EFECE4] pb-3">
+            <h3 className="text-base font-bold text-[#172B3A]">Clinic Profile & Hours</h3>
+            <p className="text-xs text-[#68747C]">
               Used dynamically across Dashboard, WhatsApp messages, Prescriptions, and Invoices.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.08] bg-[#12161B] p-4">
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-[#E5DFD3] bg-[#EFECE4] p-4">
             <ClinicLogo logoDataUrl={form.logoDataUrl} clinicName={form.clinicName} size="lg" />
             <div className="flex-1 min-w-[180px]">
-              <p className="text-xs font-semibold text-[#F5F5F2]">Clinic Logo</p>
+              <p className="text-xs font-semibold text-[#172B3A]">Clinic Logo</p>
               <div className="mt-2 flex items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]">
                   <Upload className="h-3.5 w-3.5" />
                   <span>{form.logoDataUrl ? 'Replace logo' : 'Upload logo'}</span>
                   <input
@@ -401,7 +401,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => setForm((prev) => ({ ...prev, logoDataUrl: '' }))}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#8E96A4] hover:text-[#E36B6B] px-2 py-1"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#68747C] hover:text-[#B94D4D] px-2 py-1"
                   >
                     <X className="h-3.5 w-3.5" />
                     Reset to default
@@ -413,57 +413,57 @@ export function SettingsView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
-                Clinic Name <span className="text-[#E36B6B]">*</span>
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
+                Clinic Name <span className="text-[#B94D4D]">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={form.clinicName}
                 onChange={(e) => setForm({ ...form, clinicName: e.target.value })}
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Clinic Phone Number
               </label>
               <input
                 type="tel"
                 value={form.clinicPhone}
                 onChange={(e) => setForm({ ...form, clinicPhone: e.target.value })}
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
-                Clinic WhatsApp Number <span className="text-[#E36B6B]">*</span>
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
+                Clinic WhatsApp Number <span className="text-[#B94D4D]">*</span>
               </label>
               <input
                 type="tel"
                 required
                 value={form.whatsappNumber}
                 onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })}
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Clinic Email
               </label>
               <input
                 type="email"
                 value={form.clinicEmail}
                 onChange={(e) => setForm({ ...form, clinicEmail: e.target.value })}
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Working Days
               </label>
               <input
@@ -471,57 +471,57 @@ export function SettingsView({
                 value={form.workingDays}
                 onChange={(e) => setForm({ ...form, workingDays: e.target.value })}
                 placeholder="Mon - Sat"
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Opening Time
               </label>
               <input
                 type="time"
                 value={form.openingTime}
                 onChange={(e) => setForm({ ...form, openingTime: e.target.value })}
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Closing Time
               </label>
               <input
                 type="time"
                 value={form.closingTime}
                 onChange={(e) => setForm({ ...form, closingTime: e.target.value })}
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm font-mono"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
-                Full Clinic Address <span className="text-[#E36B6B]">*</span>
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
+                Full Clinic Address <span className="text-[#B94D4D]">*</span>
               </label>
               <textarea
                 rows={2}
                 required
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
-                Google Maps Location Link <span className="text-[#E36B6B]">*</span>
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
+                Google Maps Location Link <span className="text-[#B94D4D]">*</span>
               </label>
               <input
                 type="url"
                 required
                 value={form.mapsLink}
                 onChange={(e) => setForm({ ...form, mapsLink: e.target.value })}
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
           </div>
@@ -530,7 +530,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => setConfirmSaveOpen(true)}
-              className="rounded-lg bg-[#D6B46A] px-5 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
+              className="rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-5 py-2.5 text-sm font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
             >
               Review & Save Settings
             </button>
@@ -540,32 +540,32 @@ export function SettingsView({
 
       {/* Doctor & Signature Tab */}
       {activeTab === 'doctor' && (
-        <section className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 sm:p-6 space-y-5">
-          <div className="border-b border-white/[0.06] pb-3">
-            <h3 className="text-base font-bold text-[#F5F5F2]">
+        <section className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-5 sm:p-6 space-y-5">
+          <div className="border-b border-[#EFECE4] pb-3">
+            <h3 className="text-base font-bold text-[#172B3A]">
               Doctor Credentials & Digital Signature
             </h3>
-            <p className="text-xs text-[#8E96A4]">
+            <p className="text-xs text-[#68747C]">
               Appears on generated A4 Prescriptions and Invoices.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
-                Doctor / Dentist Name <span className="text-[#E36B6B]">*</span>
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
+                Doctor / Dentist Name <span className="text-[#B94D4D]">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={form.ownerName}
                 onChange={(e) => setForm({ ...form, ownerName: e.target.value })}
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Qualifications
               </label>
               <input
@@ -573,12 +573,12 @@ export function SettingsView({
                 value={form.qualifications}
                 onChange={(e) => setForm({ ...form, qualifications: e.target.value })}
                 placeholder="e.g., BDS, MDS (Prosthodontics)"
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Medical / Dental Registration Number (MRN)
               </label>
               <input
@@ -586,12 +586,12 @@ export function SettingsView({
                 value={form.mrn}
                 onChange={(e) => setForm({ ...form, mrn: e.target.value })}
                 placeholder="e.g., A-12345"
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 State Dental Council / Registration Authority
               </label>
               <input
@@ -599,32 +599,32 @@ export function SettingsView({
                 value={form.registrationAuthority}
                 onChange={(e) => setForm({ ...form, registrationAuthority: e.target.value })}
                 placeholder="e.g., State Dental Council"
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.08] bg-[#12161B] p-4">
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-[#E5DFD3] bg-[#EFECE4] p-4">
             {form.doctorSignatureDataUrl ? (
               <img
                 src={form.doctorSignatureDataUrl}
                 alt="Doctor signature preview"
-                className="h-16 max-w-[200px] object-contain rounded-lg border border-white/[0.08] bg-[#171C22] p-2"
+                className="h-16 max-w-[200px] object-contain rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] p-2"
               />
             ) : (
-              <div className="h-16 w-44 rounded-lg border border-dashed border-white/14 bg-[#171C22] flex items-center justify-center text-xs text-[#778190]">
+              <div className="h-16 w-44 rounded-lg border border-dashed border-[#DDD5C7] bg-[#FFFEFB] flex items-center justify-center text-xs text-[#68747C]">
                 <PenTool className="h-4 w-4 mr-1.5" />
                 No signature uploaded
               </div>
             )}
             <div className="flex-1 min-w-[200px]">
-              <p className="text-xs font-semibold text-[#F5F5F2]">Doctor’s Signature (PNG / JPG)</p>
-              <p className="text-[11px] text-[#8E96A4] mt-0.5">
+              <p className="text-xs font-semibold text-[#172B3A]">Doctor’s Signature (PNG / JPG)</p>
+              <p className="text-[11px] text-[#68747C] mt-0.5">
                 Stored securely in your clinic’s own Google Spreadsheet and embedded in Prescription
                 A4 PDFs.
               </p>
               <div className="mt-2 flex items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-1.5 text-xs font-medium text-[#3C4D58] hover:bg-[#EFECE4]">
                   <Upload className="h-3.5 w-3.5" />
                   <span>
                     {form.doctorSignatureDataUrl ? 'Replace signature' : 'Upload signature'}
@@ -640,7 +640,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => setForm((prev) => ({ ...prev, doctorSignatureDataUrl: '' }))}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#8E96A4] hover:text-[#E36B6B] px-2 py-1"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#68747C] hover:text-[#B94D4D] px-2 py-1"
                   >
                     <X className="h-3.5 w-3.5" />
                     Remove
@@ -654,7 +654,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => setConfirmSaveOpen(true)}
-              className="rounded-lg bg-[#D6B46A] px-5 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
+              className="rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-5 py-2.5 text-sm font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
             >
               Review & Save Settings
             </button>
@@ -664,21 +664,21 @@ export function SettingsView({
 
       {/* Billing & Tax Configuration Tab */}
       {activeTab === 'billing' && (
-        <section className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 sm:p-6 space-y-5">
-          <div className="border-b border-white/[0.06] pb-3">
-            <h3 className="text-base font-bold text-[#F5F5F2]">Billing, Currency & Tax Settings</h3>
-            <p className="text-xs text-[#8E96A4]">
+        <section className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-5 sm:p-6 space-y-5">
+          <div className="border-b border-[#EFECE4] pb-3">
+            <h3 className="text-base font-bold text-[#172B3A]">Billing, Currency & Tax Settings</h3>
+            <p className="text-xs text-[#68747C]">
               Tax / GST is never applied automatically unless explicitly enabled and configured here.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">Currency</label>
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">Currency</label>
               <select
                 value={form.currencySymbol || '₹'}
                 onChange={(e) => setForm({ ...form, currencySymbol: e.target.value })}
-                className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3.5 py-2 text-sm"
               >
                 <option value="₹">INR (₹)</option>
                 <option value="$">USD ($)</option>
@@ -689,7 +689,7 @@ export function SettingsView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Invoice Number Prefix
               </label>
               <input
@@ -697,17 +697,17 @@ export function SettingsView({
                 value={form.invoicePrefix || 'INV'}
                 onChange={(e) => setForm({ ...form, invoicePrefix: e.target.value.toUpperCase() })}
                 placeholder="INV"
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm font-mono"
               />
             </div>
 
-            <div className="sm:col-span-2 rounded-xl border border-white/[0.08] bg-[#12161B] p-4 space-y-3">
-              <label className="flex items-center gap-2.5 text-sm font-semibold text-[#F5F5F2] cursor-pointer">
+            <div className="sm:col-span-2 rounded-xl border border-[#E5DFD3] bg-[#EFECE4] p-4 space-y-3">
+              <label className="flex items-center gap-2.5 text-sm font-semibold text-[#172B3A] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={Boolean(form.gstEnabled)}
                   onChange={(e) => setForm({ ...form, gstEnabled: e.target.checked })}
-                  className="rounded border-white/14 text-[#D6B46A] focus:ring-[#D6B46A]/25"
+                  className="rounded border-[#DDD5C7] text-[#9B7B42] focus:ring-[#C6A46A]/25"
                 />
                 <span>Enable GST / Tax on Invoices (only if your clinic is tax-registered)</span>
               </label>
@@ -715,7 +715,7 @@ export function SettingsView({
               {form.gstEnabled && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                    <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                       GSTIN / Tax Registration Number
                     </label>
                     <input
@@ -723,11 +723,11 @@ export function SettingsView({
                       value={form.gstNumber}
                       onChange={(e) => setForm({ ...form, gstNumber: e.target.value })}
                       placeholder="e.g., 27AABCU9603R1ZM"
-                      className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm font-mono"
+                      className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-2 text-sm font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                    <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                       Default Tax Rate (%)
                     </label>
                     <input
@@ -739,7 +739,7 @@ export function SettingsView({
                       onChange={(e) =>
                         setForm({ ...form, defaultTaxRate: Number(e.target.value) || 0 })
                       }
-                      className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm font-mono"
+                      className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-2 text-sm font-mono"
                     />
                   </div>
                 </div>
@@ -747,7 +747,7 @@ export function SettingsView({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-2">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-2">
                 Accepted Payment Methods
               </label>
               <div className="flex flex-wrap gap-2">
@@ -762,8 +762,8 @@ export function SettingsView({
                       onClick={() => togglePaymentMethod(mode)}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         enabled
-                          ? 'border-[#D6B46A]/65 bg-[#D6B46A]/10 text-[#E8CC8D]'
-                          : 'border-white/[0.08] bg-[#171C22] text-[#8E96A4]'
+                          ? 'border-[#C6A46A]/65 bg-[#E8D6B3]/40 text-[#8F6F36]'
+                          : 'border-[#E5DFD3] bg-[#FFFEFB] text-[#68747C]'
                       }`}
                     >
                       {mode}
@@ -774,7 +774,7 @@ export function SettingsView({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Invoice Footer Text
               </label>
               <input
@@ -782,7 +782,7 @@ export function SettingsView({
                 value={form.invoiceFooterText}
                 onChange={(e) => setForm({ ...form, invoiceFooterText: e.target.value })}
                 placeholder="Thank you for choosing our clinic."
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm"
               />
             </div>
           </div>
@@ -791,7 +791,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => setConfirmSaveOpen(true)}
-              className="rounded-lg bg-[#D6B46A] px-5 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
+              className="rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-5 py-2.5 text-sm font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
             >
               Review & Save Settings
             </button>
@@ -801,17 +801,17 @@ export function SettingsView({
 
       {/* Appointments Configuration Tab */}
       {activeTab === 'appointments' && (
-        <section className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 sm:p-6 space-y-5">
-          <div className="border-b border-white/[0.06] pb-3">
-            <h3 className="text-base font-bold text-[#F5F5F2]">Appointment Preferences</h3>
-            <p className="text-xs text-[#8E96A4]">
+        <section className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-5 sm:p-6 space-y-5">
+          <div className="border-b border-[#EFECE4] pb-3">
+            <h3 className="text-base font-bold text-[#172B3A]">Appointment Preferences</h3>
+            <p className="text-xs text-[#68747C]">
               Configure default appointment duration and quick time slot chips shown during booking.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Default Appointment Duration (minutes)
               </label>
               <select
@@ -819,7 +819,7 @@ export function SettingsView({
                 onChange={(e) =>
                   setForm({ ...form, defaultDurationMinutes: Number(e.target.value) || 30 })
                 }
-                className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3.5 py-2 text-sm"
               >
                 <option value={15}>15 minutes</option>
                 <option value={20}>20 minutes</option>
@@ -830,16 +830,16 @@ export function SettingsView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Supported Appointment Statuses
               </label>
-              <p className="text-xs text-[#A6ADB7] rounded-lg border border-white/[0.08] bg-[#12161B] px-3 py-2">
+              <p className="text-xs text-[#68747C] rounded-lg border border-[#E5DFD3] bg-[#EFECE4] px-3 py-2">
                 Scheduled · Confirmed · Checked In · Completed · Cancelled · No Show
               </p>
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Quick Time Slots (24-hour HH:MM separated by commas)
               </label>
               <textarea
@@ -847,7 +847,7 @@ export function SettingsView({
                 value={timeSlotsText}
                 onChange={(e) => setTimeSlotsText(e.target.value)}
                 placeholder="09:30, 10:00, 10:30, 11:00, 16:00, 16:30, 17:00"
-                className="w-full rounded-lg border border-white/14 px-3.5 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-[#DDD5C7] px-3.5 py-2 text-sm font-mono"
               />
             </div>
           </div>
@@ -856,7 +856,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => setConfirmSaveOpen(true)}
-              className="rounded-lg bg-[#D6B46A] px-5 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
+              className="rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-5 py-2.5 text-sm font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
             >
               Review & Save Settings
             </button>
@@ -867,13 +867,13 @@ export function SettingsView({
       {/* Backup, Restore & Audit Tab */}
       {activeTab === 'backups' && (
         <div className="space-y-6">
-          <section className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 sm:p-6 space-y-4">
-            <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] pb-3">
+          <section className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-5 sm:p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-[#EFECE4] pb-3">
               <div>
-                <h3 className="text-base font-bold text-[#F5F5F2]">
+                <h3 className="text-base font-bold text-[#172B3A]">
                   Google Drive Backup & Restore
                 </h3>
-                <p className="text-xs text-[#8E96A4] mt-0.5">
+                <p className="text-xs text-[#68747C] mt-0.5">
                   Snapshots are stored inside your clinic’s{' '}
                   <span className="font-mono">Backups/</span> Drive folder.
                 </p>
@@ -882,7 +882,7 @@ export function SettingsView({
                 type="button"
                 onClick={fetchBackups}
                 disabled={loadingBackups}
-                className="rounded-lg p-1.5 text-[#8E96A4] hover:bg-[#1D242C]"
+                className="rounded-lg p-1.5 text-[#68747C] hover:bg-[#F4F0E7]"
                 title="Refresh backups list"
               >
                 <RefreshCw className={`h-4 w-4 ${loadingBackups ? 'animate-spin' : ''}`} />
@@ -893,7 +893,7 @@ export function SettingsView({
               type="button"
               onClick={handleCreateBackup}
               disabled={creatingBackup}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#D6B46A] px-4 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A] disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-4 py-2.5 text-sm font-semibold text-[#FFFEFB] hover:bg-[#203D50] disabled:opacity-60"
             >
               <CloudUpload className="h-4 w-4" />
               <span>
@@ -902,25 +902,25 @@ export function SettingsView({
             </button>
 
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-[#C7CDD6]">
+              <p className="text-xs font-semibold text-[#3C4D58]">
                 Saved Snapshots ({backups.length})
               </p>
               {loadingBackups ? (
-                <p className="text-xs text-[#8E96A4] py-4">Checking your Backups folder...</p>
+                <p className="text-xs text-[#68747C] py-4">Checking your Backups folder...</p>
               ) : backups.length === 0 ? (
-                <p className="text-xs text-[#8E96A4] py-4">
+                <p className="text-xs text-[#68747C] py-4">
                   No Drive backups created yet. Create a regular backup to protect your clinic data.
                 </p>
               ) : (
-                <div className="divide-y divide-white/[0.06] max-h-72 overflow-y-auto border border-white/[0.08] rounded-lg">
+                <div className="divide-y divide-[#EFECE4] max-h-72 overflow-y-auto border border-[#E5DFD3] rounded-lg">
                   {backups.map((b) => (
                     <div
                       key={b.id}
                       className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="font-mono font-medium text-[#E4E7EC] truncate">{b.name}</p>
-                        <p className="text-[11px] text-[#8E96A4]">
+                        <p className="font-mono font-medium text-[#253A4A] truncate">{b.name}</p>
+                        <p className="text-[11px] text-[#68747C]">
                           {formatDisplayDate(b.createdTime)} ·{' '}
                           {b.size
                             ? `${Math.max(1, Math.round(Number(b.size) / 1024))} KB`
@@ -930,7 +930,7 @@ export function SettingsView({
                       <button
                         type="button"
                         onClick={() => setRestoreTarget(b)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#E6AE52]/30 bg-[#E6AE52]/12 px-2.5 py-1 text-xs font-semibold text-[#F5D391] hover:bg-[#E6AE52]/18 shrink-0"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#B98742]/30 bg-[#B98742]/12 px-2.5 py-1 text-xs font-semibold text-[#8C6328] hover:bg-[#B98742]/18 shrink-0"
                       >
                         <RotateCcw className="h-3 w-3" />
                         Restore
@@ -943,25 +943,25 @@ export function SettingsView({
           </section>
 
           {/* Authorized Test Patient & Clinical Data Reset */}
-          <section className="rounded-xl border border-[#E36B6B]/30 bg-[#E36B6B]/12 p-5 sm:p-6 space-y-4">
-            <div className="border-b border-[#E36B6B]/30/70 pb-3">
-              <h3 className="text-base font-bold text-[#F3A5A5]">
+          <section className="rounded-xl border border-[#B94D4D]/30 bg-[#B94D4D]/12 p-5 sm:p-6 space-y-4">
+            <div className="border-b border-[#B94D4D]/30/70 pb-3">
+              <h3 className="text-base font-bold text-[#9B3A3A]">
                 Reset Test Patient &amp; Clinical Data
               </h3>
-              <p className="text-xs text-[#F3A5A5]/80 mt-0.5 leading-relaxed">
+              <p className="text-xs text-[#9B3A3A]/80 mt-0.5 leading-relaxed">
                 For testing phase cleanup only. Clears rows 2+ from Patients, Appointments,
                 FollowUps, DentalChart, Treatments, Billing, Payments, Expenses, Prescriptions,
                 Bulk Import History, and WhatsAppQuotaLog on the currently connected spreadsheet.
               </p>
             </div>
-            <ul className="text-xs text-[#F3A5A5]/90 space-y-1 list-disc list-inside">
+            <ul className="text-xs text-[#9B3A3A]/90 space-y-1 list-disc list-inside">
               <li>Automatically saves a Pre-Reset JSON Safety Snapshot to your Backups folder first.</li>
               <li>Preserves your Google Spreadsheet file, all tab headers, Settings, TreatmentCatalog, and Drive folders.</li>
               <li>Does not touch Firebase user accounts or any other dentist’s Google Drive.</li>
             </ul>
             <div className="flex flex-col sm:flex-row sm:items-end gap-3 pt-1">
               <div className="flex-1">
-                <label className="block text-xs font-semibold text-[#F3A5A5] mb-1">
+                <label className="block text-xs font-semibold text-[#9B3A3A] mb-1">
                   Type <span className="font-mono">RESET TEST DATA</span> to unlock reset
                 </label>
                 <input
@@ -969,14 +969,14 @@ export function SettingsView({
                   value={resetConfirmText}
                   onChange={(e) => setResetConfirmText(e.target.value)}
                   placeholder="RESET TEST DATA"
-                  className="w-full rounded-lg border border-[#E36B6B]/30 bg-[#171C22] px-3.5 py-2 text-sm font-mono text-[#F5F5F2]"
+                  className="w-full rounded-lg border border-[#B94D4D]/30 bg-[#FFFEFB] px-3.5 py-2 text-sm font-mono text-[#172B3A]"
                 />
               </div>
               <button
                 type="button"
                 disabled={resetConfirmText.trim().toUpperCase() !== 'RESET TEST DATA' || resettingTestData}
                 onClick={() => setConfirmResetOpen(true)}
-                className="inline-flex items-center justify-center gap-2 min-h-[40px] rounded-lg bg-[#E36B6B] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#E36B6B] disabled:opacity-50 shrink-0"
+                className="inline-flex items-center justify-center gap-2 min-h-[40px] rounded-lg bg-[#B94D4D] px-4 py-2 text-xs font-semibold text-[#FFFEFB] hover:bg-[#B94D4D] disabled:opacity-50 shrink-0"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Clear Test Records
@@ -984,31 +984,31 @@ export function SettingsView({
             </div>
           </section>
 
-          <section className="rounded-xl border border-white/[0.08] bg-[#171C22] overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-4 sm:px-5 py-3.5">
+          <section className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DFD3] px-4 sm:px-5 py-3.5">
               <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-[#D6B46A] shrink-0" />
-                <h3 className="text-sm font-bold text-[#F5F5F2]">
+                <History className="h-4 w-4 text-[#9B7B42] shrink-0" />
+                <h3 className="text-sm font-bold text-[#172B3A]">
                   Recent Audit Log (Read-Only Accountability Trail)
                 </h3>
               </div>
-              <span className="font-mono text-xs text-[#8E96A4] tabular-nums">
+              <span className="font-mono text-xs text-[#68747C] tabular-nums">
                 Showing latest {recentAudit.length} of {dataset.auditLog.length}
               </span>
             </div>
 
             {/* Mobile Audit Cards (< md) */}
-            <div className="md:hidden divide-y divide-white/[0.06]">
+            <div className="md:hidden divide-y divide-[#EFECE4]">
               {recentAudit.map((entry) => (
                 <div key={entry.id} className="p-4 space-y-1 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-[#E8CC8D]">{entry.action}</span>
-                    <span className="font-mono text-[11px] text-[#8E96A4]">
+                    <span className="font-mono font-semibold text-[#8F6F36]">{entry.action}</span>
+                    <span className="font-mono text-[11px] text-[#68747C]">
                       {entry.timestamp ? new Date(entry.timestamp).toLocaleString() : '—'}
                     </span>
                   </div>
-                  <p className="text-[#E4E7EC] font-medium">{entry.summary}</p>
-                  <p className="font-mono text-[11px] text-[#8E96A4] truncate">
+                  <p className="text-[#253A4A] font-medium">{entry.summary}</p>
+                  <p className="font-mono text-[11px] text-[#68747C] truncate">
                     {entry.entityType} · {entry.entityId} · {entry.actorEmail}
                   </p>
                 </div>
@@ -1018,7 +1018,7 @@ export function SettingsView({
             {/* Desktop Audit Table (md+) */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/[0.08] bg-[#12161B] font-semibold text-[#A6ADB7]">
+                <thead className="border-b border-[#E5DFD3] bg-[#EFECE4] font-semibold text-[#68747C]">
                   <tr>
                     <th className="px-4 py-2.5">Timestamp</th>
                     <th className="px-4 py-2.5">Action</th>
@@ -1027,20 +1027,20 @@ export function SettingsView({
                     <th className="px-4 py-2.5">User</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-[#EFECE4]">
                   {recentAudit.map((entry) => (
                     <tr key={entry.id}>
-                      <td className="px-4 py-2.5 font-mono text-[#8E96A4] whitespace-nowrap">
+                      <td className="px-4 py-2.5 font-mono text-[#68747C] whitespace-nowrap">
                         {entry.timestamp ? new Date(entry.timestamp).toLocaleString() : '—'}
                       </td>
-                      <td className="px-4 py-2.5 font-mono font-semibold text-[#E8CC8D] whitespace-nowrap">
+                      <td className="px-4 py-2.5 font-mono font-semibold text-[#8F6F36] whitespace-nowrap">
                         {entry.action}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-[#C7CDD6] whitespace-nowrap">
+                      <td className="px-4 py-2.5 font-mono text-[#3C4D58] whitespace-nowrap">
                         {entry.entityType} · {entry.entityId}
                       </td>
-                      <td className="px-4 py-2.5 text-[#E4E7EC]">{entry.summary}</td>
-                      <td className="px-4 py-2.5 text-[#8E96A4] whitespace-nowrap">
+                      <td className="px-4 py-2.5 text-[#253A4A]">{entry.summary}</td>
+                      <td className="px-4 py-2.5 text-[#68747C] whitespace-nowrap">
                         {entry.actorEmail}
                       </td>
                     </tr>

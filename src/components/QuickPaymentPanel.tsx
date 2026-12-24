@@ -210,17 +210,17 @@ export function QuickPaymentPanel({
 
   return (
     <>
-      <section className="rounded-2xl border border-[#D6B46A]/30 bg-gradient-to-br from-teal-50/60 via-white to-amber-50/30 p-4 sm:p-5 space-y-4">
+      <section className="rounded-2xl border border-[#C6A46A]/30 bg-gradient-to-br from-teal-50/60 via-white to-amber-50/30 p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#D6B46A] text-[#0B0D10] shrink-0">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 text-[#FFFEFB] shrink-0">
               <CreditCard className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold text-[#F5F5F2]">
+              <h2 className="text-sm sm:text-base font-bold text-[#172B3A]">
                 Quick Payment Collection
               </h2>
-              <p className="text-xs text-[#A6ADB7]">
+              <p className="text-xs text-[#68747C]">
                 Collect directly by patient name or mobile number without opening a prescription.
               </p>
             </div>
@@ -229,7 +229,7 @@ export function QuickPaymentPanel({
             <button
               type="button"
               onClick={resetSelection}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#171C22] px-2.5 py-1 text-xs font-medium text-[#A6ADB7] hover:bg-[#12161B]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2.5 py-1 text-xs font-medium text-[#68747C] hover:bg-[#EFECE4]"
             >
               <X className="h-3.5 w-3.5" />
               Clear
@@ -239,7 +239,7 @@ export function QuickPaymentPanel({
 
         {/* Step 1: Search Patient */}
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#778190]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#68747C]" />
           <input
             type="search"
             value={query}
@@ -251,11 +251,11 @@ export function QuickPaymentPanel({
               }
             }}
             placeholder="Step 1: Search patient by name or mobile number..."
-            className="w-full min-h-[42px] rounded-xl border border-white/14 bg-[#171C22] pl-9 pr-3 py-2 text-sm focus:border-[#D6B46A]/65 focus:outline-none"
+            className="w-full min-h-[42px] rounded-xl border border-[#DDD5C7] bg-[#FFFEFB] pl-9 pr-3 py-2 text-sm focus:border-[#C6A46A]/65 focus:outline-none"
           />
 
           {!selectedPatient && patientMatches.length > 0 && (
-            <div className="mt-1.5 rounded-xl border border-white/[0.08] bg-[#171C22] shadow-md divide-y divide-white/[0.06] max-h-60 overflow-y-auto">
+            <div className="mt-1.5 rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] shadow-md divide-y divide-[#EFECE4] max-h-60 overflow-y-auto">
               {patientMatches.map((p) => {
                 const dueCount = outstandingItems.filter((i) => i.patientId === p.id).length;
                 const dueTotal = roundMoney(
@@ -268,24 +268,24 @@ export function QuickPaymentPanel({
                     key={p.id}
                     type="button"
                     onClick={() => handleSelectPatient(p)}
-                    className="w-full px-3.5 py-2.5 text-left hover:bg-[#D6B46A]/10 flex items-center justify-between gap-3 transition-colors"
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-[#E8D6B3]/65 flex items-center justify-between gap-3 transition-colors"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#F5F5F2] truncate">{p.name}</p>
-                      <p className="text-xs font-mono text-[#8E96A4]">
+                      <p className="text-sm font-semibold text-[#172B3A] truncate">{p.name}</p>
+                      <p className="text-xs font-mono text-[#68747C]">
                         {p.phone || 'No phone'} · {p.id}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
                       {dueTotal > 0 ? (
-                        <p className="text-xs font-mono font-bold text-[#E6AE52]">
+                        <p className="text-xs font-mono font-bold text-[#B98742]">
                           Due {formatCurrency(dueTotal, currency)}
-                          <span className="block font-sans text-[10px] font-medium text-[#8E96A4]">
+                          <span className="block font-sans text-[10px] font-medium text-[#68747C]">
                             {dueCount} {dueCount === 1 ? 'treatment' : 'treatments'}
                           </span>
                         </p>
                       ) : (
-                        <span className="text-[11px] font-medium text-[#42B883]">No dues</span>
+                        <span className="text-[11px] font-medium text-[#247A63]">No dues</span>
                       )}
                     </div>
                   </button>
@@ -299,26 +299,26 @@ export function QuickPaymentPanel({
         {selectedPatient && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-[#E4E7EC]">
+              <span className="font-semibold text-[#253A4A]">
                 {selectedPatient.name}{' '}
-                <span className="font-mono font-normal text-[#8E96A4]">
+                <span className="font-mono font-normal text-[#68747C]">
                   ({selectedPatient.phone || selectedPatient.id})
                 </span>
               </span>
-              <span className="font-mono text-[#42B883] font-semibold">
+              <span className="font-mono text-[#247A63] font-semibold">
                 Total Paid: {formatCurrency(patientTotalPaid, currency)}
               </span>
             </div>
 
             {patientOutstanding.length === 0 ? (
-              <div className="rounded-xl border border-[#42B883]/30 bg-[#42B883]/12 px-4 py-3 text-xs text-[#7ED9B0] flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#42B883] shrink-0" />
+              <div className="rounded-xl border border-[#247A63]/30 bg-[#247A63]/12 px-4 py-3 text-xs text-[#1D6350] flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#247A63] shrink-0" />
                 <span>No outstanding treatments or dues for {selectedPatient.name}.</span>
               </div>
             ) : (
               <>
                 <div className="space-y-1.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#A6ADB7]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#68747C]">
                     Step 2: Select Outstanding Treatment ({patientOutstanding.length})
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -334,20 +334,20 @@ export function QuickPaymentPanel({
                           }}
                           className={`rounded-xl border p-3 text-left transition-all ${
                             active
-                              ? 'border-[#D6B46A]/65 bg-[#D6B46A]/10 ring-1 ring-teal-700'
-                              : 'border-white/[0.08] bg-[#171C22] hover:border-[#D6B46A]/45'
+                              ? 'border-[#C6A46A]/65 bg-[#E8D6B3]/40 ring-1 ring-teal-700'
+                              : 'border-[#E5DFD3] bg-[#FFFEFB] hover:border-[#C6A46A]/45'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="text-xs font-bold text-[#F5F5F2]">
+                            <p className="text-xs font-bold text-[#172B3A]">
                               {item.treatmentName}
                               {item.toothNumber ? ` (#${item.toothNumber})` : ''}
                             </p>
-                            <span className="font-mono text-xs font-bold text-[#E6AE52] shrink-0">
+                            <span className="font-mono text-xs font-bold text-[#B98742] shrink-0">
                               {formatCurrency(item.remainingBalance, currency)}
                             </span>
                           </div>
-                          <p className="mt-1 text-[11px] font-mono text-[#8E96A4]">
+                          <p className="mt-1 text-[11px] font-mono text-[#68747C]">
                             Charges {formatCurrency(item.totalCharges, currency)} · Paid{' '}
                             {formatCurrency(item.totalPaid, currency)}
                           </p>
@@ -364,31 +364,31 @@ export function QuickPaymentPanel({
                       e.preventDefault();
                       executeSave(false);
                     }}
-                    className="rounded-xl border border-white/[0.08] bg-[#171C22] p-4 space-y-3"
+                    className="rounded-xl border border-[#E5DFD3] bg-[#FFFEFB] p-4 space-y-3"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2">
-                      <p className="text-xs font-bold text-[#F5F5F2]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE4] pb-2">
+                      <p className="text-xs font-bold text-[#172B3A]">
                         Step 3: Collect for{' '}
-                        <span className="text-[#E8CC8D]">
+                        <span className="text-[#8F6F36]">
                           {selectedItem.treatmentName}
                           {selectedItem.toothNumber ? ` (#${selectedItem.toothNumber})` : ''}
                         </span>
                       </p>
-                      <span className="rounded-md bg-[#E6AE52]/12 border border-[#E6AE52]/30 px-2.5 py-0.5 text-xs font-mono font-bold text-[#F5D391]">
+                      <span className="rounded-md bg-[#B98742]/12 border border-[#B98742]/30 px-2.5 py-0.5 text-xs font-mono font-bold text-[#8C6328]">
                         Remaining Balance: {formatCurrency(selectedItem.remainingBalance, currency)}
                       </span>
                     </div>
 
                     {error && (
-                      <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3 py-2 text-xs text-[#F3A5A5]">
+                      <div className="rounded-lg border border-[#B94D4D]/30 bg-[#B94D4D]/12 px-3 py-2 text-xs text-[#9B3A3A]">
                         {error}
                       </div>
                     )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
                       <div>
-                        <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
-                          Amount Received ({currency}) <span className="text-[#E36B6B]">*</span>
+                        <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
+                          Amount Received ({currency}) <span className="text-[#B94D4D]">*</span>
                         </label>
                         <input
                           type="number"
@@ -398,18 +398,18 @@ export function QuickPaymentPanel({
                           value={amount}
                           onChange={(e) => setAmount(e.target.value)}
                           placeholder={String(selectedItem.remainingBalance)}
-                          className="w-full min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-sm font-mono font-bold"
+                          className="w-full min-h-[40px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-1.5 text-sm font-mono font-bold"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
+                        <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
                           Payment Mode (Optional)
                         </label>
                         <select
                           value={paymentMode}
                           onChange={(e) => setPaymentMode(e.target.value)}
-                          className="w-full min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-sm"
+                          className="w-full min-h-[40px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-1.5 text-sm"
                         >
                           <option value="">Not Specified</option>
                           {SIMPLE_PAYMENT_MODES.map((m) => (
@@ -421,7 +421,7 @@ export function QuickPaymentPanel({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-[#C7CDD6] mb-1">
+                        <label className="block text-[11px] font-semibold text-[#3C4D58] mb-1">
                           Payment Date
                         </label>
                         <input
@@ -429,14 +429,14 @@ export function QuickPaymentPanel({
                           required
                           value={paymentDate}
                           onChange={(e) => setPaymentDate(e.target.value)}
-                          className="w-full min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-sm font-mono"
+                          className="w-full min-h-[40px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-1.5 text-sm font-mono"
                         />
                       </div>
 
                       <button
                         type="submit"
                         disabled={saving}
-                        className="w-full min-h-[40px] rounded-lg bg-[#D6B46A] px-4 py-2 text-sm font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] disabled:opacity-60"
+                        className="w-full min-h-[40px] rounded-[14px] bg-[#142B3C] shadow-[0_4px_14px_rgba(20,43,60,0.16)] border border-[#E8D6B3]/25 px-4 py-2 text-sm font-semibold text-[#FFFEFB] hover:bg-[#203D50] disabled:opacity-60"
                       >
                         {saving ? 'Saving...' : 'Save Payment'}
                       </button>
@@ -450,7 +450,7 @@ export function QuickPaymentPanel({
 
         {/* Instant confirmation receipt prompt after recording */}
         {lastReceipt && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#42B883]/30 bg-[#42B883]/12 px-3.5 py-2 text-xs text-[#7ED9B0]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#247A63]/30 bg-[#247A63]/12 px-3.5 py-2 text-xs text-[#1D6350]">
             <span>
               Saved <strong>{formatCurrency(lastReceipt.amountReceived, currency)}</strong> (
               {lastReceipt.paymentMode}) for {lastReceipt.patientName}. New balance:{' '}
@@ -461,7 +461,7 @@ export function QuickPaymentPanel({
             <button
               type="button"
               onClick={() => setLastReceipt({ ...lastReceipt })}
-              className="inline-flex items-center gap-1 rounded-md bg-[#42B883] px-2.5 py-1 text-[11px] font-semibold text-[#0B0D10] hover:bg-[#55CA95]"
+              className="inline-flex items-center gap-1 rounded-md bg-[#247A63] px-2.5 py-1 text-[11px] font-semibold text-[#FFFEFB] hover:bg-[#247A63]"
             >
               <Receipt className="h-3 w-3" />
               Receipt

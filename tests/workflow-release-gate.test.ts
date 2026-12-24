@@ -505,7 +505,9 @@ test('Official branding & tagline enforced; International removed; hero image re
 test('No bg-[#F4F8FA] stale light wrapper, broken retry idempotency, or missing Netlify clearance', () => {
   const css = read('src/index.css');
   assert.ok(css.includes('--netlify-badge-clearance: 48px'));
-  assert.ok(css.includes('#0B0D10'));
+  assert.ok(css.includes('#F7F5F0'), 'index.css must define Warm Pearl White #F7F5F0');
+  assert.ok(css.includes('#142B3C'), 'index.css must define Midnight Navy #142B3C');
+  assert.ok(css.includes('#C6A46A'), 'index.css must define Champagne Gold #C6A46A');
   const wizard = read('src/components/ClinicSetupWizard.tsx');
   assert.ok(!wizard.includes('bg-[#F4F8FA]'));
   assert.ok(!wizard.includes('requestIdRef.current = generateRequestId();'));

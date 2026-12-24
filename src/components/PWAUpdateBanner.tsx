@@ -55,19 +55,17 @@ export function PWAUpdateBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="no-print fixed top-safe-offset left-3 right-3 sm:left-auto sm:right-5 sm:max-w-md z-[80] rounded-2xl border border-[#D6B46A]/35 bg-[#171C22] p-4 shadow-[0_14px_36px_rgba(0,0,0,0.6)]"
+      className="no-print fixed top-safe-offset left-3 right-3 sm:left-auto sm:right-5 sm:max-w-md z-[80] rounded-[20px] border border-[#C6A46A]/45 bg-[#FFFEFB] p-4 shadow-[0_16px_40px_rgba(20,43,60,0.16)]"
     >
       <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D6B46A]/15 text-[#D6B46A]">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8D6B3]/45 text-[#9B7B42]">
           <RefreshCw className="h-4 w-4" />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-xs font-bold text-[#F5F5F2]">
-                New DentFlow update ready
-              </p>
-              <p className="text-[11px] text-[#A6ADB7] mt-0.5 leading-relaxed">
+              <p className="text-xs font-bold text-[#142B3C]">New DentFlow update ready</p>
+              <p className="text-[11px] text-[#68747C] mt-0.5 leading-relaxed">
                 Reload safely when finished with your current entry. Your Google Drive data and
                 sign-in stay intact.
               </p>
@@ -76,7 +74,7 @@ export function PWAUpdateBanner() {
               type="button"
               onClick={() => setNeedRefresh(false)}
               aria-label="Dismiss update notification"
-              className="rounded-lg p-1 text-[#A6ADB7] hover:bg-white/[0.06] hover:text-[#F5F5F2] shrink-0"
+              className="rounded-lg p-1 text-[#68747C] hover:bg-[#EFECE4] hover:text-[#142B3C] shrink-0 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -86,16 +84,16 @@ export function PWAUpdateBanner() {
               type="button"
               disabled={updating}
               onClick={handleSafeUpdate}
-              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-[#D6B46A] px-3 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] disabled:opacity-60"
+              className="df-btn-primary min-h-[38px] px-3.5 py-1.5 text-xs"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${updating ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 text-[#E8D6B3] ${updating ? 'animate-spin' : ''}`} />
               <span>{updating ? 'Updating...' : 'Reload & Update'}</span>
             </button>
             <button
               type="button"
               disabled={updating}
               onClick={() => setNeedRefresh(false)}
-              className="min-h-[36px] rounded-lg border border-white/12 bg-[#1D242C] px-3 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#252E38]"
+              className="df-btn-secondary min-h-[38px] px-3.5 py-1.5 text-xs"
             >
               Later
             </button>

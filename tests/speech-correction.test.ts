@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {
+  inferSpeechFieldContext,
+  parseSpokenPhoneNumber,
+  processSpeechTranscript,
+} from '../src/lib/speechCorrection';
+import { applyVoiceText } from '../src/hooks/useVoiceRecognition';
+
+let passed = 0;
+let failed = 0;
+
+function test(name: string, fn: () => void): void {
+  try {
+    fn();
+    passed += 1;
+    console.log(`PASS  ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.error(`FAIL  ${name}`);
+    console.error(`      ${err instanceof Error ? err.stack || err.message : String(err)}`);
+  }
+}
+
+// --- 1. Field context inference ---
+test('inferSpeechFieldContext detects phone, name, clinical, prescription, and general fields', () => {
+  assert.equal(inferSpeechFieldContext('phone', 'Anything'), 'phone');
+  assert.equal(inferSpeechFieldContext('text', 'WhatsApp number'), 'phone');
+  assert.equal(inferSpeechFieldContext('text', 'Patient name'), 'name');
+  assert.equal(inferSpeechFieldContext('text', 'Chief complaint'), 'chiefComplaint');
+  assert.equal(inferSpeechFieldContext('text', 'Medical history'), 'medicalHistory');
+  assert.equal(inferSpeechFieldContext('text', 'Diagnosis'), 'diagnosis');
+  assert.equal(inferSpeechFieldContext('text', 'Treatment name'), 'treatment');
+  assert.equal(inferSpeechFieldContext('text', 'Medicine name'), 'prescription');
+  assert.equal(inferSpeechFieldContext('text', 'Clinical notes'), 'clinicalNotes');
+  assert.equal(inferSpeechFieldContext('text', 'Random box'), 'general');
+});
+
+// --- 2. Level 1: High-priority dental terminology ---
+test('Dental terminology corrects POP positive -> TOP positive in clinical context', () => {
+  const res = processSpeechTranscript('pop positive in lower right molar', {
+    fieldContext: 'diagnosis',
+  });
+  assert.equal(res.correctedText, 'TOP positive in lower right molar');
+  assert.ok(res.appliedCorrections.some((c) => c.level === 1));
+});
+
+test('Dental terminology corrects core procedures, diagnoses, and materials', () => {
+  assert.equal(
+    processSpeechTranscript('root canal treat mint advised', { fieldContext: 'treatment' })
+      .correctedText,
+    'Root Canal Treatment advised'
+  );
+  assert.equal(
+    processSpeechTranscript('tender in percussion on 36', { fieldContext: 'diagnosis' })
+      .correctedText,
+    'Tender on Percussion on 36'
+  );
+  assert.equal(
+    processSpeechTranscript('zirkonia crown planned', { fieldContext: 'treatment' }).correctedText,
+    'Zirconia Crown planned'
+  );
+  assert.equal(
+    processSpeechTranscript('acute pulp it is', { fieldContext: 'diagnosis' }).correctedText,
+    'Acute Pulpitis'
+  );
+  assert.equal(
+    processSpeechTranscript('skilling and polishing', { fieldContext: 'treatment' }).correctedText,
+    'Scaling and Polishing'
+  );
+  assert.equal(
+    processSpeechTranscript('peri apical lesion seen on IOPA', { fieldContext: 'diagnosis' })
+      .correctedText,
+    'Periapical Lesion seen on IOPA'
+  );
+  assert.equal(
+    processSpeechTranscript('ginji vitis and perio dontitis', { fieldContext: 'diagnosis' })
+      .correctedText,
+    'Gingivitis and Periodontitis'
+  );
+  assert.equal(
+    processSpeechTranscript('dental in plant with p f m crown', { fieldContext: 'treatment' })
+      .correctedText,
+    'Dental Implant with PFM Crown'
+  );
+});
+
+test('Uncertain standalone clinical shorthand is preserved with a suggestion chip', () => {
+  const res = processSpeechTranscript('mild pop observed', { fieldContext: 'diagnosis' });
+  assert.ok(res.correctedText.includes('pop'), 'Ambiguous "pop" must not be silently altered');
+  assert.ok(res.suggestions.some((s) => s.suggested === 'TOP'));
+});
+
+test('Dental corrections stay disabled inside general/non-clinical text without dental context', () => {
+  const res = processSpeechTranscript('pop positive attitude', { fieldContext: 'general' });
+  assert.equal(res.correctedText, 'Pop positive attitude');
+});
+
+// --- 3. Level 2: Smart Spoken Phone Number Engine ---
+test('Spoken individual digits convert accurately with zero extra digits', () => {
+  const parsed = parseSpokenPhoneNumber('Nine eight seven six five four three two one zero');
+  assert.equal(parsed.formatted, '9876543210');
+  assert.equal(parsed.needsVerification, false);
+});
+
+test('Leading zero and double/triple digit expressions preserve every digit accurately', () => {
+  const p1 = parseSpokenPhoneNumber('Zero double one nine six five five');
+  assert.equal(p1.formatted, '0119655');
+  assert.equal(p1.needsVerification, false);
+
+  const p2 = parseSpokenPhoneNumber('Nine eight double five six seven eight nine zero one');
+  assert.equal(p2.formatted, '9855678901');
+  assert.equal(p2.needsVerification, false);
+
+  const p3 = parseSpokenPhoneNumber('oh triple zero double nine one two three');
+  assert.equal(p3.formatted, '000099123');
+  assert.equal(p3.needsVerification, false);
+});
+
+test('International phone numbers keep explicit plus prefix and never auto-add country codes', () => {
+  const intl = parseSpokenPhoneNumber('plus one four one five double five five two six seven one');
+  assert.equal(intl.formatted, '+14155552671');
+  assert.equal(intl.hasExplicitPlus, true);
+  assert.equal(intl.needsVerification, false);
+
+  const local = parseSpokenPhoneNumber('zero zero four four two zero seven nine four six zero nine five eight');
+  assert.equal(local.formatted, '00442079460958');
+  assert.equal(local.hasExplicitPlus, false);
+});
+
+test('Hindi spoken digits and Devanagari numerals parse cleanly in phone mode', () => {
+  const hindi = parseSpokenPhoneNumber('नौ आठ डबल पांच छह सात आठ नौ शून्य एक');
+  assert.equal(hindi.formatted, '9855678901');
+  assert.equal(hindi.needsVerification, false);
+
+  const dev = parseSpokenPhoneNumber('९८७६५४३२१०');
+  assert.equal(dev.formatted, '9876543210');
+});
+
+test('Incomplete or ambiguous phone numbers trigger needsVerification without guessing', () => {
+  const shortNum = parseSpokenPhoneNumber('nine eight seven six');
+  assert.equal(shortNum.formatted, '9876');
+  assert.equal(shortNum.needsVerification, true);
+
+  const ambig = parseSpokenPhoneNumber('nine eight hello five five four three');
+  assert.equal(ambig.needsVerification, true);
+  assert.ok(ambig.unrecognizedTokens.includes('hello'));
+
+  const phonetic = parseSpokenPhoneNumber('nine eight to five four three for two one zero');
+  assert.equal(phonetic.formatted, '9825434210');
+  assert.equal(phonetic.usedPhoneticFallback, true);
+  assert.equal(phonetic.needsVerification, true);
+});
+
+test('Normal text fields do NOT convert spoken numbers into phone digits', () => {
+  const res = processSpeechTranscript('patient waited zero double one minutes', {
+    fieldContext: 'clinicalNotes',
+  });
+  assert.ok(res.correctedText.includes('zero double one'));
+});
+
+// --- 4. Field safety: names, prescriptions, medical history, Hindi/Hinglish, English ---
+test('Patient names are strictly preserved untouched', () => {
+  const res = processSpeechTranscript('Pop Sharma', { fieldContext: 'name' });
+  assert.equal(res.correctedText, 'Pop Sharma');
+  assert.equal(res.appliedCorrections.length, 0);
+  assert.equal(res.suggestions.length, 0);
+});
+
+test('Medication names and dosages stay strictly preserved (unit spacing only)', () => {
+  const res = processSpeechTranscript('Tab Amoxycillin 500 m g TDS', {
+    fieldContext: 'prescription',
+  });
+  assert.equal(res.correctedText, 'Tab Amoxycillin 500mg TDS');
+});
+
+test('Medical history applies safe spelling fixes without dropping/inventing conditions', () => {
+  const res = processSpeechTranscript('diabeties and high per tension, allergy to penicilin', {
+    fieldContext: 'medicalHistory',
+  });
+  assert.equal(res.correctedText, 'Diabetes and Hypertension, allergy to Penicillin');
+});
+
+test('Normal Hindi and Hinglish sentences preserve script and original meaning', () => {
+  const hindi = processSpeechTranscript('दांत में तीन दिन से तेज दर्द और सूजन है', {
+    fieldContext: 'chiefComplaint',
+  });
+  assert.equal(hindi.correctedText, 'दांत में तीन दिन से तेज दर्द और सूजन है');
+
+  const hinglish = processSpeechTranscript('daant mein dard hai kal aayenge', {
+    fieldContext: 'chiefComplaint',
+  });
+  assert.equal(hinglish.correctedText, 'Daant mein dard hai kal aayenge');
+});
+
+test('Normal English sentence gets conservative spelling & stutter echo cleanup', () => {
+  const res = processSpeechTranscript('patient will recieve the the apointment tommorow', {
+    fieldContext: 'general',
+  });
+  assert.equal(res.correctedText, 'Patient will receive the appointment tomorrow');
+});
+
+// --- 5. Incremental insertion safety & zero paid APIs ---
+test('applyVoiceText inserts incrementally without overwriting manual text or adding stray +', () => {
+  const textRes = applyVoiceText(
+    'Existing note.',
+    'root canal treat mint planned',
+    'text',
+    14,
+    14,
+    { label: 'Clinical notes' }
+  );
+  assert.equal(textRes.nextValue, 'Existing note. Root Canal Treatment planned');
+
+  const phoneRes = applyVoiceText(
+    '+91',
+    'plus nine eight double five six seven eight nine zero one',
+    'phone',
+    null,
+    null,
+    { label: 'Phone number' }
+  );
+  assert.equal(phoneRes.nextValue, '+919855678901');
+});
+
+test('speechCorrection.ts is strictly local with zero external APIs or fetch calls', () => {
+  const src = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/speechCorrection.ts'), 'utf8');
+  assert.ok(!/\bfetch\s*\(/.test(src), 'speechCorrection must not call fetch');
+  assert.ok(!/openai|gemini|anthropic|axios/i.test(src), 'speechCorrection must not depend on paid AI APIs');
+});
+
+console.log(`\nSUMMARY: ${passed} passed, ${failed} failed (total ${passed + failed})`);
+if (failed > 0) {
+  process.exit(1);
+}
