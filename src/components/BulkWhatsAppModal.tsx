@@ -45,22 +45,22 @@ export function WhatsAppSafetyNoticeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="wa-safety-notice-title"
     >
-      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-200 bg-white shadow-2xl p-5 sm:p-6 space-y-4">
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#E6AE52]/30 bg-[#171C22] shadow-2xl p-5 sm:p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6AE52]/18 text-[#F5D391]">
               <ShieldAlert className="h-5 w-5" />
             </div>
             <div>
-              <h2 id="wa-safety-notice-title" className="text-base font-bold text-slate-900">
+              <h2 id="wa-safety-notice-title" className="text-base font-bold text-[#F5F5F2]">
                 WhatsApp Safety Notice
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-[#8E96A4] mt-0.5">
                 Daily precautionary bulk messaging limit
               </p>
             </div>
@@ -69,13 +69,13 @@ export function WhatsAppSafetyNoticeModal({
             type="button"
             onClick={onCancel}
             aria-label="Close safety notice"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-[#778190] hover:bg-[#1D242C] hover:text-[#C7CDD6]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-3 text-sm text-slate-700 leading-relaxed">
+        <div className="space-y-3 text-sm text-[#C7CDD6] leading-relaxed">
           <p>
             To help protect your WhatsApp number from spam reports, excessive messaging and potential
             account restrictions, DentFlow PMS limits bulk messaging to a maximum of 50 messages per
@@ -85,13 +85,13 @@ export function WhatsAppSafetyNoticeModal({
             Please send messages responsibly and only to patients who have agreed to receive
             WhatsApp communications.
           </p>
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950 font-medium">
+          <p className="rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 px-3 py-2 text-xs text-[#F5D391] font-medium">
             This daily limit is a precautionary measure. It does not guarantee protection from
             WhatsApp restrictions or account bans.
           </p>
         </div>
 
-        <ul className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 list-disc list-inside">
+        <ul className="space-y-1.5 rounded-xl border border-white/[0.08] bg-[#12161B] p-3.5 text-xs text-[#C7CDD6] list-disc list-inside">
           <li>Maximum 50 bulk messages per day.</li>
           <li>Messages are processed one by one.</li>
           <li>Manual sending confirmation is required.</li>
@@ -99,14 +99,14 @@ export function WhatsAppSafetyNoticeModal({
           <li>Avoid unwanted, repetitive or excessive messages.</li>
         </ul>
 
-        <label className="flex items-start gap-2.5 cursor-pointer select-none rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+        <label className="flex items-start gap-2.5 cursor-pointer select-none rounded-lg border border-white/[0.08] p-3 hover:bg-[#12161B]">
           <input
             type="checkbox"
             checked={agreed}
             onChange={(e) => setAgreed(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+            className="mt-0.5 h-4 w-4 rounded border-white/14 text-[#D6B46A] focus:ring-[#D6B46A]/25"
           />
-          <span className="text-xs font-semibold text-slate-900">
+          <span className="text-xs font-semibold text-[#F5F5F2]">
             I understand and agree to the daily WhatsApp messaging limit.
           </span>
         </label>
@@ -118,7 +118,7 @@ export function WhatsAppSafetyNoticeModal({
               setAgreed(false);
               onCancel();
             }}
-            className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="min-h-[40px] rounded-lg border border-white/[0.08] bg-[#171C22] px-4 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
           >
             Cancel
           </button>
@@ -129,7 +129,7 @@ export function WhatsAppSafetyNoticeModal({
               setAgreed(false);
               onContinue();
             }}
-            className="min-h-[40px] rounded-lg bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-45 disabled:cursor-not-allowed"
+            className="min-h-[40px] rounded-lg bg-[#D6B46A] px-5 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A] disabled:opacity-45 disabled:cursor-not-allowed"
           >
             Continue
           </button>
@@ -152,21 +152,21 @@ export function WhatsAppQuotaExceededModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="wa-quota-exceeded-title"
     >
-      <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white shadow-2xl p-6 space-y-4">
+      <div className="w-full max-w-md rounded-2xl border border-[#E36B6B]/30 bg-[#171C22] shadow-2xl p-6 space-y-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E36B6B]/18 text-[#E36B6B]">
             <AlertTriangle className="h-5 w-5" />
           </div>
           <div>
-            <h2 id="wa-quota-exceeded-title" className="text-base font-bold text-slate-900">
+            <h2 id="wa-quota-exceeded-title" className="text-base font-bold text-[#F5F5F2]">
               Daily WhatsApp Limit Reached
             </h2>
-            <p className="mt-1.5 text-sm text-slate-700 leading-relaxed">
+            <p className="mt-1.5 text-sm text-[#C7CDD6] leading-relaxed">
               You have used all 50 bulk messages allowed for today. Your bulk messaging quota will
               reset at 12:00 AM.
             </p>
@@ -177,7 +177,7 @@ export function WhatsAppQuotaExceededModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] rounded-lg bg-slate-900 px-5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            className="min-h-[40px] rounded-lg bg-[#D6B46A] px-5 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
           >
             Understood
           </button>
@@ -445,19 +445,19 @@ export function BulkWhatsAppQueueModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Bulk WhatsApp ${messageType}`}
     >
-      <div className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl border border-white/[0.08] bg-[#171C22] shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 bg-slate-50">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4 bg-[#12161B]">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-[#F5F5F2]">
               Bulk WhatsApp — {messageType}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#8E96A4]">
               Semi-automatic workflow · Manual confirmation required · Shared quota across Greetings & Updates
             </p>
           </div>
@@ -465,7 +465,7 @@ export function BulkWhatsAppQueueModal({
             <button
               type="button"
               onClick={onReviewSafetyNotice}
-              className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+              className="rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 px-2.5 py-1.5 text-[11px] font-semibold text-[#F5D391] hover:bg-[#E6AE52]/18"
             >
               Safety Notice
             </button>
@@ -473,7 +473,7 @@ export function BulkWhatsAppQueueModal({
               type="button"
               onClick={onClose}
               aria-label="Close bulk WhatsApp modal"
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+              className="rounded-lg p-1.5 text-[#778190] hover:bg-[#252E38] hover:text-[#C7CDD6]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -481,20 +481,20 @@ export function BulkWhatsAppQueueModal({
         </div>
 
         {/* Quota Strip */}
-        <div className="grid grid-cols-3 gap-2 border-b border-slate-200 bg-white px-5 py-3 text-center">
-          <div className="rounded-lg bg-slate-50 px-3 py-1.5 border border-slate-200">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Daily Limit</p>
-            <p className="font-mono text-base font-bold text-slate-900">{quotaSnapshot.dailyLimit}</p>
+        <div className="grid grid-cols-3 gap-2 border-b border-white/[0.08] bg-[#171C22] px-5 py-3 text-center">
+          <div className="rounded-lg bg-[#12161B] px-3 py-1.5 border border-white/[0.08]">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8E96A4]">Daily Limit</p>
+            <p className="font-mono text-base font-bold text-[#F5F5F2]">{quotaSnapshot.dailyLimit}</p>
           </div>
-          <div className="rounded-lg bg-amber-50 px-3 py-1.5 border border-amber-200">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-800">Used Today</p>
-            <p className="font-mono text-base font-bold text-amber-900">{quotaSnapshot.usedToday}</p>
+          <div className="rounded-lg bg-[#E6AE52]/12 px-3 py-1.5 border border-[#E6AE52]/30">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#F5D391]">Used Today</p>
+            <p className="font-mono text-base font-bold text-[#F5D391]">{quotaSnapshot.usedToday}</p>
           </div>
           <div
             className={`rounded-lg px-3 py-1.5 border ${
               quotaSnapshot.remaining > 0
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-rose-50 border-rose-200 text-rose-900'
+                ? 'bg-[#42B883]/12 border-[#42B883]/30 text-[#7ED9B0]'
+                : 'bg-[#E36B6B]/12 border-[#E36B6B]/30 text-[#F3A5A5]'
             }`}
           >
             <p className="text-[10px] font-semibold uppercase tracking-wide opacity-80">Remaining</p>
@@ -503,7 +503,7 @@ export function BulkWhatsAppQueueModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-1 border-b border-slate-200 px-5 pt-2 bg-white">
+        <div className="flex flex-wrap gap-1 border-b border-white/[0.08] px-5 pt-2 bg-[#171C22]">
           {(
             [
               { id: 'select', label: `Select Patients (${selectedIds.length})` },
@@ -518,8 +518,8 @@ export function BulkWhatsAppQueueModal({
               onClick={() => setTab(t.id)}
               className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors ${
                 tab === t.id
-                  ? 'border-teal-600 text-teal-800'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'border-[#D6B46A]/65 text-[#E8CC8D]'
+                  : 'border-transparent text-[#8E96A4] hover:text-[#E4E7EC]'
               }`}
             >
               {t.label}
@@ -530,12 +530,12 @@ export function BulkWhatsAppQueueModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {actionError && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+            <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3.5 py-2.5 text-xs text-[#F3A5A5]">
               {actionError}
             </div>
           )}
           {actionMessage && (
-            <div className="rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs text-teal-900">
+            <div className="rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3.5 py-2.5 text-xs text-[#E8CC8D]">
               {actionMessage}
             </div>
           )}
@@ -543,47 +543,47 @@ export function BulkWhatsAppQueueModal({
           {tab === 'select' && (
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                   Message Template (use {'{name}'} for patient name)
                 </label>
                 <textarea
                   rows={3}
                   value={messageTemplate}
                   onChange={(e) => setMessageTemplate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="relative flex-1 min-w-[200px]">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#778190]" />
                   <input
                     type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Filter patients by name, phone, or ID..."
-                    className="w-full rounded-lg border border-slate-200 pl-8 pr-3 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-white/[0.08] pl-8 pr-3 py-1.5 text-xs"
                   />
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={selectEligibleVisible}
-                    className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
                   >
                     Select Eligible
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedIds([])}
-                    className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                    className="rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-xs font-medium text-[#A6ADB7] hover:bg-[#12161B]"
                   >
                     Clear
                   </button>
                 </div>
               </div>
 
-              <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+              <div className="max-h-60 overflow-y-auto rounded-xl border border-white/[0.08] divide-y divide-white/[0.06]">
                 {eligiblePatients.map(({ patient, phoneValid, normalizedPhone, optedOut, phoneError }) => {
                   const attemptKey = buildAttemptKey({
                     date: quotaSnapshot.date,
@@ -598,7 +598,7 @@ export function BulkWhatsAppQueueModal({
                     <label
                       key={patient.id}
                       className={`flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs ${
-                        disabled ? 'bg-slate-50 opacity-65 cursor-not-allowed' : 'hover:bg-teal-50/40 cursor-pointer'
+                        disabled ? 'bg-[#12161B] opacity-65 cursor-not-allowed' : 'hover:bg-[#D6B46A]/10 cursor-pointer'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -607,33 +607,33 @@ export function BulkWhatsAppQueueModal({
                           disabled={disabled}
                           checked={checked}
                           onChange={() => toggleSelect(patient.id)}
-                          className="h-4 w-4 rounded border-slate-300 text-teal-600"
+                          className="h-4 w-4 rounded border-white/14 text-[#D6B46A]"
                         />
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 truncate">{patient.name}</p>
-                          <p className="font-mono text-[11px] text-slate-500">
+                          <p className="font-semibold text-[#F5F5F2] truncate">{patient.name}</p>
+                          <p className="font-mono text-[11px] text-[#8E96A4]">
                             {patient.id} · {normalizedPhone || 'No phone'}
                           </p>
                         </div>
                       </div>
                       <div className="shrink-0">
                         {optedOut ? (
-                          <span className="rounded bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                          <span className="rounded bg-[#E36B6B]/18 px-2 py-0.5 text-[10px] font-bold text-[#F3A5A5]">
                             Opted Out
                           </span>
                         ) : alreadySent ? (
-                          <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                          <span className="rounded bg-[#42B883]/18 px-2 py-0.5 text-[10px] font-bold text-[#7ED9B0]">
                             Sent Today
                           </span>
                         ) : !phoneValid ? (
                           <span
                             title={phoneError}
-                            className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800"
+                            className="rounded bg-[#E6AE52]/18 px-2 py-0.5 text-[10px] font-bold text-[#F5D391]"
                           >
                             Invalid Phone
                           </span>
                         ) : (
-                          <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                          <span className="rounded bg-[#1D242C] px-2 py-0.5 text-[10px] font-semibold text-[#A6ADB7]">
                             Eligible
                           </span>
                         )}
@@ -644,11 +644,11 @@ export function BulkWhatsAppQueueModal({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#A6ADB7]">
                   Selected: <strong>{selectedIds.length}</strong> · Remaining quota today:{' '}
                   <strong>{quotaSnapshot.remaining}</strong>
                   {selectedIds.length > quotaSnapshot.remaining && (
-                    <span className="text-amber-700">
+                    <span className="text-[#E6AE52]">
                       {' '}
                       (excess will move to Pending Queue)
                     </span>
@@ -658,7 +658,7 @@ export function BulkWhatsAppQueueModal({
                   type="button"
                   disabled={selectedIds.length === 0}
                   onClick={handleStartQueue}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-45"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg bg-[#D6B46A] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A] disabled:opacity-45"
                 >
                   <Users className="h-3.5 w-3.5" />
                   <span>Start {messageType} Queue</span>
@@ -670,35 +670,35 @@ export function BulkWhatsAppQueueModal({
           {tab === 'queue' && (
             <div className="space-y-4">
               {!currentItem ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center space-y-2">
-                  <CheckCircle2 className="h-8 w-8 text-teal-600 mx-auto" />
-                  <p className="text-sm font-bold text-slate-900">No active recipient in queue</p>
-                  <p className="text-xs text-slate-500">
+                <div className="rounded-xl border border-white/[0.08] bg-[#12161B] p-6 text-center space-y-2">
+                  <CheckCircle2 className="h-8 w-8 text-[#D6B46A] mx-auto" />
+                  <p className="text-sm font-bold text-[#F5F5F2]">No active recipient in queue</p>
+                  <p className="text-xs text-[#8E96A4]">
                     Select eligible patients or load unprocessed recipients from Pending Queue.
                   </p>
                 </div>
               ) : (
-                <div className="rounded-xl border border-teal-200 bg-teal-50/30 p-4 space-y-4">
+                <div className="rounded-xl border border-[#D6B46A]/30 bg-[#D6B46A]/10/30 p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-800">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#E8CC8D]">
                         Recipient {currentIndex + 1} of {activeQueue.length} · {currentItem.messageType}
                       </p>
-                      <h3 className="text-base font-bold text-slate-900">
+                      <h3 className="text-base font-bold text-[#F5F5F2]">
                         {currentItem.patientName}
                       </h3>
-                      <p className="text-xs font-mono text-slate-600">
+                      <p className="text-xs font-mono text-[#A6ADB7]">
                         {currentItem.patientId} · {currentItem.patientPhone}
                       </p>
                     </div>
                     {chatOpenedKey === currentItem.attemptKey && (
-                      <span className="rounded-md bg-sky-100 px-2.5 py-1 text-[11px] font-semibold text-sky-800">
+                      <span className="rounded-md bg-[#38A8A0]/18 px-2.5 py-1 text-[11px] font-semibold text-[#7CE0D8]">
                         Chat Opened — awaiting confirmation
                       </span>
                     )}
                   </div>
 
-                  <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-800 whitespace-pre-wrap">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#171C22] p-3 text-xs text-[#E4E7EC] whitespace-pre-wrap">
                     {currentItem.messageText}
                   </div>
 
@@ -706,7 +706,7 @@ export function BulkWhatsAppQueueModal({
                     <button
                       type="button"
                       onClick={() => handleOpenWhatsAppChat(currentItem)}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-emerald-600 bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-emerald-600 bg-[#42B883] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#42B883]"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       <span>Open WhatsApp Chat</span>
@@ -715,7 +715,7 @@ export function BulkWhatsAppQueueModal({
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => handleCommitStatus('Initiated')}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg bg-[#D6B46A] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] disabled:opacity-50"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       <span>{busyKey ? 'Saving...' : 'Confirm Sent (Counts 1)'}</span>
@@ -724,7 +724,7 @@ export function BulkWhatsAppQueueModal({
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => handleCommitStatus('Pending Confirmation')}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 px-3.5 py-2 text-xs font-semibold text-[#F5D391] hover:bg-[#E6AE52]/18 disabled:opacity-50"
                     >
                       <Clock className="h-3.5 w-3.5" />
                       <span>Pending Confirmation</span>
@@ -733,7 +733,7 @@ export function BulkWhatsAppQueueModal({
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => handleCommitStatus('Skipped')}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B] disabled:opacity-50"
                     >
                       <SkipForward className="h-3.5 w-3.5" />
                       <span>Skip</span>
@@ -747,7 +747,7 @@ export function BulkWhatsAppQueueModal({
           {tab === 'pending' && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#A6ADB7]">
                   Unprocessed recipients exceeding your daily quota are kept here for the next eligible day.
                 </p>
                 {pendingQueue.length > 0 && (
@@ -755,14 +755,14 @@ export function BulkWhatsAppQueueModal({
                     <button
                       type="button"
                       onClick={handleLoadFromPending}
-                      className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                      className="rounded-lg bg-[#D6B46A] px-3 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
                     >
                       Load Eligible into Queue
                     </button>
                     <button
                       type="button"
                       onClick={() => onSavePendingQueue([])}
-                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      className="rounded-lg border border-white/[0.08] px-3 py-1.5 text-xs font-medium text-[#A6ADB7] hover:bg-[#12161B]"
                     >
                       Clear Pending
                     </button>
@@ -770,18 +770,18 @@ export function BulkWhatsAppQueueModal({
                 )}
               </div>
               {pendingQueue.length === 0 ? (
-                <p className="text-xs text-slate-500 py-6 text-center">No pending recipients saved.</p>
+                <p className="text-xs text-[#8E96A4] py-6 text-center">No pending recipients saved.</p>
               ) : (
-                <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                <div className="max-h-64 overflow-y-auto rounded-xl border border-white/[0.08] divide-y divide-white/[0.06]">
                   {pendingQueue.map((item) => (
                     <div key={item.attemptKey} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
                       <div>
-                        <p className="font-semibold text-slate-900">{item.patientName}</p>
-                        <p className="font-mono text-[11px] text-slate-500">
+                        <p className="font-semibold text-[#F5F5F2]">{item.patientName}</p>
+                        <p className="font-mono text-[11px] text-[#8E96A4]">
                           {item.patientId} · {item.patientPhone} · {item.messageType}
                         </p>
                       </div>
-                      <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                      <span className="rounded bg-[#E6AE52]/12 border border-[#E6AE52]/30 px-2 py-0.5 text-[10px] font-semibold text-[#F5D391]">
                         Pending Next Day
                       </span>
                     </div>
@@ -794,13 +794,13 @@ export function BulkWhatsAppQueueModal({
           {tab === 'log' && (
             <div className="space-y-2">
               {todayLogs.length === 0 ? (
-                <p className="text-xs text-slate-500 py-6 text-center">
+                <p className="text-xs text-[#8E96A4] py-6 text-center">
                   No bulk WhatsApp attempts logged for {quotaSnapshot.date}.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <thead className="bg-[#12161B] border-b border-white/[0.08] text-[#A6ADB7]">
                       <tr>
                         <th className="px-3 py-2">Patient</th>
                         <th className="px-3 py-2">Phone</th>
@@ -809,11 +809,11 @@ export function BulkWhatsAppQueueModal({
                         <th className="px-3 py-2">Time</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-white/[0.06]">
                       {todayLogs.map((log) => (
                         <tr key={log.id || log.attemptKey}>
-                          <td className="px-3 py-2 font-medium text-slate-900">
-                            {log.patientName} <span className="text-slate-400 font-mono">({log.patientId})</span>
+                          <td className="px-3 py-2 font-medium text-[#F5F5F2]">
+                            {log.patientName} <span className="text-[#778190] font-mono">({log.patientId})</span>
                           </td>
                           <td className="px-3 py-2 font-mono">{log.patientPhone}</td>
                           <td className="px-3 py-2">{log.messageType}</td>
@@ -821,17 +821,17 @@ export function BulkWhatsAppQueueModal({
                             <span
                               className={`rounded px-2 py-0.5 text-[10px] font-bold ${
                                 log.status === 'Initiated'
-                                  ? 'bg-emerald-100 text-emerald-800'
+                                  ? 'bg-[#42B883]/18 text-[#7ED9B0]'
                                   : log.status === 'Pending Confirmation'
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-slate-100 text-slate-700'
+                                    ? 'bg-[#E6AE52]/18 text-[#F5D391]'
+                                    : 'bg-[#1D242C] text-[#C7CDD6]'
                               }`}
                             >
                               {log.status}
                             </span>
                           </td>
-                          <td className="px-3 py-2 font-mono text-[11px] text-slate-500">
-                            {log.timestamp ? new Date(log.timestamp).toLocaleTimeString('en-IN') : '—'}
+                          <td className="px-3 py-2 font-mono text-[11px] text-[#8E96A4]">
+                            {log.timestamp ? new Date(log.timestamp).toLocaleTimeString() : '—'}
                           </td>
                         </tr>
                       ))}

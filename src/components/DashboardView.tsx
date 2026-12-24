@@ -1,14 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Banknote,
   Calendar,
+  CalendarCheck2,
+  CalendarClock,
+  CheckCircle2,
+  CreditCard,
   ExternalLink,
   FileText,
   FolderOpen,
   Pill,
   Plus,
+  Search,
   Smile,
   Table2,
+  TrendingUp,
+  UserX,
+  Users,
+  Wallet,
 } from 'lucide-react';
 import { ClinicLogo } from './ClinicLogo';
 import { PatientCommGroup, WhatsAppAction } from './WhatsAppAction';
@@ -26,6 +36,7 @@ import {
   getGoogleSheetUrl,
   getGreeting,
   getTodayISO,
+  inferLocaleFromCurrency,
 } from '../lib/utils';
 import type { ClinicDataset, NavSection } from '../types/pms';
 
@@ -38,13 +49,16 @@ interface DashboardViewProps {
   onGenerateInvoice: (patientId: string, appointmentId?: string, treatmentId?: string) => void;
 }
 
-function getLastNMonthKeys(count: number): Array<{ key: string; label: string }> {
+function getLastNMonthKeys(
+  count: number,
+  locale?: string
+): Array<{ key: string; label: string }> {
   const now = new Date();
   const out: Array<{ key: string; label: string }> = [];
   for (let i = count - 1; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const label = d.toLocaleDateString('en-IN', { month: 'short' });
+    const label = d.toLocaleDateString(locale || 'en-US', { month: 'short' });
     out.push({ key, label });
   }
   return out;
@@ -53,9 +67,13 @@ function getLastNMonthKeys(count: number): Array<{ key: string; label: string }>
 const LiveClockHeader = React.memo(function LiveClockHeader({
   ownerName,
   clinicName,
+  locale,
+  timeZone,
 }: {
   ownerName: string;
   clinicName: string;
+  locale?: string;
+  timeZone?: string;
 }) {
   const [now, setNow] = useState(() => new Date());
 
@@ -64,26 +82,29 @@ const LiveClockHeader = React.memo(function LiveClockHeader({
     return () => clearInterval(id);
   }, []);
 
-  const formattedDate = now.toLocaleDateString('en-IN', {
+  const tzOpt = timeZone ? { timeZone } : {};
+  const formattedDate = now.toLocaleDateString(locale || 'en-GB', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    ...tzOpt,
   });
-  const formattedTime = now.toLocaleTimeString('en-IN', {
+  const formattedTime = now.toLocaleTimeString(locale || 'en-US', {
     hour: '2-digit',
     minute: '2-digit',
+    ...tzOpt,
   });
 
   return (
     <div className="min-w-0">
-      <p className="text-xs font-medium text-teal-700">
+      <p className="text-xs font-medium text-[#D6B46A]">
         {getGreeting()}, {ownerName}
       </p>
-      <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 truncate">
+      <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F5F5F2] truncate">
         {clinicName}
       </h2>
-      <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+      <p className="mt-0.5 text-xs text-[#A6ADB7] tabular-nums">
         {formattedDate} · {formattedTime}
       </p>
     </div>
@@ -101,6 +122,8 @@ export function DashboardView({
   const todayISO = getTodayISO();
   const currentMonthPrefix = todayISO.slice(0, 7);
   const currency = dataset.settings.currencySymbol || '₹';
+  const locale = inferLocaleFromCurrency(currency);
+  const timeZone = dataset.settings.timeZone || undefined;
 
   const metrics = useMemo(() => {
     const todaysAppointments = dataset.appointments
@@ -174,24 +197,31 @@ export function DashboardView({
       .sort((a, b) => (a.followUpDate || '').localeCompare(b.followUpDate || ''))
       .slice(0, 6);
 
-    // Chart 1: Monthly Revenue (last 6 months)
-    const monthBuckets = getLastNMonthKeys(6);
+    const monthBuckets = getLastNMonthKeys(6, locale);
+    const revByMonth = new Map<string, number>();
+    for (const pay of dataset.payments) {
+      const mKey = (pay.paymentDate || '').slice(0, 7);
+      if (mKey) {
+        revByMonth.set(mKey, (revByMonth.get(mKey) || 0) + (Number(pay.amount) || 0));
+      }
+    }
     const monthlyRevSeries = monthBuckets.map((m) => ({
       ...m,
-      value: dataset.payments
-        .filter((p) => p.paymentDate.startsWith(m.key))
-        .reduce((s, p) => s + p.amount, 0),
+      value: Math.round((revByMonth.get(m.key) || 0) * 100) / 100,
     }));
 
-    // Chart 2: Appointment Trends (last 7 days up to today)
+    const apptByDate = new Map<string, number>();
+    for (const apt of dataset.appointments) {
+      if (apt.date) {
+        apptByDate.set(apt.date, (apptByDate.get(apt.date) || 0) + 1);
+      }
+    }
     const apptTrendSeries = Array.from({ length: 7 }, (_, idx) => {
       const iso = addDaysISO(todayISO, idx - 6);
-      const count = dataset.appointments.filter((a) => a.date === iso).length;
       const [, , d] = iso.split('-');
-      return { iso, label: d, count };
+      return { iso, label: d, count: apptByDate.get(iso) || 0 };
     });
 
-    // Chart 3: Treatment Distribution (top 5 from recorded Treatments + Appointment treatments)
     const treatmentCounts = new Map<string, number>();
     for (const tr of dataset.treatments) {
       const key = tr.treatmentName.trim() || 'General Care';
@@ -210,13 +240,18 @@ export function DashboardView({
       .slice(0, 5)
       .map(([name, count]) => ({ name, count }));
 
-    // Chart 4: New Patient Growth (last 6 months)
+    const patientsByMonth = new Map<string, number>();
+    for (const p of dataset.patients) {
+      const mKey = (p.createdAt || '').slice(0, 7);
+      if (mKey) {
+        patientsByMonth.set(mKey, (patientsByMonth.get(mKey) || 0) + 1);
+      }
+    }
     const patientGrowthSeries = monthBuckets.map((m) => ({
       ...m,
-      count: dataset.patients.filter((p) => (p.createdAt || '').startsWith(m.key)).length,
+      count: patientsByMonth.get(m.key) || 0,
     }));
 
-    // Recent Lists
     const recentPatients = [...dataset.patients]
       .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
       .slice(0, 5);
@@ -262,7 +297,7 @@ export function DashboardView({
       recentPayments,
       recentInvoices,
     };
-  }, [dataset, todayISO, currentMonthPrefix]);
+  }, [dataset, todayISO, currentMonthPrefix, locale]);
 
   const maxRev = Math.max(1, ...metrics.monthlyRevSeries.map((d) => d.value));
   const maxAppt = Math.max(1, ...metrics.apptTrendSeries.map((d) => d.count));
@@ -272,13 +307,22 @@ export function DashboardView({
     1,
     metrics.paidInvoicesCount + metrics.partialInvoicesCount + metrics.pendingInvoicesCount
   );
+  const fmtDate = (iso: string) => formatDisplayDate(iso, { locale, timeZone });
+
+  const activeChairsideCount = metrics.todaysAppointments.filter(
+    (a) => a.status === 'Checked In' || a.status === 'Waiting' || a.status === 'In Progress'
+  ).length;
 
   return (
-    <div className="space-y-6">
-      {/* Clinic Hero Header */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-4 min-w-0">
+    <div className="space-y-4 sm:space-y-6">
+      {/* Executive Welcome Hero */}
+      <section className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-[#171C22] via-[#151A20] to-[#12161B] p-4 sm:p-6 shadow-[0_12px_36px_rgba(0,0,0,0.35)]">
+        <div
+          className="pointer-events-none absolute -top-16 -right-16 h-52 w-52 rounded-full bg-[#D6B46A]/[0.07] blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
             <ClinicLogo
               logoDataUrl={dataset.settings.logoDataUrl}
               clinicName={dataset.settings.clinicName}
@@ -287,54 +331,107 @@ export function DashboardView({
             <LiveClockHeader
               ownerName={dataset.settings.ownerName}
               clinicName={dataset.settings.clinicName}
+              locale={locale}
+              timeZone={timeZone}
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onQuickBook}
-              className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition-colors whitespace-nowrap"
+              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] rounded-xl bg-[#D6B46A] px-4 py-2 text-xs sm:text-sm font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] shadow-[0_4px_14px_rgba(214,180,106,0.18)] transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" />
               <span>Book Appointment</span>
             </button>
             <a
               href={getGoogleSheetUrl(dataset.settings.spreadsheetId)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] rounded-xl border border-white/[0.11] bg-[#1D242C] px-3 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#252E38] hover:text-[#F5F5F2] transition-colors whitespace-nowrap"
             >
-              <Table2 className="h-3.5 w-3.5 text-emerald-700" />
-              <span>Google Sheet</span>
-              <ExternalLink className="h-3 w-3 text-slate-400" />
+              <Table2 className="h-3.5 w-3.5 text-[#42B883] shrink-0" />
+              <span>Sheet</span>
+              <ExternalLink className="h-3 w-3 text-[#778190] shrink-0" />
             </a>
             <a
               href={getGoogleDriveFolderUrl(dataset.settings.clinicFolderId)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] rounded-xl border border-white/[0.11] bg-[#1D242C] px-3 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#252E38] hover:text-[#F5F5F2] transition-colors whitespace-nowrap"
             >
-              <FolderOpen className="h-3.5 w-3.5 text-sky-700" />
-              <span>Drive Folder</span>
-              <ExternalLink className="h-3 w-3 text-slate-400" />
+              <FolderOpen className="h-3.5 w-3.5 text-[#38A8A0] shrink-0" />
+              <span>Drive</span>
+              <ExternalLink className="h-3 w-3 text-[#778190] shrink-0" />
             </a>
           </div>
         </div>
+
+        {/* One-Tap Quick Actions Bar */}
+        <div className="relative mt-4 pt-3.5 border-t border-white/[0.07] grid grid-cols-4 sm:grid-cols-5 gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate('patients')}
+            className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-[48px] sm:min-h-[40px] rounded-xl border border-white/[0.08] bg-[#12161B]/80 px-2 py-1.5 text-[11px] sm:text-xs font-semibold text-[#C7CDD6] hover:border-[#D6B46A]/40 hover:text-[#F5F5F2] transition-colors cursor-pointer"
+          >
+            <Search className="h-4 w-4 text-[#D6B46A] shrink-0" />
+            <span className="truncate">Patients</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('appointments')}
+            className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-[48px] sm:min-h-[40px] rounded-xl border border-white/[0.08] bg-[#12161B]/80 px-2 py-1.5 text-[11px] sm:text-xs font-semibold text-[#C7CDD6] hover:border-[#D6B46A]/40 hover:text-[#F5F5F2] transition-colors cursor-pointer"
+          >
+            <Calendar className="h-4 w-4 text-[#38A8A0] shrink-0" />
+            <span className="truncate">Schedule</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('prescriptions')}
+            className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-[48px] sm:min-h-[40px] rounded-xl border border-white/[0.08] bg-[#12161B]/80 px-2 py-1.5 text-[11px] sm:text-xs font-semibold text-[#C7CDD6] hover:border-[#D6B46A]/40 hover:text-[#F5F5F2] transition-colors cursor-pointer"
+          >
+            <Pill className="h-4 w-4 text-[#38A8A0] shrink-0" />
+            <span className="truncate">Rx</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('billing')}
+            className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-[48px] sm:min-h-[40px] rounded-xl border border-white/[0.08] bg-[#12161B]/80 px-2 py-1.5 text-[11px] sm:text-xs font-semibold text-[#C7CDD6] hover:border-[#D6B46A]/40 hover:text-[#F5F5F2] transition-colors cursor-pointer"
+          >
+            <CreditCard className="h-4 w-4 text-[#42B883] shrink-0" />
+            <span className="truncate">Payments</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('dental-chart')}
+            className="hidden sm:flex items-center justify-center gap-2 min-h-[40px] rounded-xl border border-white/[0.08] bg-[#12161B]/80 px-2 py-1.5 text-xs font-semibold text-[#C7CDD6] hover:border-[#D6B46A]/40 hover:text-[#F5F5F2] transition-colors cursor-pointer"
+          >
+            <Smile className="h-4 w-4 text-[#D6B46A] shrink-0" />
+            <span className="truncate">Dental Chart</span>
+          </button>
+        </div>
       </section>
 
-      {/* 9 Clickable Summary Cards */}
-      <section className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
+      {/* 9 Refined Obsidian KPI Cards */}
+      <section className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3.5">
         <button
           type="button"
           onClick={() => onNavigate('patients')}
-          className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors"
+          className="text-left rounded-2xl border border-white/[0.08] bg-[#171C22] p-3.5 sm:p-4 hover:border-[#D6B46A]/40 transition-colors min-w-0 cursor-pointer"
         >
-          <p className="text-xs font-medium text-slate-500">Total Patients</p>
-          <p className="mt-1.5 text-2xl sm:text-3xl font-bold text-slate-900 font-mono tabular-nums">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] sm:text-xs font-medium text-[#A6ADB7] truncate">
+              Total Patients
+            </p>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.05] text-[#C7CDD6] shrink-0">
+              <Users className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl sm:text-3xl font-bold text-[#F5F5F2] font-mono tabular-nums">
             {metrics.totalPatients}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+          <p className="mt-0.5 text-[11px] text-[#8E96A4] tabular-nums truncate">
             {metrics.newPatients} new · {metrics.totalPatients - metrics.newPatients} existing
           </p>
         </button>
@@ -342,157 +439,210 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('appointments')}
-          className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors"
+          className="text-left rounded-2xl border border-white/[0.08] bg-[#171C22] p-3.5 sm:p-4 hover:border-[#38A8A0]/50 transition-colors min-w-0 cursor-pointer"
         >
-          <p className="text-xs font-medium text-slate-500">Today’s Appointments</p>
-          <p className="mt-1.5 text-2xl sm:text-3xl font-bold text-teal-700 font-mono tabular-nums">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] sm:text-xs font-medium text-[#A6ADB7] truncate">
+              Today’s Appts
+            </p>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#38A8A0]/15 text-[#38A8A0] shrink-0">
+              <CalendarCheck2 className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl sm:text-3xl font-bold text-[#7CE0D8] font-mono tabular-nums">
             {metrics.todaysAppointments.length}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">
-            {metrics.todaysAppointments.filter((a) => a.status === 'Checked In' || a.status === 'Waiting' || a.status === 'In Progress').length} active chairside
+          <p className="mt-0.5 text-[11px] text-[#8E96A4] truncate">
+            {activeChairsideCount} active chairside
           </p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('appointments')}
-          className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors"
+          className="text-left rounded-2xl border border-white/[0.08] bg-[#171C22] p-3.5 sm:p-4 hover:border-[#D6B46A]/40 transition-colors min-w-0 cursor-pointer"
         >
-          <p className="text-xs font-medium text-slate-500">Upcoming Appointments</p>
-          <p className="mt-1.5 text-2xl sm:text-3xl font-bold text-slate-900 font-mono tabular-nums">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] sm:text-xs font-medium text-[#A6ADB7] truncate">Upcoming</p>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.05] text-[#C7CDD6] shrink-0">
+              <CalendarClock className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl sm:text-3xl font-bold text-[#F5F5F2] font-mono tabular-nums">
             {metrics.upcomingAppointments.length}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Scheduled future visits</p>
+          <p className="mt-0.5 text-[11px] text-[#8E96A4] truncate">Scheduled future visits</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('appointments')}
-          className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors"
+          className="text-left rounded-2xl border border-white/[0.08] bg-[#171C22] p-3.5 sm:p-4 hover:border-[#42B883]/45 transition-colors min-w-0 cursor-pointer"
         >
-          <p className="text-xs font-medium text-slate-500">Completed Visits</p>
-          <p className="mt-1.5 text-2xl sm:text-3xl font-bold text-emerald-700 font-mono tabular-nums">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] sm:text-xs font-medium text-[#A6ADB7] truncate">Completed</p>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#42B883]/15 text-[#42B883] shrink-0">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl sm:text-3xl font-bold text-[#7ED9B0] font-mono tabular-nums">
             {metrics.completedAppointments.length}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Finished appointments</p>
+          <p className="mt-0.5 text-[11px] text-[#8E96A4] truncate">Finished visits</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('appointments')}
-          className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors"
+          className="text-left rounded-2xl border border-white/[0.08] bg-[#171C22] p-3.5 sm:p-4 hover:border-[#E36B6B]/45 transition-colors min-w-0 cursor-pointer"
         >
-          <p className="text-xs font-medium text-slate-500">Cancelled / No Show</p>
-          <p className="mt-1.5 text-2xl sm:text-3xl font-bold text-rose-700 font-mono tabular-nums">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] sm:text-xs font-medium text-[#A6ADB7] truncate">Cancelled</p>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#E36B6B]/14 text-[#E36B6B] shrink-0">
+              <UserX className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-2xl sm:text-3xl font-bold text-[#F3A5A5] font-mono tabular-nums">
             {metrics.cancelledAppointments.length}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Missed or cancelled</p>
+          <p className="mt-0.5 text-[11px] text-[#8E96A4] truncate">Missed / no show</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('billing')}
-          className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors"
+          className="text-left rounded-2xl border border-white/[0.08] bg-[#171C22] p-3.5 sm:p-4 hover:border-[#D6B46A]/45 transition-colors min-w-0 cursor-pointer"
         >
-          <p className="text-xs font-medium text-slate-500">Today’s Revenue</p>
-          <p className="mt-1.5 text-xl sm:text-2xl font-bold text-teal-700 font-mono tabular-nums">
-            {formatCurrency(metrics.todaysRevenue, currency)}
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] sm:text-xs font-medium text-[#A6ADB7] truncate">
+              Today’s Rev.
+            </p>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#D6B46A]/15 text-[#D6B46A] shrink-0">
+              <Banknote className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-lg sm:text-2xl font-bold text-[#E8CC8D] font-mono tabular-nums truncate">
+            {formatCurrency(metrics.todaysRevenue, currency, locale)}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Collected today</p>
+          <p className="mt-0.5 text-[11px] text-[#8E96A4] truncate">Collected today</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('reports')}
-          className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors"
+          className="text-left rounded-2xl border border-white/[0.08] bg-[#171C22] p-3.5 sm:p-4 hover:border-[#D6B46A]/45 transition-colors min-w-0 cursor-pointer"
         >
-          <p className="text-xs font-medium text-slate-500">Monthly Revenue</p>
-          <p className="mt-1.5 text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
-            {formatCurrency(metrics.monthlyRevenue, currency)}
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] sm:text-xs font-medium text-[#A6ADB7] truncate">
+              Monthly Rev.
+            </p>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#D6B46A]/15 text-[#D6B46A] shrink-0">
+              <TrendingUp className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-lg sm:text-2xl font-bold text-[#F5F5F2] font-mono tabular-nums truncate">
+            {formatCurrency(metrics.monthlyRevenue, currency, locale)}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Current calendar month</p>
+          <p className="mt-0.5 text-[11px] text-[#8E96A4] truncate">This month</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('billing')}
-          className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors"
+          className="text-left rounded-2xl border border-white/[0.08] bg-[#171C22] p-3.5 sm:p-4 hover:border-[#E6AE52]/45 transition-colors min-w-0 cursor-pointer"
         >
-          <p className="text-xs font-medium text-slate-500">Pending Payments</p>
-          <p className="mt-1.5 text-xl sm:text-2xl font-bold text-amber-700 font-mono tabular-nums">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] sm:text-xs font-medium text-[#A6ADB7] truncate">
+              Pending Bills
+            </p>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#E6AE52]/15 text-[#E6AE52] shrink-0">
+              <FileText className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-xl sm:text-2xl font-bold text-[#F5D391] font-mono tabular-nums">
             {metrics.invoicesWithPendingBalance}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Unsettled invoices</p>
+          <p className="mt-0.5 text-[11px] text-[#8E96A4] truncate">Unsettled invoices</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('billing')}
-          className="col-span-2 sm:col-span-1 xl:col-span-2 text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition-colors flex items-center justify-between gap-3"
+          className="col-span-2 sm:col-span-1 xl:col-span-2 text-left rounded-2xl border border-[#D6B46A]/25 bg-gradient-to-br from-[#1B1E22] to-[#171C22] p-3.5 sm:p-4 hover:border-[#D6B46A]/55 transition-colors flex items-center justify-between gap-3 min-w-0 cursor-pointer"
         >
-          <div>
-            <p className="text-xs font-medium text-slate-500">Outstanding Balance</p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#D6B46A]/15 text-[#D6B46A] shrink-0">
+                <Wallet className="h-3.5 w-3.5" />
+              </span>
+              <p className="text-xs font-medium text-[#C7CDD6] truncate">Outstanding Balance</p>
+            </div>
             <p
-              className={`mt-1.5 text-xl sm:text-2xl font-bold font-mono tabular-nums ${
-                metrics.outstandingBalance > 0 ? 'text-amber-700' : 'text-emerald-700'
+              className={`mt-2 text-xl sm:text-2xl font-bold font-mono tabular-nums truncate ${
+                metrics.outstandingBalance > 0 ? 'text-[#E8CC8D]' : 'text-[#7ED9B0]'
               }`}
             >
-              {formatCurrency(metrics.outstandingBalance, currency)}
+              {formatCurrency(metrics.outstandingBalance, currency, locale)}
             </p>
-            <p className="mt-1 text-[11px] text-slate-500">Total receivable across all patients</p>
+            <p className="mt-0.5 text-[11px] text-[#8E96A4] truncate">
+              Total receivable across all patients
+            </p>
           </div>
-          <ArrowRight className="h-4 w-4 text-teal-700 shrink-0" />
+          <ArrowRight className="h-4 w-4 text-[#D6B46A] shrink-0" />
         </button>
       </section>
 
-      {/* 5 Real-Data Analytics Charts */}
+      {/* 5 Real-Data Obsidian Analytics Charts */}
       <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {/* Chart 1: Monthly Revenue */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-          <div className="flex items-center justify-between">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Monthly Revenue</h3>
-              <p className="text-[11px] text-slate-500">Last 6 months collected</p>
+              <h3 className="font-display text-sm font-bold text-[#F5F5F2]">Monthly Revenue</h3>
+              <p className="text-[11px] text-[#8E96A4]">Last 6 months collected</p>
             </div>
-            <span className="font-mono text-xs font-semibold text-teal-700">
-              {formatCurrency(metrics.monthlyRevenue, currency)}
+            <span className="font-mono text-xs font-semibold text-[#D6B46A] tabular-nums">
+              {formatCurrency(metrics.monthlyRevenue, currency, locale)}
             </span>
           </div>
           <div className="h-36 flex items-end gap-2 pt-4">
             {metrics.monthlyRevSeries.map((pt) => {
               const pct = Math.max(4, Math.round((pt.value / maxRev) * 100));
               return (
-                <div key={pt.key} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                  <span className="font-mono text-[10px] text-slate-500 tabular-nums">
-                    {pt.value > 0 ? Math.round(pt.value / 1000) + 'k' : '0'}
+                <div
+                  key={pt.key}
+                  className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end"
+                >
+                  <span className="font-mono text-[10px] text-[#8E96A4] tabular-nums">
+                    {pt.value > 0 ? `${Math.round(pt.value / 1000)}k` : '0'}
                   </span>
-                  <div className="w-full max-w-[32px] bg-slate-100 rounded-t-md h-24 flex items-end overflow-hidden">
+                  <div className="w-full max-w-[32px] bg-white/[0.05] rounded-t-md h-24 flex items-end overflow-hidden">
                     <div
-                      className="w-full bg-teal-600 rounded-t-md transition-all"
+                      className="w-full bg-gradient-to-t from-[#B08F4B] to-[#E8CC8D] rounded-t-md transition-all"
                       style={{ height: `${pt.value > 0 ? pct : 3}%` }}
-                      title={`${pt.label}: ${formatCurrency(pt.value, currency)}`}
+                      title={`${pt.label}: ${formatCurrency(pt.value, currency, locale)}`}
                     />
                   </div>
-                  <span className="text-[11px] font-medium text-slate-600">{pt.label}</span>
+                  <span className="text-[11px] font-medium text-[#A6ADB7]">{pt.label}</span>
                 </div>
               );
             })}
           </div>
         </div>
 
-        {/* Chart 2: Appointment Trends (7 Days) */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-          <div className="flex items-center justify-between">
+        {/* Chart 2: Appointment Trends */}
+        <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Appointment Trends</h3>
-              <p className="text-[11px] text-slate-500">Daily bookings (last 7 days)</p>
+              <h3 className="font-display text-sm font-bold text-[#F5F5F2]">Appointment Trends</h3>
+              <p className="text-[11px] text-[#8E96A4]">Daily bookings (last 7 days)</p>
             </div>
-            <span className="font-mono text-xs font-semibold text-slate-700">
+            <span className="font-mono text-xs font-semibold text-[#C7CDD6] tabular-nums">
               {dataset.appointments.length} total
             </span>
           </div>
           <svg viewBox="0 0 280 110" className="w-full h-36 overflow-visible">
-            <line x1="8" y1="85" x2="272" y2="85" stroke="#e2e8f0" strokeWidth="1" />
+            <line x1="8" y1="85" x2="272" y2="85" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
             {(() => {
               const pts = metrics.apptTrendSeries.map((pt, idx) => {
                 const x = 18 + idx * 40;
@@ -504,22 +654,22 @@ export function DashboardView({
                 <>
                   <polyline
                     fill="none"
-                    stroke="#0d9488"
-                    strokeWidth="2.5"
+                    stroke="#38A8A0"
+                    strokeWidth="2.4"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     points={poly}
                   />
                   {pts.map((p) => (
                     <g key={p.iso}>
-                      <circle cx={p.x} cy={p.y} r="4" fill="#0d9488" />
+                      <circle cx={p.x} cy={p.y} r="4" fill="#38A8A0" />
                       <text
                         x={p.x}
                         y={p.y - 8}
                         textAnchor="middle"
                         fontSize="9"
-                        fill="#334155"
-                        fontFamily="monospace"
+                        fill="#F5F5F2"
+                        fontFamily="IBM Plex Mono, monospace"
                       >
                         {p.count}
                       </text>
@@ -528,7 +678,7 @@ export function DashboardView({
                         y="102"
                         textAnchor="middle"
                         fontSize="9"
-                        fill="#64748b"
+                        fill="#8E96A4"
                       >
                         {p.label}
                       </text>
@@ -541,13 +691,13 @@ export function DashboardView({
         </div>
 
         {/* Chart 3: Payment Status Breakdown */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-5 space-y-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Payment Status</h3>
-            <p className="text-[11px] text-slate-500">Live invoice settlement ratio</p>
+            <h3 className="font-display text-sm font-bold text-[#F5F5F2]">Payment Status</h3>
+            <p className="text-[11px] text-[#8E96A4]">Live invoice settlement ratio</p>
           </div>
           {dataset.billing.length === 0 ? (
-            <div className="h-36 flex items-center justify-center text-xs text-slate-400">
+            <div className="h-36 flex items-center justify-center text-xs text-[#778190]">
               No invoices created yet.
             </div>
           ) : (
@@ -555,49 +705,55 @@ export function DashboardView({
               <div
                 className="h-24 w-24 sm:h-28 sm:w-28 rounded-full shrink-0 relative mx-auto sm:mx-0"
                 style={{
-                  background: `conic-gradient(#059669 0deg ${Math.round(
+                  background: `conic-gradient(#42B883 0deg ${Math.round(
                     (metrics.paidInvoicesCount / totalInvoicesForDonut) * 360
-                  )}deg, #d97706 ${Math.round(
+                  )}deg, #E6AE52 ${Math.round(
                     (metrics.paidInvoicesCount / totalInvoicesForDonut) * 360
                   )}deg ${Math.round(
                     ((metrics.paidInvoicesCount + metrics.partialInvoicesCount) /
                       totalInvoicesForDonut) *
                       360
-                  )}deg, #e11d48 ${Math.round(
+                  )}deg, #E36B6B ${Math.round(
                     ((metrics.paidInvoicesCount + metrics.partialInvoicesCount) /
                       totalInvoicesForDonut) *
                       360
                   )}deg 360deg)`,
                 }}
               >
-                <div className="absolute inset-4 rounded-full bg-white flex flex-col items-center justify-center">
-                  <span className="font-mono text-sm font-bold text-slate-900">
+                <div className="absolute inset-4 rounded-full bg-[#171C22] flex flex-col items-center justify-center">
+                  <span className="font-mono text-sm font-bold text-[#F5F5F2] tabular-nums">
                     {dataset.billing.length}
                   </span>
-                  <span className="text-[10px] text-slate-500">Invoices</span>
+                  <span className="text-[10px] text-[#8E96A4]">Invoices</span>
                 </div>
               </div>
-              <div className="space-y-2 text-xs flex-1">
+              <div className="space-y-2.5 text-xs flex-1">
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-slate-700">
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+                  <span className="inline-flex items-center gap-2 text-[#C7CDD6]">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#42B883]" />
                     Paid
                   </span>
-                  <strong className="font-mono">{metrics.paidInvoicesCount}</strong>
+                  <strong className="font-mono text-[#F5F5F2] tabular-nums">
+                    {metrics.paidInvoicesCount}
+                  </strong>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-slate-700">
-                    <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
+                  <span className="inline-flex items-center gap-2 text-[#C7CDD6]">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#E6AE52]" />
                     Partial
                   </span>
-                  <strong className="font-mono">{metrics.partialInvoicesCount}</strong>
+                  <strong className="font-mono text-[#F5F5F2] tabular-nums">
+                    {metrics.partialInvoicesCount}
+                  </strong>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-slate-700">
-                    <span className="h-2.5 w-2.5 rounded-full bg-rose-600" />
+                  <span className="inline-flex items-center gap-2 text-[#C7CDD6]">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#E36B6B]" />
                     Pending
                   </span>
-                  <strong className="font-mono">{metrics.pendingInvoicesCount}</strong>
+                  <strong className="font-mono text-[#F5F5F2] tabular-nums">
+                    {metrics.pendingInvoicesCount}
+                  </strong>
                 </div>
               </div>
             </div>
@@ -605,29 +761,31 @@ export function DashboardView({
         </div>
 
         {/* Chart 4: Treatment Distribution */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 md:col-span-1 xl:col-span-2">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-5 space-y-3 md:col-span-1 xl:col-span-2">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Treatment Distribution</h3>
-            <p className="text-[11px] text-slate-500">Top procedures across your clinic</p>
+            <h3 className="font-display text-sm font-bold text-[#F5F5F2]">Treatment Distribution</h3>
+            <p className="text-[11px] text-[#8E96A4]">Top procedures across your clinic</p>
           </div>
           {metrics.treatmentDist.length === 0 ? (
-            <div className="h-28 flex items-center justify-center text-xs text-slate-400">
+            <div className="h-28 flex items-center justify-center text-xs text-[#778190]">
               Record treatments or book procedures to see treatment mix.
             </div>
           ) : (
-            <div className="space-y-2.5 pt-1">
+            <div className="space-y-3 pt-1">
               {metrics.treatmentDist.map((item) => (
-                <div key={item.name} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-800 truncate">{item.name}</span>
-                    <span className="font-mono font-semibold text-slate-700 tabular-nums">
+                <div key={item.name} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="font-medium text-[#E4E7EC] truncate">{item.name}</span>
+                    <span className="font-mono font-semibold text-[#A6ADB7] tabular-nums shrink-0">
                       {item.count}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-teal-600"
-                      style={{ width: `${Math.max(8, Math.round((item.count / maxTreatment) * 100))}%` }}
+                      className="h-full rounded-full bg-gradient-to-r from-[#2D8B84] to-[#5EC7BE]"
+                      style={{
+                        width: `${Math.max(8, Math.round((item.count / maxTreatment) * 100))}%`,
+                      }}
                     />
                   </div>
                 </div>
@@ -637,13 +795,13 @@ export function DashboardView({
         </div>
 
         {/* Chart 5: New Patient Growth */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-          <div className="flex items-center justify-between">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">New Patient Growth</h3>
-              <p className="text-[11px] text-slate-500">Registrations over last 6 months</p>
+              <h3 className="font-display text-sm font-bold text-[#F5F5F2]">New Patient Growth</h3>
+              <p className="text-[11px] text-[#8E96A4]">Registrations over last 6 months</p>
             </div>
-            <span className="font-mono text-xs font-semibold text-slate-700">
+            <span className="font-mono text-xs font-semibold text-[#C7CDD6] tabular-nums">
               {metrics.totalPatients} total
             </span>
           </div>
@@ -651,15 +809,20 @@ export function DashboardView({
             {metrics.patientGrowthSeries.map((pt) => {
               const pct = Math.max(5, Math.round((pt.count / maxGrowth) * 100));
               return (
-                <div key={pt.key} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <span className="font-mono text-[10px] text-slate-600">{pt.count}</span>
-                  <div className="w-full max-w-[28px] bg-slate-100 rounded-t-md h-16 flex items-end overflow-hidden">
+                <div
+                  key={pt.key}
+                  className="flex-1 flex flex-col items-center gap-1 h-full justify-end"
+                >
+                  <span className="font-mono text-[10px] text-[#A6ADB7] tabular-nums">
+                    {pt.count}
+                  </span>
+                  <div className="w-full max-w-[28px] bg-white/[0.05] rounded-t-md h-16 flex items-end overflow-hidden">
                     <div
-                      className="w-full bg-sky-600 rounded-t-md"
+                      className="w-full bg-gradient-to-t from-[#2B7C76] to-[#5EC7BE] rounded-t-md"
                       style={{ height: `${pt.count > 0 ? pct : 4}%` }}
                     />
                   </div>
-                  <span className="text-[11px] text-slate-600">{pt.label}</span>
+                  <span className="text-[11px] text-[#A6ADB7]">{pt.label}</span>
                 </div>
               );
             })}
@@ -668,19 +831,20 @@ export function DashboardView({
       </section>
 
       {/* Main Schedule + Upcoming + Urgent Follow-ups */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Section 1: Today's Appointment Schedule */}
-        <section className="lg:col-span-7 rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Today’s Appointment Schedule</h3>
-              <p className="text-xs text-slate-500">{formatDisplayDate(todayISO)}</p>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <section className="lg:col-span-7 rounded-2xl border border-white/[0.08] bg-[#171C22]">
+          <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
+            <div className="min-w-0">
+              <h3 className="font-display text-sm font-bold text-[#F5F5F2] truncate">
+                Today’s Appointment Schedule
+              </h3>
+              <p className="text-xs text-[#8E96A4]">{fmtDate(todayISO)}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={onQuickBook}
-                className="inline-flex items-center gap-1 min-h-[34px] rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[34px] rounded-xl sm:rounded-lg bg-[#D6B46A] px-3.5 sm:px-3 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add
@@ -688,7 +852,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('appointments')}
-                className="text-xs font-medium text-slate-600 hover:text-slate-900 px-2 py-1.5"
+                className="text-xs font-medium text-[#A6ADB7] hover:text-[#F5F5F2] px-2 py-1.5 cursor-pointer"
               >
                 View all
               </button>
@@ -697,45 +861,43 @@ export function DashboardView({
 
           {metrics.todaysAppointments.length === 0 ? (
             <div className="px-6 py-10 text-center">
-              <Calendar className="mx-auto h-8 w-8 text-slate-300" />
-              <p className="mt-2 text-sm font-semibold text-slate-800">
+              <Calendar className="mx-auto h-8 w-8 text-[#566070]" />
+              <p className="mt-2.5 text-sm font-semibold text-[#F5F5F2]">
                 No appointments scheduled for today
               </p>
               <button
                 type="button"
                 onClick={onQuickBook}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                className="mt-3.5 inline-flex items-center gap-1.5 min-h-[42px] rounded-xl bg-[#D6B46A] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Book Appointment
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-white/[0.06]">
               {metrics.todaysAppointments.map((apt) => (
                 <div
                   key={apt.id}
-                  className="px-5 py-3.5 space-y-2.5 hover:bg-slate-50/70 transition-colors"
+                  className="px-5 py-3.5 space-y-2.5 hover:bg-white/[0.025] transition-colors"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-sm">
-                        <span className="font-mono text-xs font-bold text-teal-700 tabular-nums">
-                          {formatDisplayTime(apt.time)}
-                        </span>
-                        <span className="font-semibold text-slate-900 truncate">
-                          {apt.patientName}
-                        </span>
-                        <span className="font-mono text-[11px] text-slate-500">· {apt.status}</span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-slate-600">
-                        {apt.chiefComplaint}
-                        {apt.purpose ? ` · ${apt.purpose}` : ''}
-                        {apt.totalCharges > 0
-                          ? ` · ${formatCurrency(apt.totalCharges, currency)}`
-                          : ''}
-                      </p>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                      <span className="font-mono text-xs font-bold text-[#D6B46A] tabular-nums">
+                        {formatDisplayTime(apt.time)}
+                      </span>
+                      <span className="font-semibold text-[#F5F5F2] truncate">
+                        {apt.patientName}
+                      </span>
+                      <span className="text-[11px] text-[#8E96A4]">· {apt.status}</span>
                     </div>
+                    <p className="mt-0.5 text-xs text-[#A6ADB7]">
+                      {apt.chiefComplaint}
+                      {apt.purpose ? ` · ${apt.purpose}` : ''}
+                      {apt.totalCharges > 0
+                        ? ` · ${formatCurrency(apt.totalCharges, currency, locale)}`
+                        : ''}
+                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -782,25 +944,25 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onGeneratePrescription(apt.patientId, apt.id)}
-                      className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] rounded-xl sm:rounded-lg border border-white/[0.1] bg-[#1D242C] px-3 sm:px-2.5 py-1 text-xs font-medium text-[#C7CDD6] hover:text-[#F5F5F2] hover:border-[#D6B46A]/35 cursor-pointer"
                     >
-                      <Pill className="h-3.5 w-3.5 text-teal-600" />
+                      <Pill className="h-3.5 w-3.5 text-[#38A8A0]" />
                       Rx
                     </button>
                     <button
                       type="button"
                       onClick={() => onGenerateInvoice(apt.patientId, apt.id)}
-                      className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] rounded-xl sm:rounded-lg border border-white/[0.1] bg-[#1D242C] px-3 sm:px-2.5 py-1 text-xs font-medium text-[#C7CDD6] hover:text-[#F5F5F2] hover:border-[#D6B46A]/35 cursor-pointer"
                     >
-                      <FileText className="h-3.5 w-3.5 text-teal-600" />
+                      <FileText className="h-3.5 w-3.5 text-[#D6B46A]" />
                       Invoice
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenPatientChart(apt.patientId)}
-                      className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] rounded-xl sm:rounded-lg border border-white/[0.1] bg-[#1D242C] px-3 sm:px-2.5 py-1 text-xs font-medium text-[#C7CDD6] hover:text-[#F5F5F2] hover:border-[#D6B46A]/35 cursor-pointer"
                     >
-                      <Smile className="h-3.5 w-3.5 text-teal-600" />
+                      <Smile className="h-3.5 w-3.5 text-[#38A8A0]" />
                       Chart
                     </button>
                   </div>
@@ -810,37 +972,38 @@ export function DashboardView({
           )}
         </section>
 
-        {/* Section 2 & 7: Upcoming Appointments + Follow-up Reminders */}
-        <div className="lg:col-span-5 space-y-6">
-          <section className="rounded-xl border border-slate-200 bg-white">
-            <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3.5">
-              <h3 className="text-sm font-bold text-slate-900">Upcoming Appointments</h3>
+        <div className="lg:col-span-5 space-y-5">
+          <section className="rounded-2xl border border-white/[0.08] bg-[#171C22]">
+            <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] px-5 py-3.5">
+              <h3 className="font-display text-sm font-bold text-[#F5F5F2]">
+                Upcoming Appointments
+              </h3>
               <button
                 type="button"
                 onClick={() => onNavigate('appointments')}
-                className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+                className="text-xs font-semibold text-[#D6B46A] hover:text-[#E8CC8D] cursor-pointer"
               >
                 View all
               </button>
             </div>
             {metrics.upcomingAppointments.length === 0 ? (
-              <p className="px-5 py-6 text-xs text-slate-500">
+              <p className="px-5 py-6 text-xs text-[#8E96A4]">
                 No upcoming future appointments scheduled.
               </p>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-white/[0.06]">
                 {metrics.upcomingAppointments.slice(0, 4).map((apt) => (
                   <div
                     key={apt.id}
-                    className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
+                    className="flex items-center justify-between gap-3 px-5 py-3 text-xs hover:bg-white/[0.025] transition-colors"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-slate-900 truncate">{apt.patientName}</p>
-                      <p className="text-slate-600 truncate">{apt.purpose || apt.chiefComplaint}</p>
+                      <p className="font-semibold text-[#F5F5F2] truncate">{apt.patientName}</p>
+                      <p className="text-[#A6ADB7] truncate">{apt.purpose || apt.chiefComplaint}</p>
                     </div>
-                    <div className="text-right font-mono shrink-0">
-                      <p className="font-semibold text-teal-700">{formatDisplayDate(apt.date)}</p>
-                      <p className="text-slate-500">{formatDisplayTime(apt.time)}</p>
+                    <div className="text-right font-mono shrink-0 tabular-nums">
+                      <p className="font-semibold text-[#D6B46A]">{fmtDate(apt.date)}</p>
+                      <p className="text-[#8E96A4]">{formatDisplayTime(apt.time)}</p>
                     </div>
                   </div>
                 ))}
@@ -848,26 +1011,28 @@ export function DashboardView({
             )}
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white">
-            <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3.5">
+          <section className="rounded-2xl border border-white/[0.08] bg-[#171C22]">
+            <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] px-5 py-3.5">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Follow-up Reminders</h3>
-                <p className="text-[11px] text-slate-500">Overdue & due today</p>
+                <h3 className="font-display text-sm font-bold text-[#F5F5F2]">
+                  Follow-up Reminders
+                </h3>
+                <p className="text-[11px] text-[#8E96A4]">Overdue &amp; due today</p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('follow-ups')}
-                className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+                className="text-xs font-semibold text-[#D6B46A] hover:text-[#E8CC8D] cursor-pointer"
               >
                 Manage
               </button>
             </div>
             {metrics.urgentFollowUps.length === 0 ? (
-              <p className="px-5 py-6 text-xs text-slate-500">
+              <p className="px-5 py-6 text-xs text-[#8E96A4]">
                 No overdue or due-today follow-ups.
               </p>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-white/[0.06]">
                 {metrics.urgentFollowUps.map((f) => {
                   const diff = diffDaysFromToday(f.followUpDate);
                   const isOverdue = diff !== null && diff < 0;
@@ -877,13 +1042,19 @@ export function DashboardView({
                       className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-900 truncate">
+                        <p className="text-xs font-semibold text-[#F5F5F2] truncate">
                           {f.patientName}
                         </p>
-                        <p className="text-[11px] text-slate-600 truncate">
+                        <p className="text-[11px] text-[#A6ADB7] truncate">
                           {f.treatment || 'Follow-up'} ·{' '}
-                          <span className={isOverdue ? 'text-rose-700 font-semibold' : 'text-amber-700 font-semibold'}>
-                            {isOverdue ? `Overdue (${formatDisplayDate(f.followUpDate)})` : 'Due Today'}
+                          <span
+                            className={
+                              isOverdue
+                                ? 'text-[#E36B6B] font-semibold'
+                                : 'text-[#E6AE52] font-semibold'
+                            }
+                          >
+                            {isOverdue ? `Overdue (${fmtDate(f.followUpDate)})` : 'Due Today'}
                           </span>
                         </p>
                       </div>
@@ -917,31 +1088,33 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Bottom 4 Live Feed Sections: Recent Patients, Recent Treatments, Recent Payments, Recent Invoices */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Recent Patients */}
-        <div className="rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-            <h3 className="text-sm font-bold text-slate-900">Recent Patients</h3>
+      {/* Bottom 4 Live Activity Feeds */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#171C22]">
+          <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+            <h3 className="font-display text-sm font-bold text-[#F5F5F2]">Recent Patients</h3>
             <button
               type="button"
               onClick={() => onNavigate('patients')}
-              className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+              className="text-xs font-semibold text-[#D6B46A] hover:text-[#E8CC8D] cursor-pointer"
             >
               All Patients
             </button>
           </div>
           {metrics.recentPatients.length === 0 ? (
-            <p className="px-5 py-6 text-xs text-slate-500">No patients registered yet.</p>
+            <p className="px-5 py-6 text-xs text-[#8E96A4]">No patients registered yet.</p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-white/[0.06]">
               {metrics.recentPatients.map((p) => (
-                <div key={p.id} className="flex items-center justify-between gap-3 px-5 py-3 text-xs">
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3 text-xs hover:bg-white/[0.025] transition-colors"
+                >
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 truncate">
-                      {p.name} <span className="font-mono text-slate-400">({p.id})</span>
+                    <p className="font-semibold text-[#F5F5F2] truncate">
+                      {p.name} <span className="font-mono text-[#778190]">({p.id})</span>
                     </p>
-                    <p className="text-slate-500">
+                    <p className="text-[#A6ADB7] truncate">
                       {p.age ? `${p.age} yrs` : ''} {p.gender} {p.phone ? `· ${p.phone}` : ''}
                     </p>
                   </div>
@@ -949,14 +1122,14 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onGeneratePrescription(p.id)}
-                      className="min-h-[36px] rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                      className="min-h-[44px] sm:min-h-[34px] rounded-xl sm:rounded-lg border border-white/[0.1] bg-[#1D242C] px-3 sm:px-2.5 py-1 text-xs sm:text-[11px] font-medium text-[#C7CDD6] hover:text-[#F5F5F2] cursor-pointer"
                     >
                       Rx
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenPatientChart(p.id)}
-                      className="min-h-[36px] rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                      className="min-h-[44px] sm:min-h-[34px] rounded-xl sm:rounded-lg border border-white/[0.1] bg-[#1D242C] px-3 sm:px-2.5 py-1 text-xs sm:text-[11px] font-medium text-[#C7CDD6] hover:text-[#F5F5F2] cursor-pointer"
                     >
                       Chart
                     </button>
@@ -967,34 +1140,36 @@ export function DashboardView({
           )}
         </div>
 
-        {/* Recent Treatments */}
-        <div className="rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-            <h3 className="text-sm font-bold text-slate-900">Recent Treatments</h3>
+        <div className="rounded-2xl border border-white/[0.08] bg-[#171C22]">
+          <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+            <h3 className="font-display text-sm font-bold text-[#F5F5F2]">Recent Treatments</h3>
             <button
               type="button"
               onClick={() => onNavigate('treatments')}
-              className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+              className="text-xs font-semibold text-[#D6B46A] hover:text-[#E8CC8D] cursor-pointer"
             >
               All Treatments
             </button>
           </div>
           {metrics.recentTreatments.length === 0 ? (
-            <p className="px-5 py-6 text-xs text-slate-500">No treatments recorded yet.</p>
+            <p className="px-5 py-6 text-xs text-[#8E96A4]">No treatments recorded yet.</p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-white/[0.06]">
               {metrics.recentTreatments.map((t) => (
-                <div key={t.id} className="flex items-center justify-between gap-3 px-5 py-3 text-xs">
+                <div
+                  key={t.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3 text-xs hover:bg-white/[0.025] transition-colors"
+                >
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 truncate">
+                    <p className="font-semibold text-[#F5F5F2] truncate">
                       {t.treatmentName} {t.toothNumber ? `(#${t.toothNumber})` : ''}
                     </p>
-                    <p className="text-slate-500 truncate">
-                      {t.patientName} · {formatDisplayDate(t.treatmentDate)}
+                    <p className="text-[#A6ADB7] truncate">
+                      {t.patientName} · {fmtDate(t.treatmentDate)}
                     </p>
                   </div>
-                  <span className="font-mono font-bold text-slate-900 shrink-0 tabular-nums">
-                    {formatCurrency(t.totalCost, currency)}
+                  <span className="font-mono font-semibold text-[#F5F5F2] shrink-0 tabular-nums">
+                    {formatCurrency(t.totalCost, currency, locale)}
                   </span>
                 </div>
               ))}
@@ -1002,32 +1177,34 @@ export function DashboardView({
           )}
         </div>
 
-        {/* Recent Payments */}
-        <div className="rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-            <h3 className="text-sm font-bold text-slate-900">Recent Payments</h3>
+        <div className="rounded-2xl border border-white/[0.08] bg-[#171C22]">
+          <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+            <h3 className="font-display text-sm font-bold text-[#F5F5F2]">Recent Payments</h3>
             <button
               type="button"
               onClick={() => onNavigate('billing')}
-              className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+              className="text-xs font-semibold text-[#D6B46A] hover:text-[#E8CC8D] cursor-pointer"
             >
               Billing Ledger
             </button>
           </div>
           {metrics.recentPayments.length === 0 ? (
-            <p className="px-5 py-6 text-xs text-slate-500">No payments recorded yet.</p>
+            <p className="px-5 py-6 text-xs text-[#8E96A4]">No payments recorded yet.</p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-white/[0.06]">
               {metrics.recentPayments.map((pay) => (
-                <div key={pay.id} className="flex items-center justify-between gap-3 px-5 py-3 text-xs">
+                <div
+                  key={pay.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3 text-xs hover:bg-white/[0.025] transition-colors"
+                >
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 truncate">{pay.patientName}</p>
-                    <p className="text-slate-500 font-mono">
-                      {formatDisplayDate(pay.paymentDate)} · {pay.paymentMode} · {pay.invoiceId}
+                    <p className="font-semibold text-[#F5F5F2] truncate">{pay.patientName}</p>
+                    <p className="text-[#8E96A4] font-mono truncate">
+                      {fmtDate(pay.paymentDate)} · {pay.paymentMode} · {pay.invoiceId}
                     </p>
                   </div>
-                  <span className="font-mono font-bold text-emerald-700 shrink-0 tabular-nums">
-                    + {formatCurrency(pay.amount, currency)}
+                  <span className="font-mono font-bold text-[#42B883] shrink-0 tabular-nums">
+                    + {formatCurrency(pay.amount, currency, locale)}
                   </span>
                 </div>
               ))}
@@ -1035,39 +1212,43 @@ export function DashboardView({
           )}
         </div>
 
-        {/* Recent Invoices */}
-        <div className="rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-            <h3 className="text-sm font-bold text-slate-900">Recent Invoices</h3>
+        <div className="rounded-2xl border border-white/[0.08] bg-[#171C22]">
+          <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+            <h3 className="font-display text-sm font-bold text-[#F5F5F2]">Recent Invoices</h3>
             <button
               type="button"
               onClick={() => onNavigate('billing')}
-              className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+              className="text-xs font-semibold text-[#D6B46A] hover:text-[#E8CC8D] cursor-pointer"
             >
               Manage Invoices
             </button>
           </div>
           {metrics.recentInvoices.length === 0 ? (
-            <p className="px-5 py-6 text-xs text-slate-500">No invoices generated yet.</p>
+            <p className="px-5 py-6 text-xs text-[#8E96A4]">No invoices generated yet.</p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-white/[0.06]">
               {metrics.recentInvoices.map((inv) => (
-                <div key={inv.id} className="flex items-center justify-between gap-3 px-5 py-3 text-xs">
+                <div
+                  key={inv.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3 text-xs hover:bg-white/[0.025] transition-colors"
+                >
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 truncate">
+                    <p className="font-semibold text-[#F5F5F2] truncate">
                       {inv.patientName}{' '}
-                      <span className="font-mono text-slate-400">
+                      <span className="font-mono text-[#778190]">
                         ({inv.invoiceNumber || inv.id})
                       </span>
                     </p>
-                    <p className="text-slate-500 truncate">{inv.treatmentName}</p>
+                    <p className="text-[#A6ADB7] truncate">{inv.treatmentName}</p>
                   </div>
-                  <div className="text-right font-mono shrink-0">
-                    <p className="font-bold text-slate-900 tabular-nums">
-                      {formatCurrency(inv.totalAmount, currency)}
+                  <div className="text-right font-mono shrink-0 tabular-nums">
+                    <p className="font-bold text-[#F5F5F2]">
+                      {formatCurrency(inv.totalAmount, currency, locale)}
                     </p>
-                    <p className={inv.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}>
-                      {inv.balance > 0 ? `Due ${formatCurrency(inv.balance, currency)}` : 'Paid'}
+                    <p className={inv.balance > 0 ? 'text-[#E6AE52]' : 'text-[#42B883]'}>
+                      {inv.balance > 0
+                        ? `Due ${formatCurrency(inv.balance, currency, locale)}`
+                        : 'Paid'}
                     </p>
                   </div>
                 </div>

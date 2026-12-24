@@ -217,21 +217,21 @@ export function BulkPatientImportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Bulk Add Patients"
     >
-      <div className="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+      <div className="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-2xl border border-white/[0.08] bg-[#171C22] shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#12161B] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-100 text-teal-800">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#D6B46A]/16 text-[#E8CC8D]">
               <FileSpreadsheet className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">Bulk Add Patients</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-base font-bold text-[#F5F5F2]">Bulk Add Patients</h2>
+              <p className="text-xs text-[#8E96A4]">
                 Download template, preview & validate Indian mobile numbers, and import safely into Google Sheets
               </p>
             </div>
@@ -243,7 +243,7 @@ export function BulkPatientImportModal({
               onClose();
             }}
             aria-label="Close bulk import modal"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-[#778190] hover:bg-[#252E38] hover:text-[#C7CDD6]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -252,7 +252,7 @@ export function BulkPatientImportModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+            <div className="flex items-start gap-2 rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3.5 py-2.5 text-xs text-[#F3A5A5]">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -262,11 +262,11 @@ export function BulkPatientImportModal({
           {step === 'upload' && (
             <div className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-5 space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900">
+                <div className="rounded-xl border border-[#D6B46A]/30 bg-[#D6B46A]/10 p-5 space-y-3">
+                  <h3 className="text-sm font-bold text-[#F5F5F2]">
                     1. Download Standardized Template
                   </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-[#A6ADB7] leading-relaxed">
                     Includes all 13 columns (A–M), bold frozen header row, filters, Text-formatted
                     phone columns, sample rows, and an Instructions worksheet.
                   </p>
@@ -278,7 +278,7 @@ export function BulkPatientImportModal({
                           setError(err?.message || 'Could not generate Excel template.')
                         );
                       }}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg bg-[#D6B46A] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>Download Excel Template (.xlsx)</span>
@@ -286,7 +286,7 @@ export function BulkPatientImportModal({
                     <button
                       type="button"
                       onClick={() => downloadCsvTemplate()}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] px-4 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>Download CSV Template</span>
@@ -294,11 +294,11 @@ export function BulkPatientImportModal({
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900">
+                <div className="rounded-xl border border-dashed border-white/14 bg-[#12161B] p-5 space-y-3">
+                  <h3 className="text-sm font-bold text-[#F5F5F2]">
                     2. Upload Completed File
                   </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-[#A6ADB7] leading-relaxed">
                     Supports <strong>.xlsx</strong> and <strong>.csv</strong> files up to 5 MB
                     (max 1,000 rows). Uploading only opens a preview — nothing is saved until you
                     confirm.
@@ -314,7 +314,7 @@ export function BulkPatientImportModal({
                     type="button"
                     disabled={uploading}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-teal-600 bg-white px-4 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-[#D6B46A]/65 bg-[#171C22] px-4 py-2 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/10 disabled:opacity-50"
                   >
                     <Upload className="h-3.5 w-3.5" />
                     <span>{uploading ? 'Reading file...' : 'Upload Completed Excel File'}</span>
@@ -324,12 +324,12 @@ export function BulkPatientImportModal({
 
               {importHistory.length > 0 && (
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-[#8E96A4]">
                     Recent Bulk Import History
                   </h3>
-                  <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                      <thead className="bg-[#12161B] border-b border-white/[0.08] text-[#A6ADB7]">
                         <tr>
                           <th className="px-3 py-2">Batch ID</th>
                           <th className="px-3 py-2">Date</th>
@@ -341,26 +341,26 @@ export function BulkPatientImportModal({
                           <th className="px-3 py-2">Status</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-white/[0.06]">
                         {importHistory.slice(0, 8).map((h) => (
                           <tr key={h.batchId}>
-                            <td className="px-3 py-2 font-mono font-semibold text-slate-800">{h.batchId}</td>
-                            <td className="px-3 py-2 font-mono text-[11px] text-slate-500">
-                              {h.importedAt ? new Date(h.importedAt).toLocaleString('en-IN') : '—'}
+                            <td className="px-3 py-2 font-mono font-semibold text-[#E4E7EC]">{h.batchId}</td>
+                            <td className="px-3 py-2 font-mono text-[11px] text-[#8E96A4]">
+                              {h.importedAt ? new Date(h.importedAt).toLocaleString() : '—'}
                             </td>
                             <td className="px-3 py-2 font-mono">{h.totalRows}</td>
-                            <td className="px-3 py-2 font-mono text-emerald-700 font-semibold">{h.importedCount}</td>
-                            <td className="px-3 py-2 font-mono text-amber-700">{h.skippedDuplicates}</td>
-                            <td className="px-3 py-2 font-mono text-rose-700">{h.invalidCount}</td>
-                            <td className="px-3 py-2 font-mono text-rose-700">{h.failedCount}</td>
+                            <td className="px-3 py-2 font-mono text-[#42B883] font-semibold">{h.importedCount}</td>
+                            <td className="px-3 py-2 font-mono text-[#E6AE52]">{h.skippedDuplicates}</td>
+                            <td className="px-3 py-2 font-mono text-[#E36B6B]">{h.invalidCount}</td>
+                            <td className="px-3 py-2 font-mono text-[#E36B6B]">{h.failedCount}</td>
                             <td className="px-3 py-2">
                               <span
                                 className={`rounded px-2 py-0.5 text-[10px] font-bold ${
                                   h.status === 'Completed'
-                                    ? 'bg-emerald-100 text-emerald-800'
+                                    ? 'bg-[#42B883]/18 text-[#7ED9B0]'
                                     : h.status === 'Partial'
-                                      ? 'bg-amber-100 text-amber-800'
-                                      : 'bg-rose-100 text-rose-800'
+                                      ? 'bg-[#E6AE52]/18 text-[#F5D391]'
+                                      : 'bg-[#E36B6B]/18 text-[#F3A5A5]'
                                 }`}
                               >
                                 {h.status}
@@ -381,10 +381,10 @@ export function BulkPatientImportModal({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-bold text-slate-900">
+                  <p className="text-sm font-bold text-[#F5F5F2]">
                     Preview: {uploadedFileName}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#8E96A4]">
                     Fix any invalid entries inline below or download the error report. Duplicates are skipped safely by default.
                   </p>
                 </div>
@@ -392,7 +392,7 @@ export function BulkPatientImportModal({
                   <button
                     type="button"
                     onClick={() => downloadErrorReportCsv(validated.rows)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 px-3 py-1.5 text-xs font-semibold text-[#F5D391] hover:bg-[#E6AE52]/18"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>Download Error Report</span>
@@ -402,32 +402,32 @@ export function BulkPatientImportModal({
 
               {/* Summary Counters */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center text-xs">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                  <p className="text-[10px] font-semibold uppercase text-slate-500">Detected</p>
-                  <p className="font-mono text-base font-bold text-slate-900">{validated.summary.totalDetected}</p>
+                <div className="rounded-lg border border-white/[0.08] bg-[#12161B] p-2.5">
+                  <p className="text-[10px] font-semibold uppercase text-[#8E96A4]">Detected</p>
+                  <p className="font-mono text-base font-bold text-[#F5F5F2]">{validated.summary.totalDetected}</p>
                 </div>
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
-                  <p className="text-[10px] font-semibold uppercase text-emerald-700">Valid</p>
-                  <p className="font-mono text-base font-bold text-emerald-900">{validated.summary.validCount}</p>
+                <div className="rounded-lg border border-[#42B883]/30 bg-[#42B883]/12 p-2.5">
+                  <p className="text-[10px] font-semibold uppercase text-[#42B883]">Valid</p>
+                  <p className="font-mono text-base font-bold text-[#7ED9B0]">{validated.summary.validCount}</p>
                 </div>
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5">
-                  <p className="text-[10px] font-semibold uppercase text-amber-700">Duplicates</p>
-                  <p className="font-mono text-base font-bold text-amber-900">{validated.summary.duplicateCount}</p>
+                <div className="rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 p-2.5">
+                  <p className="text-[10px] font-semibold uppercase text-[#E6AE52]">Duplicates</p>
+                  <p className="font-mono text-base font-bold text-[#F5D391]">{validated.summary.duplicateCount}</p>
                 </div>
-                <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5">
-                  <p className="text-[10px] font-semibold uppercase text-rose-700">Invalid</p>
-                  <p className="font-mono text-base font-bold text-rose-900">{validated.summary.invalidCount}</p>
+                <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 p-2.5">
+                  <p className="text-[10px] font-semibold uppercase text-[#E36B6B]">Invalid</p>
+                  <p className="font-mono text-base font-bold text-[#F3A5A5]">{validated.summary.invalidCount}</p>
                 </div>
-                <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                  <p className="text-[10px] font-semibold uppercase text-slate-500">Samples Excluded</p>
-                  <p className="font-mono text-base font-bold text-slate-600">{validated.summary.sampleCount}</p>
+                <div className="rounded-lg border border-white/[0.08] bg-[#171C22] p-2.5">
+                  <p className="text-[10px] font-semibold uppercase text-[#8E96A4]">Samples Excluded</p>
+                  <p className="font-mono text-base font-bold text-[#A6ADB7]">{validated.summary.sampleCount}</p>
                 </div>
               </div>
 
               {/* Editable Preview Table */}
-              <div className="overflow-x-auto rounded-xl border border-slate-200 max-h-[42vh]">
+              <div className="overflow-x-auto rounded-xl border border-white/[0.08] max-h-[42vh]">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead className="sticky top-0 z-10 bg-slate-100 border-b border-slate-200 text-slate-700">
+                  <thead className="sticky top-0 z-10 bg-[#1D242C] border-b border-white/[0.08] text-[#C7CDD6]">
                     <tr>
                       <th className="px-2.5 py-2 whitespace-nowrap">Row</th>
                       <th className="px-2.5 py-2 whitespace-nowrap">Status</th>
@@ -441,18 +441,18 @@ export function BulkPatientImportModal({
                       <th className="px-2.5 py-2 text-center">Skip</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-white/[0.06]">
                     {validated.rows.map((r, idx) => (
                       <tr
                         key={r.rowKey}
                         className={
                           r.status === 'invalid'
-                            ? 'bg-rose-50/70'
+                            ? 'bg-[#E36B6B]/12'
                             : r.status === 'duplicate'
-                              ? 'bg-amber-50/70'
+                              ? 'bg-[#E6AE52]/12'
                               : r.status === 'sample'
-                                ? 'bg-slate-50 text-slate-400'
-                                : 'bg-white'
+                                ? 'bg-[#12161B] text-[#778190]'
+                                : 'bg-[#171C22]'
                         }
                       >
                         <td className="px-2.5 py-2 font-mono">{r.raw.rowNumber}</td>
@@ -460,12 +460,12 @@ export function BulkPatientImportModal({
                           <span
                             className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                               r.status === 'valid'
-                                ? 'bg-emerald-100 text-emerald-800'
+                                ? 'bg-[#42B883]/18 text-[#7ED9B0]'
                                 : r.status === 'duplicate'
-                                  ? 'bg-amber-200 text-amber-900'
+                                  ? 'bg-amber-200 text-[#F5D391]'
                                   : r.status === 'sample'
-                                    ? 'bg-slate-200 text-slate-600'
-                                    : 'bg-rose-200 text-rose-900'
+                                    ? 'bg-[#252E38] text-[#A6ADB7]'
+                                    : 'bg-rose-200 text-[#F3A5A5]'
                             }`}
                           >
                             {r.status === 'sample'
@@ -483,7 +483,7 @@ export function BulkPatientImportModal({
                             disabled={r.isSample}
                             value={r.raw.patientName}
                             onChange={(e) => updateRawCell(idx, 'patientName', e.target.value)}
-                            className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs disabled:bg-transparent"
+                            className="w-full rounded border border-white/[0.08] bg-[#171C22] px-2 py-1 text-xs disabled:bg-transparent"
                           />
                         </td>
                         <td className="px-2.5 py-1.5">
@@ -492,10 +492,10 @@ export function BulkPatientImportModal({
                             disabled={r.isSample}
                             value={r.raw.contactNumber}
                             onChange={(e) => updateRawCell(idx, 'contactNumber', e.target.value)}
-                            className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs font-mono disabled:bg-transparent"
+                            className="w-full rounded border border-white/[0.08] bg-[#171C22] px-2 py-1 text-xs font-mono disabled:bg-transparent"
                           />
                         </td>
-                        <td className="px-2.5 py-2 font-mono text-[11px] text-teal-800 whitespace-nowrap">
+                        <td className="px-2.5 py-2 font-mono text-[11px] text-[#E8CC8D] whitespace-nowrap">
                           {r.normalizedPhone || '—'}
                         </td>
                         <td className="px-2.5 py-1.5">
@@ -504,7 +504,7 @@ export function BulkPatientImportModal({
                             disabled={r.isSample}
                             value={r.raw.age}
                             onChange={(e) => updateRawCell(idx, 'age', e.target.value)}
-                            className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs font-mono disabled:bg-transparent"
+                            className="w-full rounded border border-white/[0.08] bg-[#171C22] px-2 py-1 text-xs font-mono disabled:bg-transparent"
                           />
                         </td>
                         <td className="px-2.5 py-1.5">
@@ -513,7 +513,7 @@ export function BulkPatientImportModal({
                             disabled={r.isSample}
                             value={r.raw.gender}
                             onChange={(e) => updateRawCell(idx, 'gender', e.target.value)}
-                            className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs disabled:bg-transparent"
+                            className="w-full rounded border border-white/[0.08] bg-[#171C22] px-2 py-1 text-xs disabled:bg-transparent"
                           />
                         </td>
                         <td className="px-2.5 py-1.5">
@@ -522,18 +522,18 @@ export function BulkPatientImportModal({
                             disabled={r.isSample}
                             value={r.raw.alternateContactNumber}
                             onChange={(e) => updateRawCell(idx, 'alternateContactNumber', e.target.value)}
-                            className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs font-mono disabled:bg-transparent"
+                            className="w-full rounded border border-white/[0.08] bg-[#171C22] px-2 py-1 text-xs font-mono disabled:bg-transparent"
                           />
                         </td>
                         <td className="px-2.5 py-2 text-[11px]">
                           {r.isSample ? (
                             'Sample row — automatically excluded'
                           ) : r.errors.length > 0 ? (
-                            <span className="text-rose-800 font-medium">{r.errors.join(' ')}</span>
+                            <span className="text-[#F3A5A5] font-medium">{r.errors.join(' ')}</span>
                           ) : r.duplicateReason ? (
-                            <span className="text-amber-900 font-medium">{r.duplicateReason}</span>
+                            <span className="text-[#F5D391] font-medium">{r.duplicateReason}</span>
                           ) : (
-                            <span className="text-emerald-700">Ready to import</span>
+                            <span className="text-[#42B883]">Ready to import</span>
                           )}
                         </td>
                         <td className="px-2.5 py-2 text-center">
@@ -547,10 +547,10 @@ export function BulkPatientImportModal({
                                   [r.rowKey]: e.target.checked,
                                 }))
                               }
-                              className="h-4 w-4 rounded border-slate-300 text-teal-600"
+                              className="h-4 w-4 rounded border-white/14 text-[#D6B46A]"
                             />
                           ) : (
-                            <span className="text-[10px] font-semibold text-slate-400">Yes</span>
+                            <span className="text-[10px] font-semibold text-[#778190]">Yes</span>
                           )}
                         </td>
                       </tr>
@@ -563,7 +563,7 @@ export function BulkPatientImportModal({
                 <button
                   type="button"
                   onClick={resetAll}
-                  className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="min-h-[40px] rounded-lg border border-white/[0.08] bg-[#171C22] px-4 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
                 >
                   Cancel
                 </button>
@@ -571,7 +571,7 @@ export function BulkPatientImportModal({
                   type="button"
                   disabled={importing || validated.summary.importableCount === 0}
                   onClick={() => handleConfirmImport()}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-45"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg bg-[#D6B46A] px-5 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A] disabled:opacity-45"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   <span>
@@ -590,52 +590,52 @@ export function BulkPatientImportModal({
               <div
                 className={`rounded-xl border p-5 flex items-start gap-3 ${
                   result.status === 'Failed'
-                    ? 'border-rose-200 bg-rose-50'
+                    ? 'border-[#E36B6B]/30 bg-[#E36B6B]/12'
                     : result.status === 'Partial'
-                      ? 'border-amber-200 bg-amber-50'
-                      : 'border-emerald-200 bg-emerald-50'
+                      ? 'border-[#E6AE52]/30 bg-[#E6AE52]/12'
+                      : 'border-[#42B883]/30 bg-[#42B883]/12'
                 }`}
               >
                 {result.status === 'Failed' ? (
-                  <AlertTriangle className="h-6 w-6 text-rose-700 shrink-0" />
+                  <AlertTriangle className="h-6 w-6 text-[#E36B6B] shrink-0" />
                 ) : (
-                  <CheckCircle2 className="h-6 w-6 text-emerald-700 shrink-0" />
+                  <CheckCircle2 className="h-6 w-6 text-[#42B883] shrink-0" />
                 )}
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-bold text-[#F5F5F2]">
                     {result.status === 'Failed'
                       ? 'Bulk Patient Import Failed'
                       : 'Bulk Patient Import Completed'}
                   </h3>
-                  <p className="text-xs text-slate-700 mt-0.5 font-mono">
+                  <p className="text-xs text-[#C7CDD6] mt-0.5 font-mono">
                     Batch ID: {result.batchId} · Status: {result.status}
                   </p>
                   {result.syncError && (
-                    <p className="text-xs text-rose-800 mt-2 font-medium">{result.syncError}</p>
+                    <p className="text-xs text-[#F3A5A5] mt-2 font-medium">{result.syncError}</p>
                   )}
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center text-xs">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-[10px] font-semibold uppercase text-slate-500">Total Records in Excel</p>
-                  <p className="font-mono text-lg font-bold text-slate-900">{result.totalRowsInFile}</p>
+                <div className="rounded-lg border border-white/[0.08] bg-[#12161B] p-3">
+                  <p className="text-[10px] font-semibold uppercase text-[#8E96A4]">Total Records in Excel</p>
+                  <p className="font-mono text-lg font-bold text-[#F5F5F2]">{result.totalRowsInFile}</p>
                 </div>
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-                  <p className="text-[10px] font-semibold uppercase text-emerald-700">Successfully Imported</p>
-                  <p className="font-mono text-lg font-bold text-emerald-900">{result.importedCount}</p>
+                <div className="rounded-lg border border-[#42B883]/30 bg-[#42B883]/12 p-3">
+                  <p className="text-[10px] font-semibold uppercase text-[#42B883]">Successfully Imported</p>
+                  <p className="font-mono text-lg font-bold text-[#7ED9B0]">{result.importedCount}</p>
                 </div>
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-                  <p className="text-[10px] font-semibold uppercase text-amber-700">Duplicate Records Skipped</p>
-                  <p className="font-mono text-lg font-bold text-amber-900">{result.skippedDuplicates}</p>
+                <div className="rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 p-3">
+                  <p className="text-[10px] font-semibold uppercase text-[#E6AE52]">Duplicate Records Skipped</p>
+                  <p className="font-mono text-lg font-bold text-[#F5D391]">{result.skippedDuplicates}</p>
                 </div>
-                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3">
-                  <p className="text-[10px] font-semibold uppercase text-rose-700">Invalid Records</p>
-                  <p className="font-mono text-lg font-bold text-rose-900">{result.invalidCount}</p>
+                <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 p-3">
+                  <p className="text-[10px] font-semibold uppercase text-[#E36B6B]">Invalid Records</p>
+                  <p className="font-mono text-lg font-bold text-[#F3A5A5]">{result.invalidCount}</p>
                 </div>
-                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3">
-                  <p className="text-[10px] font-semibold uppercase text-rose-700">Failed Records</p>
-                  <p className="font-mono text-lg font-bold text-rose-900">{result.failedCount}</p>
+                <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 p-3">
+                  <p className="text-[10px] font-semibold uppercase text-[#E36B6B]">Failed Records</p>
+                  <p className="font-mono text-lg font-bold text-[#F3A5A5]">{result.failedCount}</p>
                 </div>
               </div>
 
@@ -645,7 +645,7 @@ export function BulkPatientImportModal({
                     <button
                       type="button"
                       onClick={() => downloadErrorReportCsv(result.previewRowsSnapshot)}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 px-4 py-2 text-xs font-semibold text-[#F5D391] hover:bg-[#E6AE52]/18"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>Download Error Report</span>
@@ -656,7 +656,7 @@ export function BulkPatientImportModal({
                       type="button"
                       disabled={importing}
                       onClick={() => handleConfirmImport(result.failedRecordsForRetry)}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-900 hover:bg-rose-100 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-4 py-2 text-xs font-semibold text-[#F3A5A5] hover:bg-[#E36B6B]/18 disabled:opacity-50"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       <span>Retry Failed Rows ({result.failedRecordsForRetry.length})</span>
@@ -668,7 +668,7 @@ export function BulkPatientImportModal({
                   <button
                     type="button"
                     onClick={resetAll}
-                    className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="min-h-[40px] rounded-lg border border-white/[0.08] bg-[#171C22] px-4 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
                   >
                     Import Another File
                   </button>
@@ -678,7 +678,7 @@ export function BulkPatientImportModal({
                       resetAll();
                       onClose();
                     }}
-                    className="min-h-[40px] rounded-lg bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                    className="min-h-[40px] rounded-lg bg-[#D6B46A] px-5 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
                   >
                     View Patients
                   </button>
@@ -688,7 +688,7 @@ export function BulkPatientImportModal({
                       resetAll();
                       onClose();
                     }}
-                    className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] px-4 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
                   >
                     Back to Patients
                   </button>

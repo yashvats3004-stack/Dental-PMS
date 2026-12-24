@@ -23,9 +23,9 @@ export default defineConfig(() => {
           id: '/',
           name: 'DentFlow PMS',
           short_name: 'DentFlow',
-          description: 'Cross-platform Google Drive & Sheets Dental Practice Management Software.',
-          theme_color: '#0F766E',
-          background_color: '#FFFFFF',
+          description: 'Dental Clinic Management Software. Designed by Dentists, for Dentists.',
+          theme_color: '#0B0D10',
+          background_color: '#0B0D10',
           display: 'standalone',
           orientation: 'any',
           scope: '/',
@@ -66,7 +66,6 @@ export default defineConfig(() => {
             '**/exceljs*.js',
             '**/html2canvas*.js',
             '**/jspdf*.js',
-            '**/dentflow_clinic_hero_*.jpg',
           ],
           navigateFallbackDenylist: [
             /^\/api\//,
@@ -131,20 +130,7 @@ export default defineConfig(() => {
                 },
               },
             },
-            {
-              urlPattern: /^\/assets\/dentflow_clinic_hero_.*\.jpg$/i,
-              handler: 'StaleWhileRevalidate',
-              options: {
-                cacheName: 'landing-media-cache',
-                expiration: {
-                  maxEntries: 4,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
-                },
-                cacheableResponse: {
-                  statuses: [200],
-                },
-              },
-            },
+
             {
               urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
               handler: 'CacheFirst',
@@ -198,6 +184,12 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
+            if (
+              id.includes('/src/lib/postOpLibrary/') ||
+              id.includes('/src/lib/dentalPostOpTemplates')
+            ) {
+              return 'dental-postop-templates';
+            }
             if (!id.includes('node_modules')) return undefined;
             if (
               id.includes('/node_modules/react/') ||

@@ -1,34 +1,95 @@
 @import "tailwindcss";
 
 @theme {
+  --font-display: "Manrope", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* DentFlow Obsidian & Champagne Gold Design Tokens */
+  --color-obsidian: #0B0D10;
+  --color-surface: #12161B;
+  --color-card: #171C22;
+  --color-elevated: #1D242C;
+  --color-gold: #D6B46A;
+  --color-gold-light: #E8CC8D;
+  --color-gold-dim: #9E8348;
+  --color-ivory: #F5F5F2;
+  --color-silver: #A6ADB7;
+  --color-clinical: #38A8A0;
+  --color-success: #42B883;
+  --color-warning: #E6AE52;
+  --color-danger: #E36B6B;
+}
+
+/* Reserve unobstructed space for the host platform's bottom-edge "Powered by Netlify" badge */
+:root {
+  color-scheme: dark;
+  --netlify-badge-clearance: 48px;
+  --df-bg: #0B0D10;
+  --df-surface: #12161B;
+  --df-card: #171C22;
+  --df-elevated: #1D242C;
+  --df-border: rgba(255, 255, 255, 0.08);
+  --df-border-strong: rgba(255, 255, 255, 0.14);
+  --df-gold: #D6B46A;
+  --df-gold-light: #E8CC8D;
+  --df-text: #F5F5F2;
+  --df-text-muted: #A6ADB7;
+  --df-teal: #38A8A0;
+  --df-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
+    background-color: var(--df-bg);
+    color: var(--df-text);
     scroll-behavior: smooth;
     overflow-x: clip;
     -webkit-text-size-adjust: 100%;
   }
 
   body {
+    background-color: var(--df-bg);
+    color: var(--df-text);
     overflow-x: clip;
     min-height: 100dvh;
+    letter-spacing: 0.005em;
   }
 
-  h1, h2, h3 {
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
     text-wrap: balance;
+    letter-spacing: -0.02em;
   }
 
   button, a, select, input, textarea {
-    outline-color: #0f766e;
+    outline-color: #D6B46A;
   }
 
   :focus-visible {
-    outline: 2px solid #0f766e;
+    outline: 2px solid #D6B46A;
     outline-offset: 2px;
+  }
+
+  /* Native dark form controls & selects */
+  input, select, textarea {
+    color-scheme: dark;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.85) sepia(0.15) saturate(0.8) hue-rotate(5deg);
+    opacity: 0.78;
+    cursor: pointer;
+  }
+
+  /* Keep white A4 printable previews strictly light-mode for clean paper output */
+  .print-only-sheet,
+  .print-only-sheet input,
+  .print-only-sheet select,
+  .print-only-sheet textarea {
+    color-scheme: light;
   }
 
   /* Prevent iOS Safari automatic page zoom when focusing inputs smaller than 16px */
@@ -38,6 +99,53 @@
     textarea {
       font-size: 16px;
     }
+  }
+}
+
+@layer components {
+  .df-card {
+    background-color: var(--df-card);
+    border: 1px solid var(--df-border);
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+
+  .df-card-elevated {
+    background-color: var(--df-elevated);
+    border: 1px solid var(--df-border-strong);
+    border-radius: 1rem;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  .df-input {
+    width: 100%;
+    border-radius: 0.625rem;
+    border: 1px solid var(--df-border-strong);
+    background-color: #101419;
+    color: var(--df-text);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    transition: border-color 160ms var(--df-ease), box-shadow 160ms var(--df-ease), background-color 160ms var(--df-ease);
+  }
+
+  .df-input::placeholder {
+    color: #6B7482;
+  }
+
+  .df-input:focus {
+    outline: none;
+    border-color: rgba(214, 180, 106, 0.65);
+    box-shadow: 0 0 0 3px rgba(214, 180, 106, 0.14);
+    background-color: #12161B;
+  }
+
+  .df-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #C7CDD6;
+    margin-bottom: 0.375rem;
+    letter-spacing: 0.01em;
   }
 }
 
@@ -54,20 +162,60 @@
   }
 }
 
-.safe-pb {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
 
-.safe-pt {
-  padding-top: env(safe-area-inset-top, 0px);
-}
+  .safe-pb {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
 
-.safe-pl {
-  padding-left: env(safe-area-inset-left, 0px);
-}
+  .safe-pt {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
 
-.safe-pr {
-  padding-right: env(safe-area-inset-right, 0px);
+  .safe-pl {
+    padding-left: env(safe-area-inset-left, 0px);
+  }
+
+  .safe-pr {
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .mobile-dock-bottom {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--netlify-badge-clearance));
+  }
+
+  .toast-safe-bottom {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--netlify-badge-clearance) + 72px);
+  }
+
+  @media (min-width: 1024px) {
+    .toast-safe-bottom {
+      bottom: calc(env(safe-area-inset-bottom, 0px) + var(--netlify-badge-clearance) + 12px);
+    }
+  }
+
+  .main-scroll-safe {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--netlify-badge-clearance) + 84px);
+    scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--netlify-badge-clearance) + 84px);
+  }
+
+  @media (min-width: 1024px) {
+    .main-scroll-safe {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--netlify-badge-clearance) + 32px);
+      scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--netlify-badge-clearance) + 32px);
+    }
+  }
+
+  .footer-badge-safe {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--netlify-badge-clearance) + 12px);
+  }
+
+  .top-safe-offset {
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+  }
 }
 
 .overflow-y-auto,
@@ -85,44 +233,45 @@
   contain-intrinsic-size: auto 120px;
 }
 
-/* Official Google Sign-In Material Button styling (unchanged) */
+/* Refined Obsidian Google Sign-In Material Button */
 .gsi-material-button {
   user-select: none;
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
+  background-color: #F5F5F2;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
   box-sizing: border-box;
-  color: #1e293b;
+  color: #0B0D10;
   cursor: pointer;
-  font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 700;
   height: 48px;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.005em;
   outline: none;
   overflow: hidden;
   padding: 0 20px;
   position: relative;
   text-align: center;
-  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  transition: background-color 180ms var(--df-ease), transform 140ms var(--df-ease), box-shadow 180ms var(--df-ease);
   vertical-align: middle;
   white-space: nowrap;
   width: 100%;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
 }
 
 .gsi-material-button:hover:not(:disabled) {
-  background-color: #f8fafc;
-  border-color: #94a3b8;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  background-color: #FFFFFF;
+  box-shadow: 0 6px 24px rgba(214, 180, 106, 0.16);
 }
 
 .gsi-material-button:active:not(:disabled) {
-  background-color: #f1f5f9;
+  transform: scale(0.99);
+  background-color: #E8E8E3;
 }
 
 .gsi-material-button:disabled {
   cursor: not-allowed;
-  opacity: 0.65;
+  opacity: 0.6;
 }
 
 .gsi-material-button-content-wrapper {
@@ -141,6 +290,7 @@
   min-width: 20px;
 }
 
+/* Subtle dark obsidian scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -151,12 +301,29 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(214, 180, 106, 0.45);
+}
+
+/* Subtle skeleton shimmer */
+@keyframes df-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.df-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 200% 100%;
+  animation: df-shimmer 1.6s ease-in-out infinite;
 }
 
 /* Clean A4 Print Layout for Prescriptions & Invoices across Safari, Chrome, Edge & Mobile */
@@ -164,6 +331,10 @@
   @page {
     size: A4 portrait;
     margin: 12mm;
+  }
+
+  :root {
+    color-scheme: light;
   }
 
   html,
@@ -195,6 +366,8 @@
     padding: 0 !important;
     border: none !important;
     box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
     overflow: visible !important;
     max-height: none !important;
   }

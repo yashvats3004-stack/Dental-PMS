@@ -1,5 +1,5 @@
 import type { jsPDF as JsPDFClass } from 'jspdf';
-import { parsePostOpInstructionString } from './dentalPostOpTemplates';
+import { parsePostOpInstructionString } from './postOpTextUtils';
 import { formatDisplayDate } from './utils';
 import type {
   BillingRecord,

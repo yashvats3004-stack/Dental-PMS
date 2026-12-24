@@ -1,4 +1,4 @@
-import { parsePostOpInstructionString } from './dentalPostOpTemplates';
+import { parsePostOpInstructionString } from './postOpTextUtils';
 import { formatCurrency, formatDisplayDate } from './utils';
 import type { PrescriptionPostOpGroup } from '../types/pms';
 

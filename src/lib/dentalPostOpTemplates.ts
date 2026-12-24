@@ -1,4 +1,8 @@
-import { ALL_TEETH_MAP } from './fdiData';
+import {
+  formatPostOpInstructionString,
+  normalizeToothTokens,
+  parsePostOpInstructionString,
+} from './postOpTextUtils';
 import { EXTRACTIONS_AND_SURGERY_TEMPLATES } from './postOpLibrary/extractionsAndSurgery';
 import { PREVENTIVE_ORTHO_COSMETIC_TEMPLATES } from './postOpLibrary/preventiveOrthoCosmetic';
 import { RESTORATIVE_AND_PROSTHO_TEMPLATES } from './postOpLibrary/restorativeAndProsthodontics';
@@ -50,29 +54,7 @@ export const POST_OP_LIBRARY_GROUPS: PostOpLibraryGroup[] = [
   'General',
 ];
 
-export function formatPostOpInstructionString(heading: string | undefined, text: string): string {
-  const cleanText = text.trim();
-  const cleanHeading = (heading || '').trim().replace(/:+$/, '');
-  if (!cleanText) return '';
-  if (!cleanHeading) return cleanText;
-  return `${cleanHeading}: ${cleanText}`;
-}
-
-export function parsePostOpInstructionString(raw: string): { heading: string; text: string } {
-  const trimmed = (raw || '').trim();
-  if (!trimmed) return { heading: '', text: '' };
-  // Split only when prefix looks like a short descriptive heading (<= 75 chars before colon)
-  const colonIdx = trimmed.indexOf(': ');
-  if (colonIdx > 0 && colonIdx <= 75) {
-    const candidate = trimmed.slice(0, colonIdx).trim();
-    const rest = trimmed.slice(colonIdx + 2).trim();
-    // Avoid splitting normal sentences that happen to contain a colon mid-clause
-    if (rest && !candidate.includes('.')) {
-      return { heading: candidate, text: rest };
-    }
-  }
-  return { heading: '', text: trimmed };
-}
+export { formatPostOpInstructionString, parsePostOpInstructionString, normalizeToothTokens };
 
 export function buildInstructionStringsFromItems(items: PrescriptionPostOpItem[]): string[] {
   return items
@@ -201,24 +183,7 @@ export function buildMergedTreatmentOptions(catalog: TreatmentCatalogItem[]): Tr
   return options;
 }
 
-export function normalizeToothTokens(input: string): string[] {
-  const rawTokens = input
-    .split(/[\s,;]+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
 
-  const unique: string[] = [];
-  const seen = new Set<string>();
-  for (const tok of rawTokens) {
-    const cleaned = tok.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-    if (!cleaned || seen.has(cleaned)) continue;
-    if (ALL_TEETH_MAP[cleaned] || /^\d{2}$/.test(cleaned)) {
-      seen.add(cleaned);
-      unique.push(cleaned);
-    }
-  }
-  return unique;
-}
 
 export function generateTreatmentDescription(treatmentName: string, toothNumbers: string[]): string {
   const cleanName = treatmentName.trim();

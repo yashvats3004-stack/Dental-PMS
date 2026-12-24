@@ -35,6 +35,7 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
   const reqIdRef = useRef<string>(generateRequestId());
 
   const currency = dataset.settings.currencySymbol || '₹';
@@ -69,6 +70,7 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || submittingRef.current) return;
     setError(null);
     const numAmt = Number(amount);
     if (!Number.isFinite(numAmt) || numAmt <= 0) {
@@ -85,6 +87,7 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
       createdAt: new Date().toISOString(),
     };
 
+    submittingRef.current = true;
     setSaving(true);
     try {
       await onCreateExpense(record, reqIdRef.current);
@@ -95,6 +98,7 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
     } catch (err: any) {
       setError(err?.message || 'Could not save expense to Google Sheets.');
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };
@@ -103,21 +107,21 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
     <div className="space-y-5">
       {/* Daily & Monthly Expense Totals */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Today’s Expenses</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono text-slate-900 tabular-nums">
+        <div className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5">
+          <p className="text-xs font-medium text-[#8E96A4]">Today’s Expenses</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono text-[#F5F5F2] tabular-nums">
             {formatCurrency(summary.dailyTotal, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">This Month’s Expenses</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono text-rose-700 tabular-nums">
+        <div className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5">
+          <p className="text-xs font-medium text-[#8E96A4]">This Month’s Expenses</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono text-[#E36B6B] tabular-nums">
             {formatCurrency(summary.monthlyTotal, currency)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Total Recorded Expenses</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono text-slate-900 tabular-nums">
+        <div className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5">
+          <p className="text-xs font-medium text-[#8E96A4]">Total Recorded Expenses</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono text-[#F5F5F2] tabular-nums">
             {formatCurrency(summary.allTimeTotal, currency)}
           </p>
         </div>
@@ -125,7 +129,7 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
 
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#1D242C] p-1">
           {(['All', ...EXPENSE_CATEGORIES] as const).map((cat) => (
             <button
               key={cat}
@@ -133,8 +137,8 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
               onClick={() => setCategoryFilter(cat)}
               className={`min-h-[36px] rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 categoryFilter === cat
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#171C22] text-[#F5F5F2] shadow-xs'
+                  : 'text-[#A6ADB7] hover:text-[#F5F5F2]'
               }`}
             >
               {cat}
@@ -148,7 +152,7 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
             setError(null);
             setShowAdd((v) => !v);
           }}
-          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-[#D6B46A] px-4 py-2 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A] whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
           <span>{showAdd ? 'Close Form' : 'Add Expense'}</span>
@@ -159,19 +163,19 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
       {showAdd && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+          className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
             <div className="flex items-center gap-2">
-              <Receipt className="h-4 w-4 text-teal-600" />
-              <h2 className="text-sm font-bold text-slate-900">Record Clinic Expense</h2>
+              <Receipt className="h-4 w-4 text-[#D6B46A]" />
+              <h2 className="text-sm font-bold text-[#F5F5F2]">Record Clinic Expense</h2>
             </div>
             <div className="flex items-center gap-2">
               <VoiceLanguageToggle />
               <button
                 type="button"
                 onClick={() => setShowAdd(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-[#778190] hover:bg-[#1D242C]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -179,33 +183,33 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
           </div>
 
           {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+            <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3 py-2 text-xs text-[#F3A5A5]">
               {error}
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Expense Date <span className="text-rose-600">*</span>
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                Expense Date <span className="text-[#E36B6B]">*</span>
               </label>
               <input
                 type="date"
                 required
                 value={expenseDate}
                 onChange={(e) => setExpenseDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-white/14 px-3 py-2 text-sm font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Category <span className="text-rose-600">*</span>
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                Category <span className="text-[#E36B6B]">*</span>
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm"
               >
                 {EXPENSE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -216,8 +220,8 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Amount ({currency}) <span className="text-rose-600">*</span>
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                Amount ({currency}) <span className="text-[#E36B6B]">*</span>
               </label>
               <input
                 type="number"
@@ -227,12 +231,12 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="1500"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-white/14 px-3 py-2 text-sm font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">Notes</label>
               <VoiceInputField
                 value={notes}
                 onChangeValue={setNotes}
@@ -245,7 +249,7 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Dental lab bill, composite refill..."
-                    className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                    className="w-full rounded-lg border border-white/14 pl-3 pr-9 py-2 text-sm"
                   />
                 )}
               </VoiceInputField>
@@ -256,14 +260,14 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
             <button
               type="button"
               onClick={() => setShowAdd(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700"
+              className="rounded-lg border border-white/[0.08] px-4 py-2 text-xs font-medium text-[#C7CDD6]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+              className="rounded-lg bg-[#D6B46A] px-5 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A] disabled:opacity-60"
             >
               {saving ? 'Saving...' : 'Save Expense'}
             </button>
@@ -272,12 +276,12 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
       )}
 
       {/* Expense Ledger */}
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <div className="rounded-xl border border-white/[0.08] bg-[#171C22] overflow-hidden">
         {filtered.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <Receipt className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="mt-2 text-sm font-semibold text-slate-800">No expenses recorded</p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-2 text-sm font-semibold text-[#E4E7EC]">No expenses recorded</p>
+            <p className="mt-1 text-xs text-[#8E96A4]">
               Track lab payments, staff salaries, rent, and dental materials for accurate net
               collection reporting.
             </p>
@@ -285,21 +289,21 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
         ) : (
           <>
             {/* Mobile Expense Cards (< md) */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden divide-y divide-white/[0.06]">
               {visibleExpenses.map((exp) => (
                 <div key={exp.id} className="cv-auto p-4 space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 truncate">{exp.category}</p>
-                      <p className="text-xs font-mono text-slate-500">
+                      <p className="text-sm font-bold text-[#F5F5F2] truncate">{exp.category}</p>
+                      <p className="text-xs font-mono text-[#8E96A4]">
                         {formatDisplayDate(exp.expenseDate)} · {exp.id}
                       </p>
                     </div>
-                    <span className="font-mono text-sm font-bold text-rose-700 tabular-nums shrink-0">
+                    <span className="font-mono text-sm font-bold text-[#E36B6B] tabular-nums shrink-0">
                       {formatCurrency(exp.amount, currency)}
                     </span>
                   </div>
-                  {exp.notes && <p className="text-xs text-slate-600">{exp.notes}</p>}
+                  {exp.notes && <p className="text-xs text-[#A6ADB7]">{exp.notes}</p>}
                 </div>
               ))}
             </div>
@@ -307,7 +311,7 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
             {/* Desktop Table (md+) */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                <thead className="border-b border-white/[0.08] bg-[#12161B] text-xs font-semibold text-[#A6ADB7]">
                   <tr>
                     <th className="px-4 py-3">Date</th>
                     <th className="px-4 py-3">Expense ID</th>
@@ -316,20 +320,20 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
                     <th className="px-4 py-3 text-right">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-white/[0.06]">
                   {visibleExpenses.map((exp) => (
-                    <tr key={exp.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">
+                    <tr key={exp.id} className="hover:bg-[#12161B]">
+                      <td className="px-4 py-3 font-mono text-xs text-[#A6ADB7] whitespace-nowrap">
                         {formatDisplayDate(exp.expenseDate)}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">
+                      <td className="px-4 py-3 font-mono text-xs text-[#8E96A4] whitespace-nowrap">
                         {exp.id}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
+                      <td className="px-4 py-3 font-semibold text-[#F5F5F2] whitespace-nowrap">
                         {exp.category}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">{exp.notes || '—'}</td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-rose-700 tabular-nums whitespace-nowrap">
+                      <td className="px-4 py-3 text-xs text-[#A6ADB7]">{exp.notes || '—'}</td>
+                      <td className="px-4 py-3 text-right font-mono font-semibold text-[#E36B6B] tabular-nums whitespace-nowrap">
                         {formatCurrency(exp.amount, currency)}
                       </td>
                     </tr>
@@ -339,7 +343,7 @@ export function ExpensesView({ dataset, onCreateExpense }: ExpensesViewProps) {
             </div>
           </>
         )}
-        <div className="p-3 border-t border-slate-100">
+        <div className="p-3 border-t border-white/[0.06]">
           <LoadMoreBar
             shownCount={visibleExpenses.length}
             totalCount={filtered.length}

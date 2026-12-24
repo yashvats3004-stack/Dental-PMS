@@ -49,6 +49,7 @@ export function DentalChartView({
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [visibleHistoryCount, setVisibleHistoryCount] = useState(30);
+  const submittingRef = useRef(false);
   const reqIdRef = useRef<string>(generateRequestId());
 
   const handleSelectTooth = useCallback((fdi: string) => {
@@ -122,6 +123,7 @@ export function DentalChartView({
 
   const handleRecordEntry = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || submittingRef.current) return;
     setFormError(null);
     if (!selectedPatient) {
       setFormError('Please select a patient before charting.');
@@ -141,6 +143,7 @@ export function DentalChartView({
       recordedBy: dataset.settings.ownerName || dataset.settings.ownerEmail,
     };
 
+    submittingRef.current = true;
     setSaving(true);
     try {
       await onAddChartEntry(record, reqIdRef.current);
@@ -151,6 +154,7 @@ export function DentalChartView({
     } catch (err: any) {
       setFormError(err?.message || 'Failed to save dental chart entry to Google Sheets.');
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };
@@ -162,13 +166,13 @@ export function DentalChartView({
     compact = false
   ) => (
     <div className="space-y-1">
-      <div className="flex items-center justify-between px-1 text-[11px] font-medium text-slate-500">
+      <div className="flex items-center justify-between px-1 text-[11px] font-medium text-[#8E96A4]">
         <span>Right · {rowLabel}</span>
         <span>Left · {rowLabel}</span>
       </div>
       <div className="flex items-center justify-center overflow-x-auto pb-1">
         <div className="inline-flex items-center gap-0.5">
-          <div className="flex items-center gap-0.5 pr-2 border-r-2 border-dashed border-teal-300/80">
+          <div className="flex items-center gap-0.5 pr-2 border-r-2 border-dashed border-[#D6B46A]/30/80">
             {rightTeeth.map((tooth) => (
               <ToothSvg
                 key={tooth.fdi}
@@ -201,17 +205,17 @@ export function DentalChartView({
 
   if (dataset.patients.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+      <div className="rounded-xl border border-white/[0.08] bg-[#171C22] p-10 text-center">
         <User className="mx-auto h-9 w-9 text-slate-300" />
-        <h2 className="mt-3 text-base font-bold text-slate-900">No patients registered yet</h2>
-        <p className="mt-1 text-sm text-slate-500 max-w-md mx-auto">
+        <h2 className="mt-3 text-base font-bold text-[#F5F5F2]">No patients registered yet</h2>
+        <p className="mt-1 text-sm text-[#8E96A4] max-w-md mx-auto">
           Add a patient or book an appointment first to maintain their interactive FDI permanent,
           primary, and mixed dentition chart.
         </p>
         <button
           type="button"
           onClick={onNavigatePatients}
-          className="mt-5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+          className="mt-5 rounded-lg bg-[#D6B46A] px-4 py-2 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
         >
           Go to Patients
         </button>
@@ -222,15 +226,15 @@ export function DentalChartView({
   return (
     <div className="space-y-5">
       {/* Top Bar: Patient Selector + Dentition Mode Switch */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="rounded-xl border border-white/[0.08] bg-[#171C22] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex-1 min-w-0 w-full max-w-lg">
-          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+          <label className="block text-xs font-semibold text-[#A6ADB7] mb-1.5">
             Active Patient Chart
           </label>
           <select
             value={selectedPatientId}
             onChange={(e) => setSelectedPatientId(e.target.value)}
-            className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-900"
+            className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2 text-sm font-medium text-[#F5F5F2]"
           >
             {dataset.patients.map((p) => (
               <option key={p.id} value={p.id}>
@@ -243,8 +247,8 @@ export function DentalChartView({
         </div>
 
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-slate-600 mb-1.5">Dentition View (FDI)</p>
-          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1">
+          <p className="text-xs font-semibold text-[#A6ADB7] mb-1.5">Dentition View (FDI)</p>
+          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#1D242C] p-1">
             {(
               [
                 ['adult', 'Adult Permanent (11–48)'],
@@ -258,8 +262,8 @@ export function DentalChartView({
                 onClick={() => handleModeSwitch(val)}
                 className={`min-h-[36px] rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   dentitionMode === val
-                    ? 'bg-white text-teal-800 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#171C22] text-[#E8CC8D] shadow-xs'
+                    : 'text-[#A6ADB7] hover:text-[#F5F5F2]'
                 }`}
               >
                 {label}
@@ -272,17 +276,17 @@ export function DentalChartView({
       {/* Main Split: Interactive Odontogram + Tooth Inspector & Append-Only Clinical Logger */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Odontogram Canvas */}
-        <section className="xl:col-span-8 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <section className="xl:col-span-8 rounded-xl border border-white/[0.08] bg-[#171C22] p-4 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-[#F5F5F2]">
                 Interactive Anatomical Odontogram
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#8E96A4]">
                 Click any tooth to inspect its complete clinical history or append a new diagnosis.
               </p>
             </div>
-            <p className="text-xs font-mono text-slate-500 tabular-nums">
+            <p className="text-xs font-mono text-[#8E96A4] tabular-nums">
               {toothStatusMap.latest.size} teeth charted · {patientEntries.length} total entries
             </p>
           </div>
@@ -308,11 +312,11 @@ export function DentalChartView({
 
             {/* Occlusal Midline Divider */}
             <div className="flex items-center gap-3 py-1">
-              <span className="text-[11px] font-mono text-slate-400">R</span>
-              <div className="flex-1 border-t border-slate-200" />
-              <span className="text-[11px] font-medium text-slate-400">Occlusal Plane</span>
-              <div className="flex-1 border-t border-slate-200" />
-              <span className="text-[11px] font-mono text-slate-400">L</span>
+              <span className="text-[11px] font-mono text-[#778190]">R</span>
+              <div className="flex-1 border-t border-white/[0.08]" />
+              <span className="text-[11px] font-medium text-[#778190]">Occlusal Plane</span>
+              <div className="flex-1 border-t border-white/[0.08]" />
+              <span className="text-[11px] font-mono text-[#778190]">L</span>
             </div>
 
             {/* Lower Primary Arch */}
@@ -335,9 +339,9 @@ export function DentalChartView({
           </div>
 
           {/* Clinical Legend */}
-          <div className="border-t border-slate-100 pt-4">
-            <p className="text-xs font-semibold text-slate-600 mb-2">Clinical Legend</p>
-            <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-700">
+          <div className="border-t border-white/[0.06] pt-4">
+            <p className="text-xs font-semibold text-[#A6ADB7] mb-2">Clinical Legend</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-[#C7CDD6]">
               {(Object.keys(TOOTH_CONDITIONS) as ToothCondition[]).map((key) => {
                 const c = TOOTH_CONDITIONS[key];
                 return (
@@ -347,7 +351,7 @@ export function DentalChartView({
                       style={{ backgroundColor: c.dotColor }}
                       aria-hidden="true"
                     />
-                    <span className="font-mono text-[11px] text-slate-500">{c.shortCode}</span>
+                    <span className="font-mono text-[11px] text-[#8E96A4]">{c.shortCode}</span>
                     <span>{c.label}</span>
                   </span>
                 );
@@ -360,19 +364,19 @@ export function DentalChartView({
         <aside className="xl:col-span-4 space-y-5">
           <form
             onSubmit={handleRecordEntry}
-            className="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+            className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 space-y-4"
           >
-            <div className="border-b border-slate-100 pb-3">
+            <div className="border-b border-white/[0.06] pb-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-lg font-bold text-teal-800">
+                <span className="font-mono text-lg font-bold text-[#E8CC8D]">
                   FDI #{selectedToothMeta.fdi}
                 </span>
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-xs font-medium text-[#8E96A4]">
                   {selectedToothMeta.dentition} · Quadrant {selectedToothMeta.quadrant}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 mt-0.5">
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold text-[#F5F5F2]">
                   {selectedToothMeta.name}
                 </p>
                 <VoiceLanguageToggle />
@@ -380,13 +384,13 @@ export function DentalChartView({
             </div>
 
             {formError && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3 py-2 text-xs text-[#F3A5A5]">
                 {formError}
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                 Clinical Condition
               </label>
               <div className="grid grid-cols-2 gap-1.5">
@@ -400,8 +404,8 @@ export function DentalChartView({
                       onClick={() => setCondition(cond)}
                       className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                         active
-                          ? 'border-teal-600 bg-teal-50 text-teal-900 font-semibold'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          ? 'border-[#D6B46A]/65 bg-[#D6B46A]/10 text-[#E8CC8D] font-semibold'
+                          : 'border-white/[0.08] bg-[#171C22] text-[#C7CDD6] hover:bg-[#12161B]'
                       }`}
                     >
                       <span
@@ -416,7 +420,7 @@ export function DentalChartView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                 Tooth Surfaces (Optional)
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -430,8 +434,8 @@ export function DentalChartView({
                       title={s.label}
                       className={`rounded-md border px-2.5 py-1.5 font-mono text-xs font-semibold transition-colors ${
                         active
-                          ? 'border-teal-600 bg-teal-600 text-white'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          ? 'border-[#D6B46A]/65 bg-[#D6B46A] text-[#0B0D10]'
+                          : 'border-white/[0.08] bg-[#171C22] text-[#C7CDD6] hover:bg-[#12161B]'
                       }`}
                     >
                       {s.code}
@@ -442,7 +446,7 @@ export function DentalChartView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                 Tooth-Specific Diagnosis
               </label>
               <VoiceInputField
@@ -457,14 +461,14 @@ export function DentalChartView({
                     value={diagnosis}
                     onChange={(e) => setDiagnosis(e.target.value)}
                     placeholder="e.g., Deep mesio-occlusal caries approaching pulp"
-                    className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                    className="w-full rounded-lg border border-white/14 pl-3 pr-9 py-2 text-sm"
                   />
                 )}
               </VoiceInputField>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                 Clinical Notes
               </label>
               <VoiceInputField
@@ -480,7 +484,7 @@ export function DentalChartView({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Cold test response, periapical radiograph findings, plan..."
-                    className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                    className="w-full rounded-lg border border-white/14 pl-3 pr-9 py-2 text-sm"
                   />
                 )}
               </VoiceInputField>
@@ -489,7 +493,7 @@ export function DentalChartView({
             <button
               type="submit"
               disabled={saving}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition-colors disabled:opacity-60"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#D6B46A] px-4 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A] transition-colors disabled:opacity-60"
             >
               <FilePlus2 className="h-4 w-4" />
               <span>
@@ -498,26 +502,26 @@ export function DentalChartView({
                   : `Add Entry for Tooth #${selectedToothMeta.fdi}`}
               </span>
             </button>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-[#8E96A4]">
               Entries are append-only: previous clinical findings for tooth #{selectedToothMeta.fdi}{' '}
               are always preserved.
             </p>
           </form>
 
           {/* Selected Tooth Append-Only History */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+          <div className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                <History className="h-4 w-4 text-teal-600" />
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#F5F5F2]">
+                <History className="h-4 w-4 text-[#D6B46A]" />
                 <span>Tooth #{selectedToothMeta.fdi} History</span>
               </div>
-              <span className="font-mono text-xs text-slate-500 tabular-nums">
+              <span className="font-mono text-xs text-[#8E96A4] tabular-nums">
                 {selectedToothHistory.length} records
               </span>
             </div>
 
             {selectedToothHistory.length === 0 ? (
-              <p className="text-xs text-slate-500 py-2">
+              <p className="text-xs text-[#8E96A4] py-2">
                 No clinical history recorded yet for tooth #{selectedToothMeta.fdi}.
               </p>
             ) : (
@@ -527,22 +531,22 @@ export function DentalChartView({
                   return (
                     <div
                       key={entry.id}
-                      className="rounded-lg border border-slate-100 bg-slate-50/70 p-3 text-xs space-y-1"
+                      className="rounded-lg border border-white/[0.06] bg-[#12161B] p-3 text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className={`font-semibold ${meta.textColor}`}>
                           {meta.label}
                           {entry.surface ? ` (${entry.surface})` : ''}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-500">
+                        <span className="font-mono text-[11px] text-[#8E96A4]">
                           {formatDisplayDate(entry.recordedAt)}
                         </span>
                       </div>
                       {entry.diagnosis && (
-                        <p className="font-medium text-slate-800">{entry.diagnosis}</p>
+                        <p className="font-medium text-[#E4E7EC]">{entry.diagnosis}</p>
                       )}
-                      {entry.notes && <p className="text-slate-600">{entry.notes}</p>}
-                      <p className="text-[11px] text-slate-400">By {entry.recordedBy}</p>
+                      {entry.notes && <p className="text-[#A6ADB7]">{entry.notes}</p>}
+                      <p className="text-[11px] text-[#778190]">By {entry.recordedBy}</p>
                     </div>
                   );
                 })}
@@ -553,27 +557,27 @@ export function DentalChartView({
       </div>
 
       {/* Patient-Wide Complete Dental Chart Log */}
-      <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+      <section className="rounded-xl border border-white/[0.08] bg-[#171C22] overflow-hidden">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-teal-600" />
-            <h3 className="text-sm font-bold text-slate-900">
+            <Clock className="h-4 w-4 text-[#D6B46A]" />
+            <h3 className="text-sm font-bold text-[#F5F5F2]">
               Complete Dental Chart History — {selectedPatient?.name || selectedPatient?.id}
             </h3>
           </div>
-          <span className="text-xs text-slate-500 font-mono tabular-nums">
+          <span className="text-xs text-[#8E96A4] font-mono tabular-nums">
             {patientEntries.length} total entries
           </span>
         </div>
 
         {patientEntries.length === 0 ? (
-          <p className="px-5 py-8 text-center text-xs text-slate-500">
+          <p className="px-5 py-8 text-center text-xs text-[#8E96A4]">
             Select any tooth above to log the first clinical finding for this patient.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50/70 font-semibold text-slate-600">
+              <thead className="border-b border-white/[0.08] bg-[#12161B] font-semibold text-[#A6ADB7]">
                 <tr>
                   <th className="px-4 py-2.5">Date</th>
                   <th className="px-4 py-2.5">FDI Tooth</th>
@@ -582,7 +586,7 @@ export function DentalChartView({
                   <th className="px-4 py-2.5">Diagnosis & Notes</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-white/[0.06]">
                 {visibleEntries.map((entry) => {
                   const meta = ALL_TEETH_MAP[entry.toothNumber];
                   const condStyle = TOOTH_CONDITIONS[entry.condition] || TOOTH_CONDITIONS.Other;
@@ -590,24 +594,24 @@ export function DentalChartView({
                     <tr
                       key={entry.id}
                       onClick={() => setSelectedFdi(entry.toothNumber)}
-                      className="cursor-pointer hover:bg-slate-50"
+                      className="cursor-pointer hover:bg-[#12161B]"
                     >
-                      <td className="px-4 py-2.5 font-mono text-slate-600 whitespace-nowrap">
+                      <td className="px-4 py-2.5 font-mono text-[#A6ADB7] whitespace-nowrap">
                         {formatDisplayDate(entry.recordedAt)}
                       </td>
                       <td className="px-4 py-2.5 whitespace-nowrap">
-                        <span className="font-mono font-bold text-slate-900">
+                        <span className="font-mono font-bold text-[#F5F5F2]">
                           #{entry.toothNumber}
                         </span>{' '}
-                        <span className="text-slate-500">{meta?.name || entry.dentition}</span>
+                        <span className="text-[#8E96A4]">{meta?.name || entry.dentition}</span>
                       </td>
                       <td className={`px-4 py-2.5 font-semibold whitespace-nowrap ${condStyle.textColor}`}>
                         {condStyle.label}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-slate-700">
+                      <td className="px-4 py-2.5 font-mono text-[#C7CDD6]">
                         {entry.surface || '—'}
                       </td>
-                      <td className="px-4 py-2.5 text-slate-700">
+                      <td className="px-4 py-2.5 text-[#C7CDD6]">
                         {entry.diagnosis}
                         {entry.diagnosis && entry.notes ? ' — ' : ''}
                         {entry.notes}
@@ -619,7 +623,7 @@ export function DentalChartView({
             </table>
           </div>
         )}
-        <div className="p-3 border-t border-slate-100">
+        <div className="p-3 border-t border-white/[0.06]">
           <LoadMoreBar
             shownCount={visibleEntries.length}
             totalCount={patientEntries.length}

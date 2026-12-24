@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RefreshCw, Sparkles, X } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 export function PWAUpdateBanner() {
@@ -19,7 +19,6 @@ export function PWAUpdateBanner() {
         });
       };
 
-      // Check every 30 minutes and whenever app returns to foreground
       const intervalId = window.setInterval(checkForUpdate, 30 * 60 * 1000);
       const onVisibilityChange = () => {
         if (document.visibilityState === 'visible') {
@@ -28,7 +27,6 @@ export function PWAUpdateBanner() {
       };
       document.addEventListener('visibilitychange', onVisibilityChange);
 
-      // Keep cleanup harmlessly scoped to window lifetime
       window.addEventListener(
         'beforeunload',
         () => {
@@ -57,28 +55,28 @@ export function PWAUpdateBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="no-print fixed top-3 left-3 right-3 sm:left-auto sm:right-5 sm:max-w-md z-[80] rounded-2xl border border-teal-200 bg-white p-4 shadow-xl ring-1 ring-slate-900/5"
+      className="no-print fixed top-safe-offset left-3 right-3 sm:left-auto sm:right-5 sm:max-w-md z-[80] rounded-2xl border border-[#D6B46A]/35 bg-[#171C22] p-4 shadow-[0_14px_36px_rgba(0,0,0,0.6)]"
     >
       <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-          <Sparkles className="h-4 w-4" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D6B46A]/15 text-[#D6B46A]">
+          <RefreshCw className="h-4 w-4" />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-xs font-bold text-slate-900">
-                New DentFlow PMS update ready
+              <p className="text-xs font-bold text-[#F5F5F2]">
+                New DentFlow update ready
               </p>
-              <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                Reload safely when finished with your current entry. Your Google Drive data and sign-in
-                stay intact.
+              <p className="text-[11px] text-[#A6ADB7] mt-0.5 leading-relaxed">
+                Reload safely when finished with your current entry. Your Google Drive data and
+                sign-in stay intact.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setNeedRefresh(false)}
               aria-label="Dismiss update notification"
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 shrink-0"
+              className="rounded-lg p-1 text-[#A6ADB7] hover:bg-white/[0.06] hover:text-[#F5F5F2] shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -88,7 +86,7 @@ export function PWAUpdateBanner() {
               type="button"
               disabled={updating}
               onClick={handleSafeUpdate}
-              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-[#D6B46A] px-3 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${updating ? 'animate-spin' : ''}`} />
               <span>{updating ? 'Updating...' : 'Reload & Update'}</span>
@@ -97,7 +95,7 @@ export function PWAUpdateBanner() {
               type="button"
               disabled={updating}
               onClick={() => setNeedRefresh(false)}
-              className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="min-h-[36px] rounded-lg border border-white/12 bg-[#1D242C] px-3 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#252E38]"
             >
               Later
             </button>

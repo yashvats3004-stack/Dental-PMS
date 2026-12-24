@@ -13,7 +13,7 @@ import {
   UPPER_PRIMARY_RIGHT,
   type ToothMeta,
 } from '../lib/fdiData';
-import { normalizeToothTokens } from '../lib/dentalPostOpTemplates';
+import { normalizeToothTokens } from '../lib/postOpTextUtils';
 
 interface FdiToothSelectorProps {
   selectedTeeth: string[];
@@ -92,8 +92,8 @@ export function FdiToothSelector({
     rightLabel: string
   ) => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-      <div className="rounded-lg border border-slate-200 bg-white p-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5 text-right">
+      <div className="rounded-lg border border-white/[0.08] bg-[#171C22] p-2">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8E96A4] mb-1.5 text-right">
           {leftLabel}
         </p>
         <div className="flex flex-wrap justify-end gap-1">
@@ -107,8 +107,8 @@ export function FdiToothSelector({
                 onClick={() => toggleTooth(tooth.fdi)}
                 className={`min-w-[32px] h-8 rounded-md border px-1.5 text-xs font-mono font-bold transition-colors ${
                   active
-                    ? 'border-teal-600 bg-teal-600 text-white shadow-xs'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-teal-300 hover:bg-teal-50'
+                    ? 'border-[#D6B46A]/65 bg-[#D6B46A] text-[#0B0D10] shadow-xs'
+                    : 'border-white/[0.08] bg-[#12161B] text-[#C7CDD6] hover:border-[#D6B46A]/45 hover:bg-[#D6B46A]/10'
                 }`}
               >
                 {tooth.fdi}
@@ -118,8 +118,8 @@ export function FdiToothSelector({
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+      <div className="rounded-lg border border-white/[0.08] bg-[#171C22] p-2">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8E96A4] mb-1.5">
           {rightLabel}
         </p>
         <div className="flex flex-wrap gap-1">
@@ -133,8 +133,8 @@ export function FdiToothSelector({
                 onClick={() => toggleTooth(tooth.fdi)}
                 className={`min-w-[32px] h-8 rounded-md border px-1.5 text-xs font-mono font-bold transition-colors ${
                   active
-                    ? 'border-teal-600 bg-teal-600 text-white shadow-xs'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-teal-300 hover:bg-teal-50'
+                    ? 'border-[#D6B46A]/65 bg-[#D6B46A] text-[#0B0D10] shadow-xs'
+                    : 'border-white/[0.08] bg-[#12161B] text-[#C7CDD6] hover:border-[#D6B46A]/45 hover:bg-[#D6B46A]/10'
                 }`}
               >
                 {tooth.fdi}
@@ -147,9 +147,9 @@ export function FdiToothSelector({
   );
 
   const chartPanel = (
-    <div className="rounded-xl border border-teal-200 bg-slate-50 p-3 space-y-2.5">
+    <div className="rounded-xl border border-[#D6B46A]/30 bg-[#12161B] p-3 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap rounded-lg border border-slate-200 bg-white p-0.5 max-w-full">
+        <div className="flex flex-wrap rounded-lg border border-white/[0.08] bg-[#171C22] p-0.5 max-w-full">
           {(['Permanent', 'Primary', 'Both'] as const).map((tab) => (
             <button
               key={tab}
@@ -157,8 +157,8 @@ export function FdiToothSelector({
               onClick={() => setDentitionTab(tab)}
               className={`min-h-[34px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 dentitionTab === tab
-                  ? 'bg-teal-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
+                  ? 'bg-[#D6B46A] text-[#0B0D10]'
+                  : 'text-[#A6ADB7] hover:bg-[#1D242C]'
               }`}
             >
               {tab === 'Permanent'
@@ -169,7 +169,7 @@ export function FdiToothSelector({
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-[#8E96A4]">
           Tap one or multiple teeth to assign FDI numbers.
         </p>
       </div>
@@ -192,8 +192,8 @@ export function FdiToothSelector({
       )}
 
       {(dentitionTab === 'Primary' || dentitionTab === 'Both') && (
-        <div className="space-y-2 pt-1 border-t border-slate-200/80">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+        <div className="space-y-2 pt-1 border-t border-white/[0.08]">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-[#8E96A4]">
             Primary Dentition (51–85)
           </p>
           {renderArchRow(
@@ -211,38 +211,38 @@ export function FdiToothSelector({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/90">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span className="text-[11px] font-medium text-slate-500">Selected:</span>
+          <span className="text-[11px] font-medium text-[#8E96A4]">Selected:</span>
           {draftTeeth.length > 0 ? (
             <>
-              <span className="font-mono text-xs font-bold text-teal-900">
+              <span className="font-mono text-xs font-bold text-[#E8CC8D]">
                 {draftTeeth.join(', ')}
               </span>
               <button
                 type="button"
                 onClick={() => setDraftTeeth([])}
-                className="text-[11px] font-medium text-slate-500 hover:text-rose-700 underline ml-1"
+                className="text-[11px] font-medium text-[#8E96A4] hover:text-[#E36B6B] underline ml-1"
               >
                 Clear
               </button>
             </>
           ) : (
-            <span className="text-[11px] text-slate-400">None</span>
+            <span className="text-[11px] text-[#778190]">None</span>
           )}
         </div>
         <div className="flex items-center gap-2 ml-auto">
           <button
             type="button"
             onClick={handleCancel}
-            className="inline-flex items-center justify-center min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            className="inline-flex items-center justify-center min-h-[34px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-1 text-xs font-semibold text-[#C7CDD6] hover:bg-[#1D242C]"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleConfirm}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[34px] rounded-lg bg-teal-600 px-4 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[34px] rounded-lg bg-[#D6B46A] px-4 py-1 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
           >
             <Check className="h-3.5 w-3.5" />
             <span>OK</span>
@@ -265,29 +265,29 @@ export function FdiToothSelector({
           }
           className={`w-full ${
             compact ? 'min-h-[38px]' : 'min-h-[40px]'
-          } flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-1.5 text-left transition-colors ${
+          } flex items-center justify-between gap-2 rounded-lg border bg-[#171C22] px-3 py-1.5 text-left transition-colors ${
             open
-              ? 'border-teal-500 ring-2 ring-teal-500/20'
-              : 'border-slate-300 hover:border-teal-400'
+              ? 'border-[#D6B46A]/65 ring-2 ring-[#D6B46A]/35'
+              : 'border-white/14 hover:border-[#D6B46A]/45'
           }`}
         >
           <span
             className={`min-w-0 truncate text-sm font-mono ${
               selectedTeeth.length > 0
-                ? 'font-semibold text-teal-900'
-                : 'font-sans text-slate-400'
+                ? 'font-semibold text-[#E8CC8D]'
+                : 'font-sans text-[#778190]'
             }`}
           >
             {selectedTeeth.length > 0 ? selectedTeeth.join(', ') : placeholder}
           </span>
-          <Grid className="h-4 w-4 shrink-0 text-teal-700" />
+          <Grid className="h-4 w-4 shrink-0 text-[#D6B46A]" />
         </button>
 
         {open &&
           typeof document !== 'undefined' &&
           createPortal(
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
               role="dialog"
               aria-modal="true"
               aria-label="FDI Tooth Selector"
@@ -295,11 +295,11 @@ export function FdiToothSelector({
                 if (e.target === e.currentTarget) handleCancel();
               }}
             >
-              <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border border-teal-200 bg-white shadow-2xl p-3.5 sm:p-4 space-y-3">
+              <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[#D6B46A]/30 bg-[#171C22] shadow-2xl p-3.5 sm:p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Grid className="h-4 w-4 text-teal-700" />
-                    <span className="text-sm font-bold text-slate-900">
+                    <Grid className="h-4 w-4 text-[#D6B46A]" />
+                    <span className="text-sm font-bold text-[#F5F5F2]">
                       FDI Visual Tooth Selector
                     </span>
                   </div>
@@ -307,7 +307,7 @@ export function FdiToothSelector({
                     type="button"
                     onClick={handleCancel}
                     aria-label="Close FDI selector"
-                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                    className="rounded-lg p-1.5 text-[#8E96A4] hover:bg-[#1D242C] hover:text-[#E4E7EC]"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -342,14 +342,14 @@ export function FdiToothSelector({
           placeholder="Tooth # (e.g. 36 or 16, 26)"
           className={`min-w-0 w-full sm:w-auto sm:flex-1 sm:min-w-[140px] ${
             compact ? 'min-h-[38px]' : 'min-h-[40px]'
-          } rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-mono`}
+          } rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-sm font-mono`}
         />
         <button
           type="button"
           onClick={() => (open ? handleCancel() : openSelector())}
           className={`inline-flex items-center gap-1.5 ${
             compact ? 'min-h-[38px]' : 'min-h-[40px]'
-          } rounded-lg border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 hover:bg-teal-100 whitespace-nowrap`}
+          } rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3 py-1.5 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16 whitespace-nowrap`}
         >
           <Grid className="h-3.5 w-3.5" />
           <span>{open ? 'Hide FDI Chart' : 'Visual FDI Selector'}</span>
@@ -360,20 +360,20 @@ export function FdiToothSelector({
       {/* Selected Tooth Badges */}
       {selectedTeeth.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-slate-500">Selected:</span>
+          <span className="text-[11px] font-medium text-[#8E96A4]">Selected:</span>
           {selectedTeeth.map((fdi) => {
             const meta = ALL_TEETH_MAP[fdi];
             return (
               <span
                 key={fdi}
                 title={meta ? meta.name : `Tooth ${fdi}`}
-                className="inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-mono font-semibold text-teal-900"
+                className="inline-flex items-center gap-1 rounded-md border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-2 py-0.5 text-xs font-mono font-semibold text-[#E8CC8D]"
               >
                 #{fdi}
                 <button
                   type="button"
                   onClick={() => onChange(selectedTeeth.filter((t) => t !== fdi))}
-                  className="text-teal-700 hover:text-rose-700"
+                  className="text-[#D6B46A] hover:text-[#E36B6B]"
                   aria-label={`Remove tooth ${fdi}`}
                 >
                   <X className="h-3 w-3" />
@@ -384,7 +384,7 @@ export function FdiToothSelector({
           <button
             type="button"
             onClick={() => onChange([])}
-            className="text-[11px] font-medium text-slate-500 hover:text-rose-700 underline ml-1"
+            className="text-[11px] font-medium text-[#8E96A4] hover:text-[#E36B6B] underline ml-1"
           >
             Clear
           </button>

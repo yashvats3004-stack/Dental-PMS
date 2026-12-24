@@ -379,23 +379,23 @@ export function AppointmentBookingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="booking-modal-title"
     >
-      <div className="w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden safe-pb">
+      <div className="w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-white/[0.08] bg-[#171C22] shadow-2xl overflow-hidden safe-pb">
         {/* Modal Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 sm:px-5 py-3.5 sm:py-4 shrink-0">
+        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 sm:px-5 py-3.5 sm:py-4 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D6B46A]/10 text-[#D6B46A]">
               <Calendar className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h2 id="booking-modal-title" className="text-base font-bold text-slate-900 truncate">
+              <h2 id="booking-modal-title" className="text-base font-bold text-[#F5F5F2] truncate">
                 {isEditing ? `Edit Appointment (${editingAppointment?.id})` : 'Book Dental Appointment'}
               </h2>
-              <p className="text-xs text-slate-500 truncate">
+              <p className="text-xs text-[#8E96A4] truncate">
                 {isEditing
                   ? 'Update appointment date, time, status, chief complaint, and notes'
                   : 'Select or add patient details and schedule the visit'}
@@ -406,7 +406,7 @@ export function AppointmentBookingModal({
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 shrink-0"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#778190] hover:bg-[#1D242C] hover:text-[#A6ADB7] shrink-0"
             aria-label="Close appointment form"
           >
             <X className="h-5 w-5" />
@@ -416,25 +416,25 @@ export function AppointmentBookingModal({
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+            <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-4 py-3 text-xs text-[#F3A5A5]">
               {error}
             </div>
           )}
 
           {/* Section A: Patient Details */}
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-              <h3 className="text-sm font-bold text-slate-900">A. Patient Details</h3>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
+              <h3 className="text-sm font-bold text-[#F5F5F2]">A. Patient Details</h3>
               {!isEditing && (
-                <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 self-start">
+                <div className="inline-flex items-center gap-1 rounded-lg bg-[#1D242C] p-1 self-start">
                   <button
                     type="button"
                     onClick={() => setMode('existing')}
                     disabled={dataset.patients.length === 0}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                       mode === 'existing'
-                        ? 'bg-white text-teal-800 shadow-xs'
-                        : 'text-slate-600 disabled:opacity-50'
+                        ? 'bg-[#171C22] text-[#E8CC8D] shadow-xs'
+                        : 'text-[#A6ADB7] disabled:opacity-50'
                     }`}
                   >
                     Select Existing ({dataset.patients.length})
@@ -452,7 +452,7 @@ export function AppointmentBookingModal({
                       setMedicalHistory('');
                     }}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      mode === 'new' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600'
+                      mode === 'new' ? 'bg-[#171C22] text-[#E8CC8D] shadow-xs' : 'text-[#A6ADB7]'
                     }`}
                   >
                     Add New Patient
@@ -462,27 +462,27 @@ export function AppointmentBookingModal({
             </div>
 
             {isEditing ? (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-white/[0.08] bg-[#12161B] p-3.5 text-xs">
                 <div>
-                  <p className="text-slate-500">Patient Name</p>
-                  <p className="font-semibold text-slate-900 mt-0.5">{patientName || '—'}</p>
-                  <p className="font-mono text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[#8E96A4]">Patient Name</p>
+                  <p className="font-semibold text-[#F5F5F2] mt-0.5">{patientName || '—'}</p>
+                  <p className="font-mono text-[11px] text-[#8E96A4] mt-0.5">
                     {editingAppointment?.patientId}
                   </p>
                 </div>
                 <div>
-                  <p className="text-slate-500">Age / Gender</p>
-                  <p className="font-semibold text-slate-900 mt-0.5">
+                  <p className="text-[#8E96A4]">Age / Gender</p>
+                  <p className="font-semibold text-[#F5F5F2] mt-0.5">
                     {age || '—'}y · {gender || '—'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-slate-500">Phone</p>
-                  <p className="font-mono text-slate-800 mt-0.5">{phone || 'Not provided'}</p>
+                  <p className="text-[#8E96A4]">Phone</p>
+                  <p className="font-mono text-[#E4E7EC] mt-0.5">{phone || 'Not provided'}</p>
                 </div>
                 <div>
-                  <p className="text-slate-500">Medical History</p>
-                  <p className="text-slate-800 mt-0.5 truncate">{medicalHistory || 'None'}</p>
+                  <p className="text-[#8E96A4]">Medical History</p>
+                  <p className="text-[#E4E7EC] mt-0.5 truncate">{medicalHistory || 'None'}</p>
                 </div>
               </div>
             ) : mode === 'existing' ? (
@@ -494,7 +494,7 @@ export function AppointmentBookingModal({
                 >
                   {(ref) => (
                     <div className="relative">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#778190]" />
                       <input
                         ref={ref}
                         type="search"
@@ -502,21 +502,21 @@ export function AppointmentBookingModal({
                         onChange={(e) => setPatientSearch(e.target.value)}
                         placeholder="Search patient by name, phone, or ID..."
                         aria-label="Search registered patients"
-                        className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white pl-9 pr-9 py-2 text-sm"
+                        className="w-full min-h-[40px] rounded-lg border border-white/14 bg-[#171C22] pl-9 pr-9 py-2 text-sm"
                       />
                     </div>
                   )}
                 </VoiceInputField>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Select Registered Patient <span className="text-rose-600">*</span>
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                    Select Registered Patient <span className="text-[#E36B6B]">*</span>
                   </label>
                   <select
                     required
                     value={selectedExistingId}
                     onChange={(e) => setSelectedExistingId(e.target.value)}
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm"
+                    className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2 text-sm"
                   >
                     <option value="">
                       {filteredPatients.length === 0
@@ -534,24 +534,24 @@ export function AppointmentBookingModal({
                 </div>
 
                 {selectedExistingId && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-white/[0.08] bg-[#12161B] p-3.5 text-xs">
                     <div>
-                      <p className="text-slate-500">Patient Name</p>
-                      <p className="font-semibold text-slate-900 mt-0.5">{patientName || '—'}</p>
+                      <p className="text-[#8E96A4]">Patient Name</p>
+                      <p className="font-semibold text-[#F5F5F2] mt-0.5">{patientName || '—'}</p>
                     </div>
                     <div>
-                      <p className="text-slate-500">Age / Gender</p>
-                      <p className="font-semibold text-slate-900 mt-0.5">
+                      <p className="text-[#8E96A4]">Age / Gender</p>
+                      <p className="font-semibold text-[#F5F5F2] mt-0.5">
                         {age || '—'}y · {gender || '—'}
                       </p>
                     </div>
                     <div>
-                      <p className="text-slate-500">Phone</p>
-                      <p className="font-mono text-slate-800 mt-0.5">{phone || 'Not provided'}</p>
+                      <p className="text-[#8E96A4]">Phone</p>
+                      <p className="font-mono text-[#E4E7EC] mt-0.5">{phone || 'Not provided'}</p>
                     </div>
                     <div>
-                      <p className="text-slate-500">Medical History</p>
-                      <p className="text-slate-800 mt-0.5 truncate">{medicalHistory || 'None'}</p>
+                      <p className="text-[#8E96A4]">Medical History</p>
+                      <p className="text-[#E4E7EC] mt-0.5 truncate">{medicalHistory || 'None'}</p>
                     </div>
                   </div>
                 )}
@@ -559,8 +559,8 @@ export function AppointmentBookingModal({
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Patient Name <span className="text-rose-600">*</span>
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                    Patient Name <span className="text-[#E36B6B]">*</span>
                   </label>
                   <VoiceInputField value={patientName} onChangeValue={setPatientName} label="Patient name">
                     {(ref) => (
@@ -571,14 +571,14 @@ export function AppointmentBookingModal({
                         value={patientName}
                         onChange={(e) => setPatientName(e.target.value)}
                         placeholder="Full name"
-                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                        className="w-full min-h-[42px] rounded-lg border border-white/14 pl-3 pr-9 py-2 text-sm"
                       />
                     )}
                   </VoiceInputField>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Age <span className="text-rose-600">*</span>
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                    Age <span className="text-[#E36B6B]">*</span>
                   </label>
                   <VoiceInputField value={age} onChangeValue={setAge} mode="age" label="Age">
                     {(ref) => (
@@ -591,20 +591,20 @@ export function AppointmentBookingModal({
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
                         placeholder="Years"
-                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm font-mono"
+                        className="w-full min-h-[42px] rounded-lg border border-white/14 pl-3 pr-9 py-2 text-sm font-mono"
                       />
                     )}
                   </VoiceInputField>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Gender <span className="text-rose-600">*</span>
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                    Gender <span className="text-[#E36B6B]">*</span>
                   </label>
                   <select
                     required
                     value={gender}
                     onChange={(e) => setGender(e.target.value as Gender)}
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm"
                   >
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
@@ -612,7 +612,7 @@ export function AppointmentBookingModal({
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                     Phone Number (Optional)
                   </label>
                   <VoiceInputField value={phone} onChangeValue={setPhone} mode="phone" label="Phone number">
@@ -623,13 +623,13 @@ export function AppointmentBookingModal({
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="For WhatsApp booking & Call Now"
-                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                        className="w-full min-h-[42px] rounded-lg border border-white/14 pl-3 pr-9 py-2 text-sm"
                       />
                     )}
                   </VoiceInputField>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                     Medical History (Optional)
                   </label>
                   <VoiceInputField value={medicalHistory} onChangeValue={setMedicalHistory} label="Medical history">
@@ -640,7 +640,7 @@ export function AppointmentBookingModal({
                         value={medicalHistory}
                         onChange={(e) => setMedicalHistory(e.target.value)}
                         placeholder="Allergies, diabetes, hypertension, etc."
-                        className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                        className="w-full min-h-[42px] rounded-lg border border-white/14 pl-3 pr-9 py-2 text-sm"
                       />
                     )}
                   </VoiceInputField>
@@ -651,46 +651,46 @@ export function AppointmentBookingModal({
 
           {/* Section B: Appointment Details */}
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-              <h3 className="text-sm font-bold text-slate-900">B. Appointment Details</h3>
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2">
+              <h3 className="text-sm font-bold text-[#F5F5F2]">B. Appointment Details</h3>
               <VoiceLanguageToggle />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Appointment Date <span className="text-rose-600">*</span>
+                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                  Appointment Date <span className="text-[#E36B6B]">*</span>
                 </label>
                 <input
                   type="date"
                   required
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  className="w-full min-h-[42px] rounded-lg border border-white/14 px-3 py-2 text-sm font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Appointment Time <span className="text-rose-600">*</span>
+                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                  Appointment Time <span className="text-[#E36B6B]">*</span>
                 </label>
                 <input
                   type="time"
                   required
                   value={time}
                   onChange={(e) => setTime(e.target.value)}
-                  className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  className="w-full min-h-[42px] rounded-lg border border-white/14 px-3 py-2 text-sm font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                   Appointment Status
                 </label>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as AppointmentStatus)}
-                  className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm"
                 >
                   {statusOptions.map((s) => (
                     <option key={s} value={s}>
@@ -703,7 +703,7 @@ export function AppointmentBookingModal({
 
             {/* Quick Time Slots from Clinic Settings */}
             <div>
-              <p className="text-[11px] font-medium text-slate-500 mb-1.5">Quick Time Slots</p>
+              <p className="text-[11px] font-medium text-[#8E96A4] mb-1.5">Quick Time Slots</p>
               <div className="flex flex-wrap gap-1.5">
                 {quickSlots.map((slot) => (
                   <button
@@ -712,8 +712,8 @@ export function AppointmentBookingModal({
                     onClick={() => setTime(slot)}
                     className={`rounded-lg border px-2.5 py-1 text-xs font-mono transition-colors ${
                       time === slot
-                        ? 'border-teal-700 bg-teal-700 text-white font-semibold'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-[#D6B46A]/65 bg-[#D6B46A] text-[#0B0D10] font-semibold'
+                        : 'border-white/[0.08] bg-[#171C22] text-[#C7CDD6] hover:bg-[#12161B]'
                     }`}
                   >
                     {formatDisplayTime(slot)}
@@ -724,8 +724,8 @@ export function AppointmentBookingModal({
 
             {/* Chief Complaint (Optional + Common Chips + Custom Text) */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700">
-                Chief Complaint <span className="font-normal text-slate-400">(Optional)</span>
+              <label className="block text-xs font-semibold text-[#C7CDD6]">
+                Chief Complaint <span className="font-normal text-[#778190]">(Optional)</span>
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {COMMON_COMPLAINTS.map((label) => {
@@ -737,8 +737,8 @@ export function AppointmentBookingModal({
                       onClick={() => handleToggleComplaintChip(label)}
                       className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
                         active
-                          ? 'border-teal-700 bg-teal-700 text-white'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'border-[#D6B46A]/65 bg-[#D6B46A] text-[#0B0D10]'
+                          : 'border-white/[0.08] bg-[#12161B] text-[#C7CDD6] hover:bg-[#1D242C]'
                       }`}
                     >
                       {label}
@@ -754,7 +754,7 @@ export function AppointmentBookingModal({
                     value={chiefComplaint}
                     onChange={(e) => setChiefComplaint(e.target.value)}
                     placeholder="Select common complaint(s) above or type custom reason for visit..."
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 pl-3.5 pr-9 py-2 text-sm"
+                    className="w-full min-h-[42px] rounded-lg border border-white/14 pl-3.5 pr-9 py-2 text-sm"
                   />
                 )}
               </VoiceInputField>
@@ -762,8 +762,8 @@ export function AppointmentBookingModal({
 
             {/* Additional Notes (Optional) */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Additional Notes <span className="font-normal text-slate-400">(Optional)</span>
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                Additional Notes <span className="font-normal text-[#778190]">(Optional)</span>
               </label>
               <VoiceInputField value={notes} onChangeValue={setNotes} multiline label="Additional notes">
                 {(ref) => (
@@ -773,26 +773,26 @@ export function AppointmentBookingModal({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Any additional appointment-related details, preparation, or patient preferences..."
-                    className="w-full rounded-lg border border-slate-300 pl-3.5 pr-9 py-2.5 text-sm resize-y"
+                    className="w-full rounded-lg border border-white/14 pl-3.5 pr-9 py-2.5 text-sm resize-y"
                   />
                 )}
               </VoiceInputField>
             </div>
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 border-t border-white/[0.06] pt-4">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="min-h-[44px] rounded-xl border border-white/[0.08] bg-[#171C22] px-5 py-2.5 text-sm font-medium text-[#C7CDD6] hover:bg-[#12161B]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+              className="min-h-[44px] rounded-xl bg-[#D6B46A] px-6 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#E8CC8D] disabled:opacity-60"
             >
               {saving
                 ? isEditing

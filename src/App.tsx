@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
 import { AppAccessChoiceModal } from './components/AppAccessChoiceModal';
 import { AppShell } from './components/AppShell';
+import { ClinicLogo } from './components/ClinicLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LandingPage } from './components/LandingPage';
 import { LoginScreen } from './components/LoginScreen';
@@ -105,6 +106,7 @@ export default function App() {
   const [stage, setStage] = useState<AppStage>('initializing');
   const [user, setUser] = useState<UserProfile | null>(null);
   const [signedInEmailHint, setSignedInEmailHint] = useState<string | null>(null);
+  const [signedInNameHint, setSignedInNameHint] = useState<string | null>(null);
   const [dataset, setDataset] = useState<ClinicDataset | null>(null);
   const authUnsubRef = useRef<(() => void) | null>(null);
   const authInitializedRef = useRef(false);
@@ -269,7 +271,7 @@ export default function App() {
           clearAccessToken();
           setNeedsDriveRetry(true);
           setAuthError(
-            'Google Drive file permission (drive.file) was not granted. Please retry and approve file access on Google’s consent screen so DentFlow PMS can manage your selected clinic spreadsheet.'
+            'Google Drive file access was not granted. Please retry and approve file access on Google’s sign-in screen so DentFlow can open your clinic spreadsheet.'
           );
           setStage('login');
           navigate('/login', { replace: true });
@@ -385,14 +387,20 @@ export default function App() {
           photoURL: fbUser.photoURL || '',
         };
         setUser(profile);
+        setSignedInEmailHint(profile.email || null);
+        setSignedInNameHint(profile.displayName || null);
         loadClinicAfterAuth(profile);
       },
       (fbUser) => {
         setSignedInEmailHint(fbUser?.email || null);
+        setSignedInNameHint(fbUser?.displayName || null);
         setStage('login');
         if (normalizeRoutePath(window.location.pathname) === '/app') {
           navigate('/login', { replace: true });
         }
+      },
+      (persistenceMsg) => {
+        setAuthError(persistenceMsg);
       }
     );
   }, [routePath, loadClinicAfterAuth, navigate]);
@@ -413,11 +421,11 @@ export default function App() {
     }
   }, [routePath, stage, navigate]);
 
-  const handleGoogleSignIn = async (forceConsent = false) => {
+  const handleGoogleSignIn = async (forceConsent = false, loginHint?: string | null) => {
     setIsSigningIn(true);
     setAuthError(null);
     try {
-      const { user: fbUser } = await googleSignIn(forceConsent);
+      const { user: fbUser } = await googleSignIn(forceConsent, loginHint);
       const profile: UserProfile = {
         uid: fbUser.uid,
         email: fbUser.email || '',
@@ -425,6 +433,8 @@ export default function App() {
         photoURL: fbUser.photoURL || '',
       };
       setUser(profile);
+      setSignedInEmailHint(profile.email || null);
+      setSignedInNameHint(profile.displayName || null);
       await loadClinicAfterAuth(profile);
     } catch (err: any) {
       if (err?.code === 'MISSING_SCOPES') {
@@ -442,6 +452,7 @@ export default function App() {
     setDataset(null);
     setUser(null);
     setSignedInEmailHint(null);
+    setSignedInNameHint(null);
     setAuthError(null);
     setNeedsDriveRetry(false);
     setLinkedSpreadsheet(null);
@@ -851,6 +862,7 @@ export default function App() {
       ...params.payment,
       paymentMode: normalizePaymentMode(params.payment.paymentMode),
     };
+    let paymentSaved = false;
     try {
       // 1. Always append the immutable payment record first
       await pmsApi.appendRecords({
@@ -866,6 +878,7 @@ export default function App() {
           summary: `${params.auditSummary} (${normalizedPayment.paymentMode})`,
         },
       });
+      paymentSaved = true;
       setDataset((prev) =>
         prev ? { ...prev, payments: upsertById(prev.payments, normalizedPayment) } : prev
       );
@@ -888,7 +901,12 @@ export default function App() {
       }
       notify('success', `Payment ${normalizedPayment.id} recorded in Google Sheets.`);
     } catch (err) {
-      handleApiError(err, 'Could not record payment.');
+      handleApiError(
+        err,
+        paymentSaved
+          ? `Payment ${normalizedPayment.id} was saved, but updating the treatment status failed. Do not re-record the payment—refresh or update the treatment directly.`
+          : 'Could not record payment.'
+      );
       throw err;
     }
   };
@@ -986,6 +1004,7 @@ export default function App() {
       })),
     ];
 
+    let rxSaved = false;
     try {
       await pmsApi.appendRecords({
         spreadsheetId: dataset.settings.spreadsheetId,
@@ -998,6 +1017,7 @@ export default function App() {
           summary: `Generated prescription ${syncedRx.id} (v${syncedRx.version}) for ${syncedRx.patientName}`,
         },
       });
+      rxSaved = true;
       for (const pair of syncPlan.toUpdate) {
         await pmsApi.updateRecord({
           spreadsheetId: dataset.settings.spreadsheetId,
@@ -1025,7 +1045,17 @@ export default function App() {
       });
       notify('success', `Prescription ${syncedRx.id} saved to Google Sheets.`);
     } catch (err) {
-      handleApiError(err, 'Failed to save prescription.');
+      if (rxSaved) {
+        setDataset((prev) =>
+          prev ? { ...prev, prescriptions: upsertById(prev.prescriptions, syncedRx) } : prev
+        );
+      }
+      handleApiError(
+        err,
+        rxSaved
+          ? `Prescription ${syncedRx.id} was saved, but syncing one or more treatment records failed. Please sync sheet and review the Treatments tab.`
+          : 'Failed to save prescription.'
+      );
       throw err;
     }
   };
@@ -1047,6 +1077,7 @@ export default function App() {
         syncPlan.updatedItems.length > 0 ? syncPlan.updatedItems : updated.treatmentItems,
     };
 
+    let rxUpdated = false;
     try {
       await pmsApi.updateRecord({
         spreadsheetId: dataset.settings.spreadsheetId,
@@ -1056,10 +1087,11 @@ export default function App() {
         previousSnapshot: previous as unknown as Record<string, unknown>,
         auditSummary: summary,
       });
+      rxUpdated = true;
       if (syncPlan.toCreate.length > 0) {
         await pmsApi.appendRecords({
           spreadsheetId: dataset.settings.spreadsheetId,
-          requestId: `${syncedRx.id}-tr-${Date.now()}`,
+          requestId: `${syncedRx.id}-tr-${syncedRx.updatedAt}`,
           operations: syncPlan.toCreate.map((tr) => ({
             tab: 'Treatments' as const,
             record: tr as unknown as Record<string, unknown>,
@@ -1099,7 +1131,17 @@ export default function App() {
       });
       notify('success', `Prescription ${syncedRx.id} updated in Google Sheets.`);
     } catch (err) {
-      handleApiError(err, 'Failed to update prescription.');
+      if (rxUpdated) {
+        setDataset((prev) =>
+          prev ? { ...prev, prescriptions: upsertById(prev.prescriptions, syncedRx) } : prev
+        );
+      }
+      handleApiError(
+        err,
+        rxUpdated
+          ? `Prescription ${syncedRx.id} was updated, but syncing one or more treatment records failed. Please sync sheet and review the Treatments tab.`
+          : 'Failed to update prescription.'
+      );
       throw err;
     }
   };
@@ -1252,25 +1294,30 @@ export default function App() {
 
   if (routePath === '/privacy-policy' || routePath === '/terms') {
     return (
-      <div className="min-h-screen bg-[#F4F8FA] flex flex-col items-center justify-center p-6 text-center">
-        <Loader2 className="h-7 w-7 animate-spin text-teal-600" />
-        <p className="mt-3 text-xs font-medium text-slate-600">Opening legal document...</p>
+      <div className="min-h-[100dvh] bg-[#0B0D10] flex flex-col items-center justify-center p-6 text-center safe-pt footer-badge-safe">
+        <Loader2 className="h-7 w-7 animate-spin text-[#D6B46A]" />
+        <p className="mt-3 text-xs font-medium text-[#A6ADB7]">Opening legal document...</p>
       </div>
     );
   }
 
   if (stage === 'initializing' || stage === 'discovering') {
     return (
-      <div className="min-h-screen bg-[#F4F8FA] flex flex-col items-center justify-center p-6 text-center">
-        <Loader2 className="h-8 w-8 animate-spin text-teal-600" />
-        <p className="mt-4 text-sm font-semibold text-slate-900">
-          {stage === 'discovering'
-            ? 'Checking your Google Drive & loading clinic spreadsheet...'
-            : 'Initializing DentFlow PMS...'}
-        </p>
-        <p className="mt-1 text-xs text-slate-500">
-          Verifying Google account ownership and reading clinic tabs
-        </p>
+      <div className="min-h-[100dvh] bg-[#0B0D10] flex flex-col items-center justify-center p-6 text-center safe-pt footer-badge-safe">
+        <div className="w-full max-w-xs rounded-2xl border border-white/[0.1] bg-[#171C22] p-7 shadow-[0_24px_64px_rgba(0,0,0,0.55)] flex flex-col items-center gap-4">
+          <ClinicLogo size="lg" />
+          <div className="space-y-1">
+            <p className="font-display text-base font-bold tracking-[0.06em] text-[#F5F5F2]">
+              DENTFLOW
+            </p>
+            <p className="text-xs font-medium text-[#A6ADB7] leading-relaxed">
+              {stage === 'discovering'
+                ? 'Loading your clinic workspace & Google Spreadsheet…'
+                : 'Restoring your secure clinic session…'}
+            </p>
+          </div>
+          <Loader2 className="h-5 w-5 animate-spin text-[#D6B46A]" aria-label="Loading" />
+        </div>
       </div>
     );
   }
@@ -1283,6 +1330,8 @@ export default function App() {
         errorMessage={authError}
         needsDriveRetry={needsDriveRetry}
         signedInEmail={signedInEmailHint}
+        signedInName={signedInNameHint}
+        onSwitchAccount={handleLogout}
         onNavigate={navigate}
       />
     );
@@ -1293,9 +1342,9 @@ export default function App() {
       <ErrorBoundary>
         <Suspense
           fallback={
-            <div className="min-h-screen bg-[#F4F8FA] flex flex-col items-center justify-center p-6 text-center">
-              <Loader2 className="h-7 w-7 animate-spin text-teal-600" />
-              <p className="mt-3 text-xs font-medium text-slate-600">Loading Clinic Setup...</p>
+            <div className="min-h-[100dvh] bg-[#0B0D10] flex flex-col items-center justify-center p-6 text-center safe-pt footer-badge-safe">
+              <Loader2 className="h-7 w-7 animate-spin text-[#D6B46A]" />
+              <p className="mt-3 text-xs font-medium text-[#A6ADB7]">Loading Clinic Setup...</p>
             </div>
           }
         >
@@ -1333,9 +1382,20 @@ export default function App() {
       >
         <Suspense
           fallback={
-            <div className="rounded-2xl border border-slate-200 bg-white p-10 flex flex-col items-center justify-center text-center">
-              <Loader2 className="h-6 w-6 animate-spin text-teal-600" />
-              <p className="mt-2.5 text-xs font-medium text-slate-500">Loading workspace...</p>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-6 sm:p-8 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl df-skeleton" />
+                <div className="space-y-2 flex-1 max-w-xs">
+                  <div className="h-4 w-2/3 rounded df-skeleton" />
+                  <div className="h-3 w-1/2 rounded df-skeleton" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                <div className="h-24 rounded-xl df-skeleton" />
+                <div className="h-24 rounded-xl df-skeleton" />
+                <div className="h-24 rounded-xl df-skeleton" />
+                <div className="h-24 rounded-xl df-skeleton" />
+              </div>
             </div>
           }
         >
@@ -1516,16 +1576,16 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`no-print fixed bottom-16 lg:bottom-6 left-3 right-3 sm:left-auto sm:right-6 z-50 sm:max-w-md rounded-xl border px-4 py-3 shadow-lg flex items-start gap-2.5 text-xs ${
+          className={`no-print fixed toast-safe-bottom left-3 right-3 sm:left-auto sm:right-6 z-50 sm:max-w-md rounded-xl border px-4 py-3 shadow-[0_14px_32px_rgba(0,0,0,0.55)] flex items-start gap-2.5 text-xs ${
             toast.kind === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
-              : 'border-rose-200 bg-rose-50 text-rose-950'
+              ? 'border-[#42B883]/35 bg-[#121D19]/95 text-[#D8F3E6]'
+              : 'border-[#E36B6B]/40 bg-[#221416]/95 text-[#FAD4D4]'
           }`}
         >
           {toast.kind === 'success' ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-4 w-4 text-[#42B883] shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+            <AlertCircle className="h-4 w-4 text-[#E36B6B] shrink-0 mt-0.5" />
           )}
           <span className="leading-relaxed flex-1 font-medium">{toast.text}</span>
           <button

@@ -60,17 +60,17 @@ export function WhatsAppAction({
         role="img"
         aria-label={`WhatsApp unavailable: ${resolvedTitle}`}
         title={resolvedTitle}
-        className={`inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 font-medium text-slate-300 cursor-not-allowed shrink-0 ${sizing}`}
+        className={`inline-flex items-center justify-center rounded-lg border border-white/[0.08] bg-[#12161B] font-medium text-[#6B7482] cursor-not-allowed shrink-0 ${sizing}`}
       >
         <WhatsAppBrandIcon className={iconClass} />
-        {!iconOnly && <span className="text-slate-400">No phone</span>}
+        {!iconOnly && <span className="text-[#778190]">No phone</span>}
       </span>
     );
   }
 
   const tone =
     variant === 'teal'
-      ? 'border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100'
+      ? 'border-[#D6B46A]/30 bg-[#D6B46A]/10 text-[#D6B46A] hover:bg-[#D6B46A]/16'
       : iconOnly
         ? 'border-[#25D366]/40 bg-[#25D366] text-white hover:bg-[#1EBE5D] shadow-xs'
         : 'border-[#25D366]/40 bg-[#EBFBF1] text-[#128C43] hover:bg-[#D8F7E3]';
@@ -86,7 +86,7 @@ export function WhatsAppAction({
       className={`inline-flex items-center justify-center rounded-lg border font-semibold transition-colors whitespace-nowrap shrink-0 ${tone} ${sizing}`}
     >
       <WhatsAppBrandIcon
-        className={`${iconClass} ${iconOnly ? 'text-white' : variant === 'teal' ? 'text-teal-700' : 'text-[#25D366]'}`}
+        className={`${iconClass} ${iconOnly ? 'text-white' : variant === 'teal' ? 'text-[#D6B46A]' : 'text-[#25D366]'}`}
       />
       {!iconOnly && <span>{label}</span>}
     </a>
@@ -128,10 +128,10 @@ export function CallNowAction({
         role="img"
         aria-label={`Call unavailable: ${resolvedTitle}`}
         title={resolvedTitle}
-        className={`inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 font-medium text-slate-300 cursor-not-allowed shrink-0 ${sizing}`}
+        className={`inline-flex items-center justify-center rounded-lg border border-white/[0.08] bg-[#12161B] font-medium text-[#6B7482] cursor-not-allowed shrink-0 ${sizing}`}
       >
         <Phone className={iconClass} />
-        {!iconOnly && <span className="text-slate-400">No phone</span>}
+        {!iconOnly && <span className="text-[#778190]">No phone</span>}
       </span>
     );
   }
@@ -141,7 +141,7 @@ export function CallNowAction({
       href={telUrl}
       title={resolvedTitle}
       aria-label={resolvedTitle}
-      className={`inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0 ${sizing}`}
+      className={`inline-flex items-center justify-center rounded-lg border border-[#42B883]/30 bg-[#42B883]/12 font-semibold text-[#42B883] hover:bg-[#42B883]/18 transition-colors whitespace-nowrap shrink-0 ${sizing}`}
     >
       <Phone className={iconClass} />
       {!iconOnly && <span>{label}</span>}
@@ -186,10 +186,10 @@ export function SmsAction({
         role="img"
         aria-label={`SMS unavailable: ${resolvedTitle}`}
         title={resolvedTitle}
-        className={`inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 font-medium text-slate-300 cursor-not-allowed shrink-0 ${sizing}`}
+        className={`inline-flex items-center justify-center rounded-lg border border-white/[0.08] bg-[#12161B] font-medium text-[#6B7482] cursor-not-allowed shrink-0 ${sizing}`}
       >
         <MessageSquareText className={iconClass} />
-        {!iconOnly && <span className="text-slate-400">No phone</span>}
+        {!iconOnly && <span className="text-[#778190]">No phone</span>}
       </span>
     );
   }
@@ -199,7 +199,7 @@ export function SmsAction({
       href={smsUrl}
       title={resolvedTitle}
       aria-label={resolvedTitle}
-      className={`inline-flex items-center justify-center rounded-lg border border-sky-200 bg-sky-50 font-semibold text-sky-700 hover:bg-sky-100 transition-colors whitespace-nowrap shrink-0 ${sizing}`}
+      className={`inline-flex items-center justify-center rounded-lg border border-[#38A8A0]/30 bg-[#38A8A0]/12 font-semibold text-[#38A8A0] hover:bg-[#38A8A0]/18 transition-colors whitespace-nowrap shrink-0 ${sizing}`}
     >
       <MessageSquareText className={iconClass} />
       {!iconOnly && <span>{label}</span>}
@@ -240,7 +240,7 @@ export function EmailShareAction({
       onClick={onClick}
       title={title}
       aria-label={title}
-      className={`inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 font-semibold text-indigo-700 hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 ${sizing}`}
+      className={`inline-flex items-center justify-center rounded-lg border border-[#38A8A0]/30 bg-[#38A8A0]/12 font-semibold text-[#38A8A0] hover:bg-[#38A8A0]/18 disabled:bg-[#1D242C] disabled:text-[#778190] disabled:border-white/[0.08] disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 ${sizing}`}
     >
       <Mail className={iconClass} />
       {!iconOnly && <span>{label}</span>}

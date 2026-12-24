@@ -152,8 +152,8 @@ export function ReportsView({ dataset }: ReportsViewProps) {
   return (
     <div className="space-y-6">
       {/* Date Range Filter */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1">
+      <section className="rounded-xl border border-white/[0.08] bg-[#171C22] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#1D242C] p-1">
           {(
             [
               ['today', 'Today'],
@@ -170,8 +170,8 @@ export function ReportsView({ dataset }: ReportsViewProps) {
               onClick={() => applyPreset(val)}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 preset === val
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#171C22] text-[#F5F5F2] shadow-xs'
+                  : 'text-[#A6ADB7] hover:text-[#F5F5F2]'
               }`}
             >
               {label}
@@ -180,7 +180,7 @@ export function ReportsView({ dataset }: ReportsViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <label className="text-slate-500 font-medium">From</label>
+          <label className="text-[#8E96A4] font-medium">From</label>
           <input
             type="date"
             value={startDate}
@@ -188,9 +188,9 @@ export function ReportsView({ dataset }: ReportsViewProps) {
               setPreset('custom');
               setStartDate(e.target.value);
             }}
-            className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-slate-800"
+            className="rounded-lg border border-white/[0.08] px-2.5 py-1.5 font-mono text-[#E4E7EC]"
           />
-          <label className="text-slate-500 font-medium">To</label>
+          <label className="text-[#8E96A4] font-medium">To</label>
           <input
             type="date"
             value={endDate}
@@ -198,53 +198,53 @@ export function ReportsView({ dataset }: ReportsViewProps) {
               setPreset('custom');
               setEndDate(e.target.value);
             }}
-            className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-slate-800"
+            className="rounded-lg border border-white/[0.08] px-2.5 py-1.5 font-mono text-[#E4E7EC]"
           />
         </div>
       </section>
 
       {/* Core Financial Metrics */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Daily Collection (Today)</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono text-teal-700 tabular-nums">
+        <div className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5">
+          <p className="text-xs font-medium text-[#8E96A4]">Daily Collection (Today)</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono text-[#D6B46A] tabular-nums">
             {formatCurrency(report.dailyCollection, currency)}
           </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+          <p className="mt-1 text-xs text-[#8E96A4] tabular-nums">
             Monthly: {formatCurrency(report.monthlyCollection, currency)}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Total Billed (Selected Range)</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono text-slate-900 tabular-nums">
+        <div className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5">
+          <p className="text-xs font-medium text-[#8E96A4]">Total Billed (Selected Range)</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono text-[#F5F5F2] tabular-nums">
             {formatCurrency(report.totalBilled, currency)}
           </p>
-          <p className="mt-1 text-xs text-amber-700 font-medium tabular-nums">
+          <p className="mt-1 text-xs text-[#E6AE52] font-medium tabular-nums">
             Pending: {formatCurrency(report.pendingPayments, currency)}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Total Expenses (Selected Range)</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono text-rose-700 tabular-nums">
+        <div className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5">
+          <p className="text-xs font-medium text-[#8E96A4]">Total Expenses (Selected Range)</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono text-[#E36B6B] tabular-nums">
             {formatCurrency(report.totalExpenses, currency)}
           </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+          <p className="mt-1 text-xs text-[#8E96A4] tabular-nums">
             Collected: {formatCurrency(report.rangeCollection, currency)}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Net Collection After Expenses</p>
+        <div className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5">
+          <p className="text-xs font-medium text-[#8E96A4]">Net Collection After Expenses</p>
           <p
             className={`mt-1.5 text-2xl font-bold font-mono tabular-nums ${
-              report.netCollection >= 0 ? 'text-emerald-700' : 'text-rose-700'
+              report.netCollection >= 0 ? 'text-[#42B883]' : 'text-[#E36B6B]'
             }`}
           >
             {formatCurrency(report.netCollection, currency)}
           </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+          <p className="mt-1 text-xs text-[#8E96A4] tabular-nums">
             Patients in range: {report.patientCount} ({report.newPatients} new ·{' '}
             {report.existingPatients} existing)
           </p>
@@ -253,19 +253,19 @@ export function ReportsView({ dataset }: ReportsViewProps) {
 
       {/* Treatment-wise Revenue + Breakdown Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+        <section className="lg:col-span-7 rounded-xl border border-white/[0.08] bg-[#171C22] p-5 sm:p-6">
+          <div className="flex items-center justify-between border-b border-white/[0.06] pb-3 mb-4">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Treatment-wise Revenue</h2>
-              <p className="text-xs text-slate-500">Billed amount grouped by treatment name</p>
+              <h2 className="text-sm font-bold text-[#F5F5F2]">Treatment-wise Revenue</h2>
+              <p className="text-xs text-[#8E96A4]">Billed amount grouped by treatment name</p>
             </div>
-            <span className="font-mono text-xs text-slate-500 tabular-nums">
+            <span className="font-mono text-xs text-[#8E96A4] tabular-nums">
               {report.treatmentRevenue.length} categories
             </span>
           </div>
 
           {report.treatmentRevenue.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-500">
+            <p className="py-8 text-center text-xs text-[#8E96A4]">
               No billed treatments in the selected date range.
             </p>
           ) : (
@@ -275,15 +275,15 @@ export function ReportsView({ dataset }: ReportsViewProps) {
                 return (
                   <div key={item.name} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-slate-800 truncate">{item.name}</span>
-                      <span className="font-mono font-semibold text-slate-900 tabular-nums shrink-0">
+                      <span className="font-semibold text-[#E4E7EC] truncate">{item.name}</span>
+                      <span className="font-mono font-semibold text-[#F5F5F2] tabular-nums shrink-0">
                         {formatCurrency(item.revenue, currency)}{' '}
-                        <span className="font-normal text-slate-500">({item.count})</span>
+                        <span className="font-normal text-[#8E96A4]">({item.count})</span>
                       </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-[#1D242C] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-teal-600"
+                        className="h-full rounded-full bg-gradient-to-r from-[#B08F4B] to-[#E8CC8D]"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -296,26 +296,26 @@ export function ReportsView({ dataset }: ReportsViewProps) {
 
         <div className="lg:col-span-5 space-y-5">
           {/* Patient Mix */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <h3 className="text-sm font-bold text-slate-900 mb-3">
+          <section className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5">
+            <h3 className="text-sm font-bold text-[#F5F5F2] mb-3">
               Patient Count — New vs Existing
             </h3>
             <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-lg bg-slate-50 p-3">
-                <p className="text-[11px] text-slate-500">Total</p>
-                <p className="mt-1 text-xl font-bold font-mono text-slate-900 tabular-nums">
+              <div className="rounded-lg bg-[#12161B] p-3">
+                <p className="text-[11px] text-[#8E96A4]">Total</p>
+                <p className="mt-1 text-xl font-bold font-mono text-[#F5F5F2] tabular-nums">
                   {report.patientCount}
                 </p>
               </div>
-              <div className="rounded-lg bg-teal-50/70 p-3">
-                <p className="text-[11px] text-teal-800">New</p>
-                <p className="mt-1 text-xl font-bold font-mono text-teal-800 tabular-nums">
+              <div className="rounded-lg bg-[#D6B46A]/10 p-3">
+                <p className="text-[11px] text-[#E8CC8D]">New</p>
+                <p className="mt-1 text-xl font-bold font-mono text-[#E8CC8D] tabular-nums">
                   {report.newPatients}
                 </p>
               </div>
-              <div className="rounded-lg bg-sky-50/70 p-3">
-                <p className="text-[11px] text-sky-800">Existing</p>
-                <p className="mt-1 text-xl font-bold font-mono text-sky-800 tabular-nums">
+              <div className="rounded-lg bg-[#38A8A0]/12 p-3">
+                <p className="text-[11px] text-[#7CE0D8]">Existing</p>
+                <p className="mt-1 text-xl font-bold font-mono text-[#7CE0D8] tabular-nums">
                   {report.existingPatients}
                 </p>
               </div>
@@ -323,16 +323,16 @@ export function ReportsView({ dataset }: ReportsViewProps) {
           </section>
 
           {/* Payment Modes */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <h3 className="text-sm font-bold text-slate-900 mb-3">Collections by Payment Mode</h3>
+          <section className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5">
+            <h3 className="text-sm font-bold text-[#F5F5F2] mb-3">Collections by Payment Mode</h3>
             {report.paymentModes.length === 0 ? (
-              <p className="text-xs text-slate-500">No payments collected in this range.</p>
+              <p className="text-xs text-[#8E96A4]">No payments collected in this range.</p>
             ) : (
-              <div className="divide-y divide-slate-100 text-xs">
+              <div className="divide-y divide-white/[0.06] text-xs">
                 {report.paymentModes.map((pm) => (
                   <div key={pm.mode} className="flex justify-between py-2">
-                    <span className="font-medium text-slate-700">{pm.mode}</span>
-                    <span className="font-mono font-semibold text-emerald-700 tabular-nums">
+                    <span className="font-medium text-[#C7CDD6]">{pm.mode}</span>
+                    <span className="font-mono font-semibold text-[#42B883] tabular-nums">
                       {formatCurrency(pm.amount, currency)}
                     </span>
                   </div>
@@ -342,16 +342,16 @@ export function ReportsView({ dataset }: ReportsViewProps) {
           </section>
 
           {/* Expenses by Category */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <h3 className="text-sm font-bold text-slate-900 mb-3">Expenses by Category</h3>
+          <section className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5">
+            <h3 className="text-sm font-bold text-[#F5F5F2] mb-3">Expenses by Category</h3>
             {report.expenseCategories.length === 0 ? (
-              <p className="text-xs text-slate-500">No expenses recorded in this range.</p>
+              <p className="text-xs text-[#8E96A4]">No expenses recorded in this range.</p>
             ) : (
-              <div className="divide-y divide-slate-100 text-xs">
+              <div className="divide-y divide-white/[0.06] text-xs">
                 {report.expenseCategories.map((ec) => (
                   <div key={ec.category} className="flex justify-between py-2">
-                    <span className="font-medium text-slate-700">{ec.category}</span>
-                    <span className="font-mono font-semibold text-rose-700 tabular-nums">
+                    <span className="font-medium text-[#C7CDD6]">{ec.category}</span>
+                    <span className="font-mono font-semibold text-[#E36B6B] tabular-nums">
                       {formatCurrency(ec.amount, currency)}
                     </span>
                   </div>

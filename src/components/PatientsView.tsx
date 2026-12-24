@@ -137,6 +137,7 @@ export function PatientsView({
   const [patientType, setPatientType] = useState<PatientType>('New');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const addSubmittingRef = useRef(false);
   const addReqIdRef = useRef<string>(generateRequestId());
 
   // Edit / Delete state
@@ -430,7 +431,7 @@ export function PatientsView({
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || addSubmittingRef.current) return;
     setFormError(null);
 
     if (!name.trim()) {
@@ -475,6 +476,7 @@ export function PatientsView({
       updatedAt: now,
     };
 
+    addSubmittingRef.current = true;
     setSaving(true);
     try {
       await onCreatePatient(record, addReqIdRef.current);
@@ -496,6 +498,7 @@ export function PatientsView({
     } catch (err: any) {
       setFormError(err?.message || 'Could not save patient to Google Sheets.');
     } finally {
+      addSubmittingRef.current = false;
       setSaving(false);
     }
   };
@@ -550,17 +553,17 @@ export function PatientsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-1 flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px] max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#778190]" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, phone, email, or Patient ID..."
-              className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white pl-9 pr-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+              className="w-full min-h-[42px] rounded-xl border border-white/[0.08] bg-[#171C22] pl-9 pr-3.5 py-2 text-sm text-[#F5F5F2] placeholder:text-[#778190] focus:border-[#D6B46A]/65 focus:ring-2 focus:ring-[#D6B46A]/25"
             />
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+          <div className="flex items-center gap-1 rounded-xl bg-[#1D242C] p-1">
             {(['All', 'New', 'Existing'] as const).map((tab) => (
               <button
                 key={tab}
@@ -568,8 +571,8 @@ export function PatientsView({
                 onClick={() => setTypeFilter(tab)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   typeFilter === tab
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#171C22] text-[#F5F5F2] shadow-xs'
+                    : 'text-[#A6ADB7] hover:text-[#F5F5F2]'
                 }`}
               >
                 {tab}
@@ -582,7 +585,7 @@ export function PatientsView({
           <button
             type="button"
             onClick={() => setShowBulkImport(true)}
-            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-100 transition-colors whitespace-nowrap"
+            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3.5 py-2 text-sm font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16 transition-colors whitespace-nowrap"
           >
             <FileSpreadsheet className="h-4 w-4" />
             <span>Bulk Add Patients</span>
@@ -593,7 +596,7 @@ export function PatientsView({
               setFormError(null);
               setShowAddForm((prev) => !prev);
             }}
-            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition-colors whitespace-nowrap"
+            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#D6B46A] px-4 py-2 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A] transition-colors whitespace-nowrap"
           >
             <UserPlus className="h-4 w-4" />
             <span>{showAddForm ? 'Close Form' : 'Add Patient'}</span>
@@ -602,28 +605,28 @@ export function PatientsView({
       </div>
 
       {/* Bulk WhatsApp Daily Quota Bar */}
-      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="flex items-center gap-2 font-bold text-slate-900">
-            <MessageSquare className="h-4 w-4 text-emerald-600" />
+          <div className="flex items-center gap-2 font-bold text-[#F5F5F2]">
+            <MessageSquare className="h-4 w-4 text-[#42B883]" />
             <span>Bulk WhatsApp Quota</span>
           </div>
-          <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono font-semibold text-slate-800">
+          <span className="rounded-lg bg-[#1D242C] px-2.5 py-1 font-mono font-semibold text-[#E4E7EC]">
             Daily Limit: {quotaSnapshot.dailyLimit}
           </span>
-          <span className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 font-mono font-semibold text-amber-900">
+          <span className="rounded-lg bg-[#E6AE52]/12 border border-[#E6AE52]/30 px-2.5 py-1 font-mono font-semibold text-[#F5D391]">
             Used Today: {quotaSnapshot.usedToday}
           </span>
           <span
             className={`rounded-lg border px-2.5 py-1 font-mono font-semibold ${
               quotaSnapshot.remaining > 0
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-rose-50 border-rose-200 text-rose-900'
+                ? 'bg-[#42B883]/12 border-[#42B883]/30 text-[#7ED9B0]'
+                : 'bg-[#E36B6B]/12 border-[#E36B6B]/30 text-[#F3A5A5]'
             }`}
           >
             Remaining: {quotaSnapshot.remaining}
           </span>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-[#8E96A4]">
             Resets 12:00 AM ({clinicTimeZone})
             {pendingQueue.length > 0 ? ` · ${pendingQueue.length} in Pending Queue` : ''}
           </span>
@@ -633,7 +636,7 @@ export function PatientsView({
           <button
             type="button"
             onClick={() => handleOpenBulkWhatsApp('Greetings')}
-            className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-[#42B883]/30 bg-[#42B883]/12 px-3 py-1.5 text-xs font-semibold text-[#7ED9B0] hover:bg-[#42B883]/18 whitespace-nowrap"
           >
             <MessageSquare className="h-3.5 w-3.5" />
             <span>Send Greetings</span>
@@ -641,7 +644,7 @@ export function PatientsView({
           <button
             type="button"
             onClick={() => handleOpenBulkWhatsApp('Updates')}
-            className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 hover:bg-teal-100 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3 py-1.5 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16 whitespace-nowrap"
           >
             <MessageSquare className="h-3.5 w-3.5" />
             <span>Send Updates</span>
@@ -652,9 +655,9 @@ export function PatientsView({
               setPendingQueueTypeAfterSafety(null);
               setSafetyModalOpen(true);
             }}
-            className="inline-flex items-center gap-1 min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1 min-h-[36px] rounded-lg border border-white/[0.08] bg-[#171C22] px-2.5 py-1.5 text-xs font-medium text-[#A6ADB7] hover:bg-[#12161B] whitespace-nowrap"
           >
-            <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+            <ShieldAlert className="h-3.5 w-3.5 text-[#E6AE52]" />
             <span>Safety Notice</span>
           </button>
         </div>
@@ -664,12 +667,12 @@ export function PatientsView({
       {showAddForm && (
         <form
           onSubmit={handleAddSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4 shadow-xs"
+          className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-5 sm:p-6 space-y-4 shadow-xs"
         >
-          <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between gap-4 border-b border-white/[0.06] pb-3">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Register New Patient</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-base font-bold text-[#F5F5F2]">Register New Patient</h2>
+              <p className="text-xs text-[#8E96A4]">
                 Patient Name, Age, and Gender are required. Phone Number, Medical History, Address,
                 Email, and Additional Notes are optional.
               </p>
@@ -677,20 +680,20 @@ export function PatientsView({
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-lg p-1.5 text-[#778190] hover:bg-[#1D242C] hover:text-[#A6ADB7]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
           {formError && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+            <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3.5 py-2.5 text-xs text-[#F3A5A5]">
               {formError}
             </div>
           )}
 
           {duplicateCandidate && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 px-3.5 py-2.5 text-xs text-[#F5D391]">
               <span>
                 Possible existing patient found:{' '}
                 <strong>{duplicateCandidate.name}</strong> ({duplicateCandidate.id}
@@ -702,7 +705,7 @@ export function PatientsView({
                   setShowAddForm(false);
                   setSelectedPatientId(duplicateCandidate.id);
                 }}
-                className="font-semibold text-teal-800 underline"
+                className="font-semibold text-[#E8CC8D] underline"
               >
                 Open existing profile
               </button>
@@ -713,9 +716,9 @@ export function PatientsView({
             <div className="sm:col-span-2">
               <label
                 htmlFor="add-patient-name"
-                className="block text-xs font-semibold text-slate-700 mb-1"
+                className="block text-xs font-semibold text-[#C7CDD6] mb-1"
               >
-                Patient Name <span className="text-rose-600">*</span>
+                Patient Name <span className="text-[#E36B6B]">*</span>
               </label>
               <VoiceInputField value={name} onChangeValue={setName} label="Patient name">
                 {(ref) => (
@@ -727,7 +730,7 @@ export function PatientsView({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Enter patient full name"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm text-slate-900 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                    className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] pl-3.5 pr-9 py-2 text-sm text-[#F5F5F2] focus:border-[#D6B46A]/65 focus:ring-2 focus:ring-[#D6B46A]/25"
                   />
                 )}
               </VoiceInputField>
@@ -736,9 +739,9 @@ export function PatientsView({
             <div>
               <label
                 htmlFor="add-patient-age"
-                className="block text-xs font-semibold text-slate-700 mb-1"
+                className="block text-xs font-semibold text-[#C7CDD6] mb-1"
               >
-                Age (Years) <span className="text-rose-600">*</span>
+                Age (Years) <span className="text-[#E36B6B]">*</span>
               </label>
               <VoiceInputField value={age} onChangeValue={setAge} mode="age" label="Patient age">
                 {(ref) => (
@@ -752,7 +755,7 @@ export function PatientsView({
                     value={age}
                     onChange={(e) => setAge(e.target.value)}
                     placeholder="e.g., 32"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm font-mono text-slate-900 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                    className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] pl-3.5 pr-9 py-2 text-sm font-mono text-[#F5F5F2] focus:border-[#D6B46A]/65 focus:ring-2 focus:ring-[#D6B46A]/25"
                   />
                 )}
               </VoiceInputField>
@@ -761,7 +764,7 @@ export function PatientsView({
             <div>
               <label
                 htmlFor="add-patient-dob"
-                className="block text-xs font-semibold text-slate-700 mb-1"
+                className="block text-xs font-semibold text-[#C7CDD6] mb-1"
               >
                 Date of Birth (Optional)
               </label>
@@ -788,23 +791,23 @@ export function PatientsView({
                     }
                   }
                 }}
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm font-mono text-[#F5F5F2] focus:border-[#D6B46A]/65 focus:ring-2 focus:ring-[#D6B46A]/25"
               />
             </div>
 
             <div>
               <label
                 htmlFor="add-patient-gender"
-                className="block text-xs font-semibold text-slate-700 mb-1"
+                className="block text-xs font-semibold text-[#C7CDD6] mb-1"
               >
-                Gender <span className="text-rose-600">*</span>
+                Gender <span className="text-[#E36B6B]">*</span>
               </label>
               <select
                 id="add-patient-gender"
                 required
                 value={gender}
                 onChange={(e) => setGender(e.target.value as Gender)}
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm text-[#F5F5F2]"
               >
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
@@ -813,7 +816,7 @@ export function PatientsView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                 Phone Number (Optional)
               </label>
               <VoiceInputField value={phone} onChangeValue={setPhone} mode="phone" label="Phone number">
@@ -824,14 +827,14 @@ export function PatientsView({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="e.g., +91 9876543210"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm"
+                    className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] pl-3.5 pr-9 py-2 text-sm"
                   />
                 )}
               </VoiceInputField>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                 Email (Optional)
               </label>
               <input
@@ -839,18 +842,18 @@ export function PatientsView({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="patient@example.com"
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm"
+                className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                 Patient Type
               </label>
               <select
                 value={patientType}
                 onChange={(e) => setPatientType(e.target.value as PatientType)}
-                className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm"
               >
                 <option value="New">New</option>
                 <option value="Existing">Existing</option>
@@ -858,7 +861,7 @@ export function PatientsView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                 Referral Source (Optional)
               </label>
               <VoiceInputField value={referralSource} onChangeValue={setReferralSource} label="Referral source">
@@ -869,14 +872,14 @@ export function PatientsView({
                     value={referralSource}
                     onChange={(e) => setReferralSource(e.target.value)}
                     placeholder="Walk-in, Google Maps, Friend"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm"
+                    className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] pl-3.5 pr-9 py-2 text-sm"
                   />
                 )}
               </VoiceInputField>
             </div>
 
             <div className="sm:col-span-2 lg:col-span-4">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                 Chief Complaint (Optional)
               </label>
               <ChiefComplaintSelector value={chiefComplaint} onChange={setChiefComplaint} />
@@ -891,7 +894,7 @@ export function PatientsView({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                 Address (Optional)
               </label>
               <VoiceInputField value={address} onChangeValue={setAddress} label="Patient address">
@@ -902,7 +905,7 @@ export function PatientsView({
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="Residential area / street / city"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm"
+                    className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] pl-3.5 pr-9 py-2 text-sm"
                   />
                 )}
               </VoiceInputField>
@@ -910,7 +913,7 @@ export function PatientsView({
 
             <div className="sm:col-span-2">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-[#C7CDD6]">
                   Additional Notes (Optional)
                 </label>
                 <VoiceLanguageToggle />
@@ -923,7 +926,7 @@ export function PatientsView({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Preferred timings, dental anxiety note, etc."
-                    className="w-full min-h-[42px] rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-sm"
+                    className="w-full min-h-[42px] rounded-lg border border-white/14 bg-[#171C22] pl-3.5 pr-9 py-2 text-sm"
                   />
                 )}
               </VoiceInputField>
@@ -934,14 +937,14 @@ export function PatientsView({
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="min-h-[40px] rounded-lg border border-white/[0.08] bg-[#171C22] px-4 py-2 text-sm font-medium text-[#C7CDD6] hover:bg-[#12161B]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[40px] rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+              className="min-h-[40px] rounded-lg bg-[#D6B46A] px-5 py-2 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A] disabled:opacity-60"
             >
               {saving ? 'Saving to Google Sheets...' : 'Save Patient'}
             </button>
@@ -954,24 +957,24 @@ export function PatientsView({
         <div
           className={`${
             selectedPatient ? 'lg:col-span-7' : 'lg:col-span-12'
-          } rounded-2xl border border-slate-200 bg-white overflow-hidden`}
+          } rounded-2xl border border-white/[0.08] bg-[#171C22] overflow-hidden`}
         >
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-            <p className="text-xs font-semibold text-slate-600 tabular-nums">
+          <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
+            <p className="text-xs font-semibold text-[#A6ADB7] tabular-nums">
               Showing {filteredPatients.length} of {dataset.patients.length} patients
             </p>
           </div>
 
           {filteredPatients.length === 0 ? (
             <div className="px-6 py-12 text-center">
-              <p className="text-sm font-semibold text-slate-800">No matching patients found</p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="text-sm font-semibold text-[#E4E7EC]">No matching patients found</p>
+              <p className="mt-1 text-xs text-[#8E96A4]">
                 Register a patient or book an appointment to create a patient record.
               </p>
               <button
                 type="button"
                 onClick={() => setShowAddForm(true)}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#D6B46A] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add First Patient
@@ -980,7 +983,7 @@ export function PatientsView({
           ) : (
             <>
               {/* Mobile Patient Cards (< md) */}
-              <div className="md:hidden divide-y divide-slate-100">
+              <div className="md:hidden divide-y divide-white/[0.06]">
                 {visiblePatients.map((p) => {
                   const isSelected = selectedPatientId === p.id;
                   return (
@@ -988,27 +991,27 @@ export function PatientsView({
                       key={p.id}
                       onClick={() => setSelectedPatientId(p.id)}
                       className={`cv-auto p-4 space-y-3 transition-colors ${
-                        isSelected ? 'bg-teal-50/50' : ''
+                        isSelected ? 'bg-[#D6B46A]/10' : ''
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-slate-900 truncate">
+                          <p className="text-sm font-bold text-[#F5F5F2] truncate">
                             {p.name || 'Unnamed Patient'}
                           </p>
-                          <p className="text-xs font-mono text-slate-500">
+                          <p className="text-xs font-mono text-[#8E96A4]">
                             {p.id}
                             {p.age ? ` · ${p.age}y` : ''}
                             {p.gender ? ` · ${p.gender}` : ''} · {p.patientType}
                           </p>
                         </div>
-                        <span className="text-xs font-mono text-slate-700 shrink-0">
+                        <span className="text-xs font-mono text-[#C7CDD6] shrink-0">
                           {p.phone || 'No phone'}
                         </span>
                       </div>
 
                       {p.chiefComplaint && (
-                        <p className="text-xs text-slate-600">{p.chiefComplaint}</p>
+                        <p className="text-xs text-[#A6ADB7]">{p.chiefComplaint}</p>
                       )}
 
                       <div
@@ -1018,21 +1021,21 @@ export function PatientsView({
                         <button
                           type="button"
                           onClick={() => onBookForPatient(p.id)}
-                          className="min-h-[40px] rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white"
+                          className="min-h-[40px] rounded-lg bg-[#D6B46A] px-3 py-1.5 text-xs font-semibold text-[#0B0D10]"
                         >
                           Book
                         </button>
                         <button
                           type="button"
                           onClick={() => onOpenDentalChart(p.id)}
-                          className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                          className="min-h-[40px] rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-1.5 text-xs font-medium text-[#C7CDD6]"
                         >
                           Chart
                         </button>
                         <button
                           type="button"
                           onClick={() => onGeneratePrescription(p.id)}
-                          className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                          className="min-h-[40px] rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-1.5 text-xs font-medium text-[#C7CDD6]"
                         >
                           Rx
                         </button>
@@ -1066,7 +1069,7 @@ export function PatientsView({
               {/* Desktop Table (md+) */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                  <thead className="border-b border-white/[0.08] bg-[#12161B] text-xs font-semibold text-[#A6ADB7]">
                     <tr>
                       <th className="px-4 py-3">Patient</th>
                       <th className="px-4 py-3">Phone</th>
@@ -1075,7 +1078,7 @@ export function PatientsView({
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-white/[0.06]">
                     {visiblePatients.map((p) => {
                       const isSelected = selectedPatientId === p.id;
                       return (
@@ -1083,26 +1086,26 @@ export function PatientsView({
                           key={p.id}
                           onClick={() => setSelectedPatientId(p.id)}
                           className={`cursor-pointer transition-colors ${
-                            isSelected ? 'bg-teal-50/60' : 'hover:bg-slate-50'
+                            isSelected ? 'bg-[#D6B46A]/10' : 'hover:bg-[#12161B]'
                           }`}
                         >
                           <td className="px-4 py-3">
-                            <p className="font-semibold text-slate-900">
+                            <p className="font-semibold text-[#F5F5F2]">
                               {p.name || 'Unnamed Patient'}
                             </p>
-                            <p className="text-xs text-slate-500 font-mono">
+                            <p className="text-xs text-[#8E96A4] font-mono">
                               {p.id}
                               {p.age ? ` · ${p.age}y` : ''}
                               {p.gender ? ` · ${p.gender}` : ''}
                             </p>
                           </td>
-                          <td className="px-4 py-3 font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap">
+                          <td className="px-4 py-3 font-mono text-xs text-[#C7CDD6] tabular-nums whitespace-nowrap">
                             {p.phone || '—'}
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-700 max-w-[200px] truncate">
+                          <td className="px-4 py-3 text-xs text-[#C7CDD6] max-w-[200px] truncate">
                             {p.chiefComplaint || '—'}
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
+                          <td className="px-4 py-3 text-xs text-[#A6ADB7] whitespace-nowrap">
                             {p.patientType}
                           </td>
                           <td
@@ -1113,21 +1116,21 @@ export function PatientsView({
                               <button
                                 type="button"
                                 onClick={() => onOpenDentalChart(p.id)}
-                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                className="rounded-md border border-white/[0.08] bg-[#171C22] px-2.5 py-1 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
                               >
                                 Chart
                               </button>
                               <button
                                 type="button"
                                 onClick={() => onGeneratePrescription(p.id)}
-                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                className="rounded-md border border-white/[0.08] bg-[#171C22] px-2.5 py-1 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
                               >
                                 Rx
                               </button>
                               <button
                                 type="button"
                                 onClick={() => onBookForPatient(p.id)}
-                                className="rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                                className="rounded-md border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-2.5 py-1 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16"
                               >
                                 Book
                               </button>
@@ -1139,7 +1142,7 @@ export function PatientsView({
                   </tbody>
                 </table>
               </div>
-              <div className="p-3 border-t border-slate-100">
+              <div className="p-3 border-t border-white/[0.06]">
                 <LoadMoreBar
                   shownCount={visiblePatients.length}
                   totalCount={filteredPatients.length}
@@ -1155,13 +1158,13 @@ export function PatientsView({
 
         {/* Selected Patient Profile & History Panel */}
         {selectedPatient && patientHistory && (
-          <aside className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 space-y-5">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+          <aside className="lg:col-span-5 rounded-2xl border border-white/[0.08] bg-[#171C22] p-5 space-y-5">
+            <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] pb-4">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-[#F5F5F2]">
                   {selectedPatient.name || 'Unnamed Patient'}
                 </h3>
-                <p className="text-xs text-slate-500 font-mono mt-0.5">
+                <p className="text-xs text-[#8E96A4] font-mono mt-0.5">
                   {selectedPatient.id} · {selectedPatient.patientType} · Registered{' '}
                   {formatDisplayDate(selectedPatient.createdAt)}
                 </p>
@@ -1173,7 +1176,7 @@ export function PatientsView({
                     setEditError(null);
                     setEditingPatient({ ...selectedPatient });
                   }}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                  className="rounded-lg p-1.5 text-[#8E96A4] hover:bg-[#1D242C] hover:text-[#F5F5F2]"
                   title="Edit patient details"
                   aria-label="Edit patient details"
                 >
@@ -1183,7 +1186,7 @@ export function PatientsView({
                   <button
                     type="button"
                     onClick={() => setDeleteTargetPatient(selectedPatient)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded-lg p-1.5 text-[#778190] hover:bg-[#E36B6B]/12 hover:text-[#E36B6B]"
                     title="Delete patient"
                     aria-label="Delete patient"
                   >
@@ -1196,7 +1199,7 @@ export function PatientsView({
                     setSelectedPatientId(null);
                     setEditingPatient(null);
                   }}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  className="rounded-lg p-1.5 text-[#778190] hover:bg-[#1D242C] hover:text-[#A6ADB7]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1205,18 +1208,18 @@ export function PatientsView({
 
             {editingPatient ? (
               <div className="space-y-3">
-                <p className="text-xs font-semibold text-teal-800">
+                <p className="text-xs font-semibold text-[#E8CC8D]">
                   Edit Patient Record (logged to AuditLog)
                 </p>
                 {editError && (
-                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                  <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3 py-2 text-xs text-[#F3A5A5]">
                     {editError}
                   </div>
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Patient Name <span className="text-rose-600">*</span>
+                    <label className="block text-xs font-medium text-[#A6ADB7] mb-1">
+                      Patient Name <span className="text-[#E36B6B]">*</span>
                     </label>
                     <VoiceInputField
                       value={editingPatient.name}
@@ -1231,14 +1234,14 @@ export function PatientsView({
                           onChange={(e) =>
                             setEditingPatient({ ...editingPatient, name: e.target.value })
                           }
-                          className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-1.5 text-sm"
+                          className="w-full rounded-lg border border-white/14 pl-3 pr-9 py-1.5 text-sm"
                         />
                       )}
                     </VoiceInputField>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Age <span className="text-rose-600">*</span>
+                    <label className="block text-xs font-medium text-[#A6ADB7] mb-1">
+                      Age <span className="text-[#E36B6B]">*</span>
                     </label>
                     <VoiceInputField
                       value={editingPatient.age}
@@ -1256,21 +1259,21 @@ export function PatientsView({
                           onChange={(e) =>
                             setEditingPatient({ ...editingPatient, age: e.target.value })
                           }
-                          className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-1.5 text-sm font-mono"
+                          className="w-full rounded-lg border border-white/14 pl-3 pr-9 py-1.5 text-sm font-mono"
                         />
                       )}
                     </VoiceInputField>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Gender <span className="text-rose-600">*</span>
+                    <label className="block text-xs font-medium text-[#A6ADB7] mb-1">
+                      Gender <span className="text-[#E36B6B]">*</span>
                     </label>
                     <select
                       value={editingPatient.gender}
                       onChange={(e) =>
                         setEditingPatient({ ...editingPatient, gender: e.target.value as Gender })
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-sm"
                     >
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
@@ -1278,7 +1281,7 @@ export function PatientsView({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Phone</label>
+                    <label className="block text-xs font-medium text-[#A6ADB7] mb-1">Phone</label>
                     <VoiceInputField
                       value={editingPatient.phone}
                       onChangeValue={(next) => setEditingPatient({ ...editingPatient, phone: next })}
@@ -1293,24 +1296,24 @@ export function PatientsView({
                           onChange={(e) =>
                             setEditingPatient({ ...editingPatient, phone: e.target.value })
                           }
-                          className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-1.5 text-sm"
+                          className="w-full rounded-lg border border-white/14 pl-3 pr-9 py-1.5 text-sm"
                         />
                       )}
                     </VoiceInputField>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Email</label>
+                    <label className="block text-xs font-medium text-[#A6ADB7] mb-1">Email</label>
                     <input
                       type="email"
                       value={editingPatient.email}
                       onChange={(e) =>
                         setEditingPatient({ ...editingPatient, email: e.target.value })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      className="w-full rounded-lg border border-white/14 px-3 py-1.5 text-sm"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                    <label className="block text-xs font-medium text-[#A6ADB7] mb-1.5">
                       Chief Complaint
                     </label>
                     <ChiefComplaintSelector
@@ -1330,7 +1333,7 @@ export function PatientsView({
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Address</label>
+                    <label className="block text-xs font-medium text-[#A6ADB7] mb-1">Address</label>
                     <VoiceInputField
                       value={editingPatient.address}
                       onChangeValue={(next) => setEditingPatient({ ...editingPatient, address: next })}
@@ -1344,14 +1347,14 @@ export function PatientsView({
                           onChange={(e) =>
                             setEditingPatient({ ...editingPatient, address: e.target.value })
                           }
-                          className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-1.5 text-sm"
+                          className="w-full rounded-lg border border-white/14 pl-3 pr-9 py-1.5 text-sm"
                         />
                       )}
                     </VoiceInputField>
                   </div>
                   <div className="col-span-1 sm:col-span-2">
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <label className="block text-xs font-medium text-slate-600">
+                      <label className="block text-xs font-medium text-[#A6ADB7]">
                         Additional Notes
                       </label>
                       <VoiceLanguageToggle />
@@ -1369,7 +1372,7 @@ export function PatientsView({
                           onChange={(e) =>
                             setEditingPatient({ ...editingPatient, notes: e.target.value })
                           }
-                          className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-1.5 text-sm"
+                          className="w-full rounded-lg border border-white/14 pl-3 pr-9 py-1.5 text-sm"
                         />
                       )}
                     </VoiceInputField>
@@ -1379,14 +1382,14 @@ export function PatientsView({
                   <button
                     type="button"
                     onClick={() => setEditingPatient(null)}
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600"
+                    className="rounded-lg border border-white/[0.08] px-3 py-1.5 text-xs font-medium text-[#A6ADB7]"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={handleStartConfirmUpdate}
-                    className="rounded-lg bg-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                    className="rounded-lg bg-[#D6B46A] px-3.5 py-1.5 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
                   >
                     Review & Save Change
                   </button>
@@ -1396,47 +1399,47 @@ export function PatientsView({
               <>
                 <dl className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <dt className="text-slate-500">Phone</dt>
-                    <dd className="mt-0.5 font-mono font-medium text-slate-900">
+                    <dt className="text-[#8E96A4]">Phone</dt>
+                    <dd className="mt-0.5 font-mono font-medium text-[#F5F5F2]">
                       {selectedPatient.phone || 'Not provided'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-slate-500">Age / Gender</dt>
-                    <dd className="mt-0.5 font-medium text-slate-900">
+                    <dt className="text-[#8E96A4]">Age / Gender</dt>
+                    <dd className="mt-0.5 font-medium text-[#F5F5F2]">
                       {selectedPatient.age || '—'} · {selectedPatient.gender || '—'}
                     </dd>
                   </div>
                   {selectedPatient.email && (
                     <div className="col-span-2">
-                      <dt className="text-slate-500">Email</dt>
-                      <dd className="mt-0.5 text-slate-800">{selectedPatient.email}</dd>
+                      <dt className="text-[#8E96A4]">Email</dt>
+                      <dd className="mt-0.5 text-[#E4E7EC]">{selectedPatient.email}</dd>
                     </div>
                   )}
                   {selectedPatient.address && (
                     <div className="col-span-2">
-                      <dt className="text-slate-500">Address</dt>
-                      <dd className="mt-0.5 text-slate-800">{selectedPatient.address}</dd>
+                      <dt className="text-[#8E96A4]">Address</dt>
+                      <dd className="mt-0.5 text-[#E4E7EC]">{selectedPatient.address}</dd>
                     </div>
                   )}
                   <div className="col-span-2">
-                    <dt className="text-slate-500">Chief Complaint</dt>
-                    <dd className="mt-0.5 font-medium text-slate-900">
+                    <dt className="text-[#8E96A4]">Chief Complaint</dt>
+                    <dd className="mt-0.5 font-medium text-[#F5F5F2]">
                       {selectedPatient.chiefComplaint || '—'}
                     </dd>
                   </div>
                   <div className="col-span-2">
-                    <dt className="text-slate-500">Medical History & Allergies</dt>
+                    <dt className="text-[#8E96A4]">Medical History & Allergies</dt>
                     <dd className="mt-1">
                       {!selectedPatient.medicalHistory?.trim() ? (
-                        <span className="text-slate-500">None recorded</span>
+                        <span className="text-[#8E96A4]">None recorded</span>
                       ) : selectedPatient.medicalHistory.trim().toLowerCase() === 'none of the above' ? (
-                        <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        <span className="inline-flex items-center rounded-md border border-[#42B883]/30 bg-[#42B883]/12 px-2 py-0.5 text-[11px] font-semibold text-[#7ED9B0]">
                           None of the Above
                         </span>
                       ) : (
-                        <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-2 text-xs text-amber-950 flex items-start gap-2">
-                          <AlertTriangle className="h-3.5 w-3.5 text-amber-700 shrink-0 mt-0.5" />
+                        <div className="rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 px-2.5 py-2 text-xs text-[#F5D391] flex items-start gap-2">
+                          <AlertTriangle className="h-3.5 w-3.5 text-[#E6AE52] shrink-0 mt-0.5" />
                           <span className="leading-relaxed font-medium">
                             {selectedPatient.medicalHistory}
                           </span>
@@ -1446,8 +1449,8 @@ export function PatientsView({
                   </div>
                   {selectedPatient.notes && (
                     <div className="col-span-2">
-                      <dt className="text-slate-500">Additional Notes</dt>
-                      <dd className="mt-0.5 text-slate-700">{selectedPatient.notes}</dd>
+                      <dt className="text-[#8E96A4]">Additional Notes</dt>
+                      <dd className="mt-0.5 text-[#C7CDD6]">{selectedPatient.notes}</dd>
                     </div>
                   )}
                 </dl>
@@ -1457,7 +1460,7 @@ export function PatientsView({
                   <button
                     type="button"
                     onClick={() => onBookForPatient(selectedPatient.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#D6B46A] px-3 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A]"
                   >
                     <Calendar className="h-3.5 w-3.5" />
                     Book Appointment
@@ -1465,25 +1468,25 @@ export function PatientsView({
                   <button
                     type="button"
                     onClick={() => onGeneratePrescription(selectedPatient.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
                   >
-                    <Pill className="h-3.5 w-3.5 text-teal-600" />
+                    <Pill className="h-3.5 w-3.5 text-[#D6B46A]" />
                     Generate Prescription
                   </button>
                   <button
                     type="button"
                     onClick={() => onGenerateInvoice(selectedPatient.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
                   >
-                    <FileText className="h-3.5 w-3.5 text-sky-600" />
+                    <FileText className="h-3.5 w-3.5 text-[#38A8A0]" />
                     Generate Invoice
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenDentalChart(selectedPatient.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-2 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B]"
                   >
-                    <Smile className="h-3.5 w-3.5 text-teal-600" />
+                    <Smile className="h-3.5 w-3.5 text-[#D6B46A]" />
                     Dental Chart ({patientHistory.chartEntries.length})
                   </button>
                   <PatientCommGroup
@@ -1512,8 +1515,8 @@ export function PatientsView({
                     onClick={() => handleTogglePatientWhatsAppOptOut(selectedPatient)}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors ${
                       isPatientWhatsAppOptedOut(selectedPatient)
-                        ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        ? 'border-[#E36B6B]/30 bg-[#E36B6B]/12 text-[#F3A5A5] hover:bg-[#E36B6B]/18'
+                        : 'border-white/[0.08] bg-[#171C22] text-[#A6ADB7] hover:bg-[#12161B]'
                     }`}
                   >
                     {isPatientWhatsAppOptedOut(selectedPatient)
@@ -1523,73 +1526,73 @@ export function PatientsView({
                 </div>
 
                 {/* Financial Summary */}
-                <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-4 text-xs">
+                <div className="grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-4 text-xs">
                   <div>
-                    <p className="text-slate-500">Billed</p>
-                    <p className="font-mono font-semibold text-slate-900 tabular-nums mt-0.5">
+                    <p className="text-[#8E96A4]">Billed</p>
+                    <p className="font-mono font-semibold text-[#F5F5F2] tabular-nums mt-0.5">
                       {formatCurrency(patientHistory.totalBilled, currency)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-slate-500">Paid</p>
-                    <p className="font-mono font-semibold text-emerald-700 tabular-nums mt-0.5">
+                    <p className="text-[#8E96A4]">Paid</p>
+                    <p className="font-mono font-semibold text-[#42B883] tabular-nums mt-0.5">
                       {formatCurrency(patientHistory.totalPaid, currency)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-slate-500">Pending</p>
-                    <p className="font-mono font-semibold text-amber-700 tabular-nums mt-0.5">
+                    <p className="text-[#8E96A4]">Pending</p>
+                    <p className="font-mono font-semibold text-[#E6AE52] tabular-nums mt-0.5">
                       {formatCurrency(patientHistory.pending, currency)}
                     </p>
                   </div>
                 </div>
 
                 {/* Invoice History */}
-                <div className="border-t border-slate-100 pt-4 space-y-2.5">
+                <div className="border-t border-white/[0.06] pt-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                      <CreditCard className="h-3.5 w-3.5 text-teal-600" />
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E4E7EC]">
+                      <CreditCard className="h-3.5 w-3.5 text-[#D6B46A]" />
                       <span>Invoice History ({patientHistory.invoices.length})</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => onGenerateInvoice(selectedPatient.id)}
-                      className="text-[11px] font-semibold text-teal-700 hover:underline"
+                      className="text-[11px] font-semibold text-[#D6B46A] hover:underline"
                     >
                       + Generate Invoice
                     </button>
                   </div>
                   {patientHistory.invoices.length === 0 ? (
-                    <p className="text-xs text-slate-500">No invoices generated yet.</p>
+                    <p className="text-xs text-[#8E96A4]">No invoices generated yet.</p>
                   ) : (
                     <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
                       {patientHistory.invoices.map((inv) => {
                         const statusStyle =
                           inv.status === 'Paid'
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                            ? 'border-[#42B883]/30 bg-[#42B883]/12 text-[#7ED9B0]'
                             : inv.status === 'Partial'
-                              ? 'border-amber-200 bg-amber-50 text-amber-800'
-                              : 'border-rose-200 bg-rose-50 text-rose-800';
+                              ? 'border-[#E6AE52]/30 bg-[#E6AE52]/12 text-[#F5D391]'
+                              : 'border-[#E36B6B]/30 bg-[#E36B6B]/12 text-[#F3A5A5]';
                         return (
                           <div
                             key={inv.id}
-                            className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs space-y-1"
+                            className="rounded-lg border border-white/[0.08] bg-[#12161B] px-3 py-2 text-xs space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono font-semibold text-teal-800">
+                              <span className="font-mono font-semibold text-[#E8CC8D]">
                                 {inv.invoiceNumber || inv.id}
                               </span>
                               <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${statusStyle}`}>
                                 {inv.status}
                               </span>
                             </div>
-                            <p className="text-slate-700 truncate">
+                            <p className="text-[#C7CDD6] truncate">
                               {inv.treatmentName || 'Dental Invoice'}
                             </p>
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#A6ADB7]">
                               <span>{formatDisplayDate(inv.billingDate)}</span>
                               <span>
-                                Total: <strong className="text-slate-900">{formatCurrency(inv.totalAmount, currency)}</strong>
+                                Total: <strong className="text-[#F5F5F2]">{formatCurrency(inv.totalAmount, currency)}</strong>
                                 {inv.balance > 0 ? ` · Due: ${formatCurrency(inv.balance, currency)}` : ''}
                               </span>
                             </div>
@@ -1601,10 +1604,10 @@ export function PatientsView({
                 </div>
 
                 {/* Detailed Treatment History (From Prescriptions & Treatment Log) */}
-                <div className="border-t border-slate-100 pt-4 space-y-2.5">
+                <div className="border-t border-white/[0.06] pt-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                      <Pill className="h-3.5 w-3.5 text-teal-600" />
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E4E7EC]">
+                      <Pill className="h-3.5 w-3.5 text-[#D6B46A]" />
                       <span>
                         Treatment History (
                         {patientHistory.rxTreatmentHistory.length + patientHistory.treatments.length})
@@ -1613,7 +1616,7 @@ export function PatientsView({
                   </div>
                   {patientHistory.rxTreatmentHistory.length === 0 &&
                   patientHistory.treatments.length === 0 ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[#8E96A4]">
                       No recorded treatment plans or procedures yet.
                     </p>
                   ) : (
@@ -1621,15 +1624,15 @@ export function PatientsView({
                       {patientHistory.rxTreatmentHistory.map((item) => (
                         <div
                           key={item.key}
-                          className="rounded-lg border border-teal-100 bg-teal-50/40 px-3 py-2 text-xs space-y-1"
+                          className="rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3 py-2 text-xs space-y-1"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <span className="font-semibold text-slate-900">
+                              <span className="font-semibold text-[#F5F5F2]">
                                 {item.treatmentName}
                               </span>
                               {item.toothNumbers.length > 0 && (
-                                <span className="ml-1.5 font-mono font-bold text-teal-800">
+                                <span className="ml-1.5 font-mono font-bold text-[#E8CC8D]">
                                   #{item.toothNumbers.join(', ')}
                                 </span>
                               )}
@@ -1637,14 +1640,14 @@ export function PatientsView({
                             <span
                               className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                 item.status === 'Done'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-amber-100 text-amber-800'
+                                  ? 'bg-[#42B883]/18 text-[#7ED9B0]'
+                                  : 'bg-[#E6AE52]/18 text-[#F5D391]'
                               }`}
                             >
                               {item.status}
                             </span>
                           </div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A6ADB7]">
                             <span className="font-mono">
                               {formatDisplayDate(item.date)} · {formatCurrency(item.charges, currency)}
                             </span>
@@ -1652,12 +1655,12 @@ export function PatientsView({
                               <button
                                 type="button"
                                 onClick={() => onOpenPrescription(item.prescriptionId)}
-                                className="font-mono font-semibold text-teal-700 hover:text-teal-900 underline"
+                                className="font-mono font-semibold text-[#D6B46A] hover:text-[#E8CC8D] underline"
                               >
                                 Reopen {item.prescriptionId}
                               </button>
                             ) : (
-                              <span className="font-mono text-slate-500">
+                              <span className="font-mono text-[#8E96A4]">
                                 {item.prescriptionId}
                               </span>
                             )}
@@ -1670,40 +1673,40 @@ export function PatientsView({
                         return (
                           <div
                             key={t.id}
-                            className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs space-y-0.5"
+                            className="rounded-lg border border-white/[0.06] bg-[#12161B] px-3 py-2 text-xs space-y-0.5"
                           >
                             <div className="flex justify-between gap-2">
-                              <span className="font-semibold text-slate-900">
+                              <span className="font-semibold text-[#F5F5F2]">
                                 {t.treatmentName}
                                 {t.toothNumber ? ` (Tooth ${t.toothNumber})` : ''}
                               </span>
-                              <span className="font-mono text-slate-700 tabular-nums shrink-0">
+                              <span className="font-mono text-[#C7CDD6] tabular-nums shrink-0">
                                 {formatCurrency(t.totalCost, currency)}
                               </span>
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                              <p className="text-slate-500">
+                              <p className="text-[#8E96A4]">
                                 {formatDisplayDate(t.treatmentDate)}
                                 {ledgerEntry ? ` · ${ledgerEntry.status}` : ''}
                                 {t.details ? ` · ${t.details}` : ''}
                               </p>
                               {ledgerEntry && ledgerEntry.isBillable && (
                                 <p className="font-mono tabular-nums">
-                                  <span className="text-emerald-700">
+                                  <span className="text-[#42B883]">
                                     Paid {formatCurrency(ledgerEntry.totalPaid, currency)}
                                   </span>
                                   {ledgerEntry.remainingBalance > 0 ? (
-                                    <span className="text-amber-700 font-semibold">
+                                    <span className="text-[#E6AE52] font-semibold">
                                       {' '}
                                       · Bal {formatCurrency(ledgerEntry.remainingBalance, currency)}
                                     </span>
                                   ) : (
-                                    <span className="text-emerald-700 font-semibold"> · Paid</span>
+                                    <span className="text-[#42B883] font-semibold"> · Paid</span>
                                   )}
                                 </p>
                               )}
                               {ledgerEntry && !ledgerEntry.isBillable && (
-                                <span className="text-amber-700 font-medium">No payment due</span>
+                                <span className="text-[#E6AE52] font-medium">No payment due</span>
                               )}
                             </div>
                           </div>
@@ -1714,9 +1717,9 @@ export function PatientsView({
                 </div>
 
                 {/* Visits & Prescriptions Timeline */}
-                <div className="border-t border-slate-100 pt-4 space-y-2.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                    <Stethoscope className="h-3.5 w-3.5 text-teal-600" />
+                <div className="border-t border-white/[0.06] pt-4 space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E4E7EC]">
+                    <Stethoscope className="h-3.5 w-3.5 text-[#D6B46A]" />
                     <span>
                       Visits & Prescriptions ({patientHistory.appointments.length} visits ·{' '}
                       {patientHistory.prescriptions.length} Rx)
@@ -1724,19 +1727,19 @@ export function PatientsView({
                   </div>
                   {patientHistory.appointments.length === 0 &&
                   patientHistory.prescriptions.length === 0 ? (
-                    <p className="text-xs text-slate-500">No visits or prescriptions yet.</p>
+                    <p className="text-xs text-[#8E96A4]">No visits or prescriptions yet.</p>
                   ) : (
                     <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
                       {patientHistory.prescriptions.map((rx) => (
                         <div
                           key={rx.id}
-                          className="rounded-lg border border-slate-100 px-3 py-2 text-xs flex items-center justify-between gap-2"
+                          className="rounded-lg border border-white/[0.06] px-3 py-2 text-xs flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
-                            <p className="font-medium text-slate-900 truncate">
+                            <p className="font-medium text-[#F5F5F2] truncate">
                               {rx.diagnosis || rx.chiefComplaint || 'Clinical Prescription'}
                             </p>
-                            <p className="text-slate-500 font-mono text-[11px]">
+                            <p className="text-[#8E96A4] font-mono text-[11px]">
                               {formatDisplayDate(rx.prescriptionDate)} · {rx.id} (v{rx.version || 1})
                             </p>
                           </div>
@@ -1744,7 +1747,7 @@ export function PatientsView({
                             <button
                               type="button"
                               onClick={() => onOpenPrescription(rx.id)}
-                              className="shrink-0 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                              className="shrink-0 rounded-md border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-2.5 py-1 text-[11px] font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16"
                             >
                               Open Rx
                             </button>
@@ -1754,13 +1757,13 @@ export function PatientsView({
                       {patientHistory.appointments.map((a) => (
                         <div
                           key={a.id}
-                          className="rounded-lg border border-slate-100 px-3 py-2 text-xs"
+                          className="rounded-lg border border-white/[0.06] px-3 py-2 text-xs"
                         >
                           <div className="flex justify-between gap-2">
-                            <span className="font-medium text-slate-800">{a.chiefComplaint}</span>
-                            <span className="text-slate-500">{a.status}</span>
+                            <span className="font-medium text-[#E4E7EC]">{a.chiefComplaint}</span>
+                            <span className="text-[#8E96A4]">{a.status}</span>
                           </div>
-                          <p className="text-slate-500 mt-0.5 font-mono">
+                          <p className="text-[#8E96A4] mt-0.5 font-mono">
                             {formatDisplayDate(a.date)} · {a.id}
                             {a.totalCharges > 0
                               ? ` · ${formatCurrency(a.totalCharges, currency)}`

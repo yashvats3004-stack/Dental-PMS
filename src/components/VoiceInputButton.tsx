@@ -23,20 +23,20 @@ export function VoiceLanguageToggle({ className = '' }: VoiceLanguageToggleProps
 
   return (
     <div
-      className={`inline-flex items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[10px] font-semibold ${className}`}
+      className={`inline-flex items-center gap-0.5 rounded-md border border-white/[0.08] bg-[#12161B] p-0.5 text-[10px] font-semibold ${className}`}
       role="group"
       aria-label="Voice typing language"
       title="Select voice typing language"
     >
-      <Mic className="h-3 w-3 text-teal-700 ml-1 mr-0.5 shrink-0" aria-hidden="true" />
+      <Mic className="h-3 w-3 text-[#D6B46A] ml-1 mr-0.5 shrink-0" aria-hidden="true" />
       <button
         type="button"
         onClick={() => setLanguage('en-IN')}
         aria-pressed={language === 'en-IN'}
         className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap ${
           language === 'en-IN'
-            ? 'bg-teal-700 text-white shadow-2xs'
-            : 'text-slate-600 hover:text-slate-900'
+            ? 'bg-[#D6B46A] text-[#0B0D10] shadow-2xs'
+            : 'text-[#A6ADB7] hover:text-[#F5F5F2]'
         }`}
         title="English (India) — en-IN"
       >
@@ -48,8 +48,8 @@ export function VoiceLanguageToggle({ className = '' }: VoiceLanguageToggleProps
         aria-pressed={language === 'hi-IN'}
         className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap ${
           language === 'hi-IN'
-            ? 'bg-amber-600 text-white shadow-2xs'
-            : 'text-slate-600 hover:text-slate-900'
+            ? 'bg-[#E6AE52] text-[#0B0D10] shadow-2xs'
+            : 'text-[#A6ADB7] hover:text-[#F5F5F2]'
         }`}
         title="Hindi (India) — hi-IN"
       >
@@ -249,12 +249,12 @@ export function VoiceInputButton({
         }
         className={`inline-flex ${btnSize} items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-teal-700 ${
           isListening
-            ? 'border-rose-500 bg-rose-50 text-rose-600 animate-pulse'
+            ? 'border-rose-500 bg-[#E36B6B]/12 text-[#E36B6B] animate-pulse'
             : isRequestingPermission
-            ? 'border-teal-400 bg-teal-50 text-teal-700'
+            ? 'border-[#D6B46A]/30 bg-[#D6B46A]/10 text-[#D6B46A]'
             : !isSupported
-            ? 'border-slate-200 bg-slate-50 text-slate-400 hover:bg-slate-100'
-            : 'border-transparent bg-transparent text-teal-700 hover:border-teal-200 hover:bg-teal-50'
+            ? 'border-white/[0.08] bg-[#12161B] text-[#778190] hover:bg-[#1D242C]'
+            : 'border-transparent bg-transparent text-[#D6B46A] hover:border-[#D6B46A]/45 hover:bg-[#D6B46A]/10'
         }`}
       >
         {isListening ? (
@@ -281,20 +281,20 @@ export function VoiceInputButton({
                 transform: popoverCoords.placeBelow ? 'none' : 'translateY(-100%)',
                 zIndex: 10000,
               }}
-              className="no-print flex flex-col gap-1 w-[260px] max-w-[calc(100vw-24px)] rounded-lg border border-rose-200 bg-white px-2.5 py-2 shadow-xl text-left"
+              className="no-print flex flex-col gap-1 w-[260px] max-w-[calc(100vw-24px)] rounded-lg border border-[#E36B6B]/30 bg-[#171C22] px-2.5 py-2 shadow-xl text-left"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-700">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#E36B6B]">
                   <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
                   Listening ({language === 'hi-IN' ? 'Hindi' : 'English'})
                 </span>
-                <div className="inline-flex items-center gap-0.5 rounded bg-slate-100 p-0.5 text-[9px] font-bold">
+                <div className="inline-flex items-center gap-0.5 rounded bg-[#1D242C] p-0.5 text-[9px] font-bold">
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleSwitchLanguageWhileListening('en-IN')}
                     className={`rounded px-1.5 py-0.5 ${
-                      language === 'en-IN' ? 'bg-teal-700 text-white' : 'text-slate-600'
+                      language === 'en-IN' ? 'bg-[#D6B46A] text-[#0B0D10]' : 'text-[#A6ADB7]'
                     }`}
                   >
                     EN
@@ -304,14 +304,14 @@ export function VoiceInputButton({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleSwitchLanguageWhileListening('hi-IN')}
                     className={`rounded px-1.5 py-0.5 ${
-                      language === 'hi-IN' ? 'bg-amber-600 text-white' : 'text-slate-600'
+                      language === 'hi-IN' ? 'bg-[#E6AE52] text-[#0B0D10]' : 'text-[#A6ADB7]'
                     }`}
                   >
                     हिं
                   </button>
                 </div>
               </div>
-              <p className="text-[11px] text-slate-600 leading-snug break-words">
+              <p className="text-[11px] text-[#A6ADB7] leading-snug break-words">
                 {interimText || 'Speak now… tap mic again to stop.'}
               </p>
             </div>
@@ -326,9 +326,9 @@ export function VoiceInputButton({
                 transform: popoverCoords.placeBelow ? 'none' : 'translateY(-100%)',
                 zIndex: 10000,
               }}
-              className="no-print flex items-center gap-2 w-[260px] max-w-[calc(100vw-24px)] rounded-lg border border-teal-200 bg-white px-2.5 py-2 shadow-xl text-left text-[11px] text-slate-700"
+              className="no-print flex items-center gap-2 w-[260px] max-w-[calc(100vw-24px)] rounded-lg border border-[#D6B46A]/30 bg-[#171C22] px-2.5 py-2 shadow-xl text-left text-[11px] text-[#C7CDD6]"
             >
-              <Loader2 className="h-3.5 w-3.5 text-teal-700 animate-spin shrink-0" />
+              <Loader2 className="h-3.5 w-3.5 text-[#D6B46A] animate-spin shrink-0" />
               <span className="leading-snug flex-1">
                 Waiting for your browser’s microphone permission popup…
               </span>
@@ -343,7 +343,7 @@ export function VoiceInputButton({
                 transform: popoverCoords.placeBelow ? 'none' : 'translateY(-100%)',
                 zIndex: 10000,
               }}
-              className="no-print flex flex-col gap-2 w-[264px] max-w-[calc(100vw-24px)] rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-950 shadow-xl"
+              className="no-print flex flex-col gap-2 w-[264px] max-w-[calc(100vw-24px)] rounded-lg border border-[#E6AE52]/30 bg-[#E6AE52]/12 px-2.5 py-2 text-[11px] text-[#F5D391] shadow-xl"
             >
               <div className="flex items-start gap-1.5">
                 <span className="leading-snug flex-1">{error}</span>
@@ -351,7 +351,7 @@ export function VoiceInputButton({
                   type="button"
                   onClick={clearError}
                   aria-label="Dismiss voice typing message"
-                  className="text-amber-700 hover:text-amber-950 shrink-0"
+                  className="text-[#E6AE52] hover:text-[#F5D391] shrink-0"
                 >
                   <X className="h-3 w-3" />
                 </button>

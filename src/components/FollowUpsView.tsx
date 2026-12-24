@@ -48,6 +48,7 @@ export function FollowUpsView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCompleted, setShowCompleted] = useState(false);
+  const submittingRef = useRef(false);
   const reqIdRef = useRef<string>(generateRequestId());
 
   const [pendingStatusUpdate, setPendingStatusUpdate] = useState<{
@@ -96,42 +97,42 @@ export function FollowUpsView({
         key: 'overdue',
         title: 'Overdue Follow-ups',
         subtitle: 'Past scheduled follow-up date',
-        accentText: 'text-rose-700',
+        accentText: 'text-[#E36B6B]',
         items: overdue,
       },
       {
         key: 'today',
         title: 'Due Today',
         subtitle: formatDisplayDate(getTodayISO()),
-        accentText: 'text-amber-700',
+        accentText: 'text-[#E6AE52]',
         items: today,
       },
       {
         key: 'tomorrow',
         title: 'Due Tomorrow',
         subtitle: formatDisplayDate(addDaysISO(getTodayISO(), 1)),
-        accentText: 'text-teal-700',
+        accentText: 'text-[#D6B46A]',
         items: tomorrow,
       },
       {
         key: 'in2days',
         title: 'Due in 2 Days',
         subtitle: formatDisplayDate(addDaysISO(getTodayISO(), 2)),
-        accentText: 'text-sky-700',
+        accentText: 'text-[#38A8A0]',
         items: in2Days,
       },
       {
         key: 'in3days',
         title: 'Due in 3 Days',
         subtitle: formatDisplayDate(addDaysISO(getTodayISO(), 3)),
-        accentText: 'text-slate-700',
+        accentText: 'text-[#C7CDD6]',
         items: in3Days,
       },
       {
         key: 'upcoming',
         title: 'Upcoming Follow-ups',
         subtitle: '4+ days ahead',
-        accentText: 'text-slate-700',
+        accentText: 'text-[#C7CDD6]',
         items: upcoming,
       },
     ];
@@ -141,6 +142,7 @@ export function FollowUpsView({
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || submittingRef.current) return;
     setError(null);
     const patient = dataset.patients.find((p) => p.id === patientId);
     if (!patient) {
@@ -168,6 +170,7 @@ export function FollowUpsView({
       updatedAt: now,
     };
 
+    submittingRef.current = true;
     setSaving(true);
     try {
       await onCreateFollowUp(record, reqIdRef.current);
@@ -179,12 +182,14 @@ export function FollowUpsView({
     } catch (err: any) {
       setError(err?.message || 'Could not save follow-up to Google Sheets.');
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };
 
   const confirmStatusChange = async () => {
-    if (!pendingStatusUpdate) return;
+    if (!pendingStatusUpdate || saving || submittingRef.current) return;
+    submittingRef.current = true;
     setSaving(true);
     try {
       const { followUp, nextStatus } = pendingStatusUpdate;
@@ -200,6 +205,7 @@ export function FollowUpsView({
       );
       setPendingStatusUpdate(null);
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };
@@ -207,39 +213,39 @@ export function FollowUpsView({
   const renderGroupCard = (group: FollowUpGroup) => (
     <section
       key={group.key}
-      className="rounded-xl border border-slate-200 bg-white overflow-hidden"
+      className="rounded-xl border border-white/[0.08] bg-[#171C22] overflow-hidden"
     >
-      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-5 py-3">
+      <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#12161B] px-5 py-3">
         <div>
           <h3 className={`text-sm font-bold ${group.accentText}`}>{group.title}</h3>
-          <p className="text-xs text-slate-500">{group.subtitle}</p>
+          <p className="text-xs text-[#8E96A4]">{group.subtitle}</p>
         </div>
-        <span className="font-mono text-xs font-semibold text-slate-600 tabular-nums">
+        <span className="font-mono text-xs font-semibold text-[#A6ADB7] tabular-nums">
           {group.items.length}
         </span>
       </div>
 
       {group.items.length === 0 ? (
-        <p className="px-5 py-5 text-xs text-slate-500">No follow-ups in this group.</p>
+        <p className="px-5 py-5 text-xs text-[#8E96A4]">No follow-ups in this group.</p>
       ) : (
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-white/[0.06]">
           {group.items.map((item) => (
             <div
               key={item.id}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 hover:bg-[#12161B]"
             >
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold text-[#F5F5F2]">
                   {item.patientName || item.patientId}
-                  <span className="ml-2 font-mono text-xs font-normal text-slate-500">
+                  <span className="ml-2 font-mono text-xs font-normal text-[#8E96A4]">
                     {item.patientPhone || 'No phone'}
                   </span>
                 </p>
-                <p className="text-xs text-slate-700 mt-0.5">
+                <p className="text-xs text-[#C7CDD6] mt-0.5">
                   {item.treatment || 'Follow-up review'}
                   {item.notes ? ` · ${item.notes}` : ''}
                 </p>
-                <p className="text-[11px] font-mono text-slate-500 mt-0.5 tabular-nums">
+                <p className="text-[11px] font-mono text-[#8E96A4] mt-0.5 tabular-nums">
                   {formatDisplayDate(item.followUpDate)} · {formatDisplayTime(item.preferredTime)} ·{' '}
                   {item.id}
                 </p>
@@ -255,7 +261,7 @@ export function FollowUpsView({
                       setPendingStatusUpdate({ followUp: item, nextStatus: next });
                     }
                   }}
-                  className="min-h-[40px] sm:min-h-[36px] rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                  className="min-h-[40px] sm:min-h-[36px] rounded-md border border-white/[0.08] bg-[#171C22] px-2.5 py-1.5 text-xs font-medium text-[#C7CDD6]"
                 >
                   <option value="Pending">Pending</option>
                   <option value="Reminded">Reminded</option>
@@ -298,7 +304,7 @@ export function FollowUpsView({
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-[#A6ADB7]">
             Sending a WhatsApp reminder never creates a duplicate appointment. Follow-ups stay
             visible until you update their status.
           </p>
@@ -307,7 +313,7 @@ export function FollowUpsView({
           <button
             type="button"
             onClick={() => setShowCompleted((v) => !v)}
-            className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="min-h-[40px] rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-2 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B] whitespace-nowrap"
           >
             {showCompleted
               ? 'Hide Completed'
@@ -319,7 +325,7 @@ export function FollowUpsView({
               setError(null);
               setShowAdd((v) => !v);
             }}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#D6B46A] px-4 py-2 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A] whitespace-nowrap"
           >
             <Plus className="h-4 w-4" />
             <span>{showAdd ? 'Close Form' : 'Add Follow-up'}</span>
@@ -331,19 +337,19 @@ export function FollowUpsView({
       {showAdd && (
         <form
           onSubmit={handleAddSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+          className="rounded-xl border border-white/[0.08] bg-[#171C22] p-5 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
             <div className="flex items-center gap-2">
-              <BellRing className="h-4 w-4 text-teal-600" />
-              <h2 className="text-sm font-bold text-slate-900">Schedule Follow-up</h2>
+              <BellRing className="h-4 w-4 text-[#D6B46A]" />
+              <h2 className="text-sm font-bold text-[#F5F5F2]">Schedule Follow-up</h2>
             </div>
             <div className="flex items-center gap-2">
               <VoiceLanguageToggle />
               <button
                 type="button"
                 onClick={() => setShowAdd(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-[#778190] hover:bg-[#1D242C]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -351,21 +357,21 @@ export function FollowUpsView({
           </div>
 
           {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+            <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3 py-2 text-xs text-[#F3A5A5]">
               {error}
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Patient <span className="text-rose-600">*</span>
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                Patient <span className="text-[#E36B6B]">*</span>
               </label>
               <select
                 required
                 value={patientId}
                 onChange={(e) => setPatientId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3 py-2 text-sm"
               >
                 <option value="">Select patient...</option>
                 {dataset.patients.map((p) => (
@@ -377,32 +383,32 @@ export function FollowUpsView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Follow-up Date <span className="text-rose-600">*</span>
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
+                Follow-up Date <span className="text-[#E36B6B]">*</span>
               </label>
               <input
                 type="date"
                 required
                 value={followUpDate}
                 onChange={(e) => setFollowUpDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-white/14 px-3 py-2 text-sm font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">
                 Preferred Time
               </label>
               <input
                 type="time"
                 value={preferredTime}
                 onChange={(e) => setPreferredTime(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-white/14 px-3 py-2 text-sm font-mono"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Treatment</label>
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">Treatment</label>
               <VoiceInputField
                 value={treatment}
                 onChangeValue={setTreatment}
@@ -415,14 +421,14 @@ export function FollowUpsView({
                     value={treatment}
                     onChange={(e) => setTreatment(e.target.value)}
                     placeholder="e.g., Suture removal, Crown cementation, RCT obturation"
-                    className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                    className="w-full rounded-lg border border-white/14 pl-3 pr-9 py-2 text-sm"
                   />
                 )}
               </VoiceInputField>
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+              <label className="block text-xs font-semibold text-[#C7CDD6] mb-1">Notes</label>
               <VoiceInputField
                 value={notes}
                 onChangeValue={setNotes}
@@ -435,7 +441,7 @@ export function FollowUpsView({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Lab crown arrival check, post-op checkup..."
-                    className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm"
+                    className="w-full rounded-lg border border-white/14 pl-3 pr-9 py-2 text-sm"
                   />
                 )}
               </VoiceInputField>
@@ -446,14 +452,14 @@ export function FollowUpsView({
             <button
               type="button"
               onClick={() => setShowAdd(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700"
+              className="rounded-lg border border-white/[0.08] px-4 py-2 text-xs font-medium text-[#C7CDD6]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+              className="rounded-lg bg-[#D6B46A] px-4 py-2 text-xs font-semibold text-[#0B0D10] hover:bg-[#D6B46A] disabled:opacity-60"
             >
               {saving ? 'Saving...' : 'Save Follow-up'}
             </button>
@@ -472,7 +478,7 @@ export function FollowUpsView({
             key: 'closed',
             title: 'Completed & Cancelled Follow-ups',
             subtitle: 'Archived follow-up history',
-            accentText: 'text-slate-700',
+            accentText: 'text-[#C7CDD6]',
             items: grouped.closed,
           })}
         </div>

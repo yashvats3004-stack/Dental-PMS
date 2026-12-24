@@ -59,6 +59,7 @@ export function ClinicSetupWizard({
   const [submitting, setSubmitting] = useState(false);
   const [pickingSheet, setPickingSheet] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
   const requestIdRef = useRef<string>(generateRequestId());
 
   const handlePickExistingSheet = async () => {
@@ -112,6 +113,7 @@ export function ClinicSetupWizard({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || submittingRef.current) return;
     setError(null);
 
     if (
@@ -127,6 +129,7 @@ export function ClinicSetupWizard({
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       await onComplete({
@@ -150,27 +153,27 @@ export function ClinicSetupWizard({
       });
     } catch (err: any) {
       setError(err?.message || 'Clinic setup could not be completed. Please retry.');
-      requestIdRef.current = generateRequestId();
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F8FA] py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-[100dvh] bg-[#0B0D10] text-[#F5F5F2] py-6 sm:py-8 px-4 sm:px-6 lg:px-8 safe-pt footer-badge-safe">
       <div className="mx-auto max-w-5xl">
         <div className="flex items-center justify-between gap-4 pb-5">
           <div className="flex items-center gap-3">
             <ClinicLogo size="sm" />
             <div>
-              <p className="text-sm font-bold text-slate-900">DentFlow PMS</p>
-              <p className="text-xs text-slate-500">Signed in as {user.email}</p>
+              <p className="text-sm font-bold text-[#F5F5F2]">DentFlow PMS</p>
+              <p className="text-xs text-[#8E96A4]">Signed in as {user.email}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onLogout}
             disabled={submitting}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#171C22] px-3 py-2 text-xs font-medium text-[#A6ADB7] hover:bg-[#12161B] transition-colors"
           >
             <LogOut className="h-3.5 w-3.5" />
             Switch account
@@ -181,25 +184,25 @@ export function ClinicSetupWizard({
           {/* Setup Form */}
           <form
             onSubmit={handleSubmit}
-            className="lg:col-span-8 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 space-y-7"
+            className="lg:col-span-8 rounded-2xl border border-white/[0.08] bg-[#171C22] p-5 sm:p-8 space-y-7"
           >
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">Configure your dental clinic</h1>
-              <p className="mt-1.5 text-sm text-slate-600">
+              <h1 className="text-2xl font-bold text-[#F5F5F2]">Configure your dental clinic</h1>
+              <p className="mt-1.5 text-sm text-[#A6ADB7]">
                 Complete your clinic and doctor profile once. Create a new Google Spreadsheet or
                 link an existing one using Google Picker—everything stays in your own Drive.
               </p>
             </div>
 
             {linkedSpreadsheet && (
-              <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-xs text-teal-950">
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#D6B46A]/30 bg-[#D6B46A]/10 p-4 text-xs text-[#E8CC8D]">
                 <div className="flex items-start gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-teal-700 shrink-0 mt-0.5" />
+                  <CheckCircle2 className="h-4 w-4 text-[#D6B46A] shrink-0 mt-0.5" />
                   <div>
                     <p className="font-semibold">
                       Linked Spreadsheet: {linkedSpreadsheet.name || linkedSpreadsheet.id}
                     </p>
-                    <p className="mt-0.5 text-teal-800/90">
+                    <p className="mt-0.5 text-[#E8CC8D]/90">
                       Completing setup will save your clinic profile to this spreadsheet without
                       overwriting any existing patient or clinical rows.
                     </p>
@@ -209,7 +212,7 @@ export function ClinicSetupWizard({
                   <button
                     type="button"
                     onClick={onClearLinkedSpreadsheet}
-                    className="rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-xs font-medium text-teal-800 hover:bg-teal-100/60"
+                    className="rounded-lg border border-[#D6B46A]/30 bg-[#171C22] px-2.5 py-1 text-xs font-medium text-[#E8CC8D] hover:bg-[#D6B46A]/16"
                   >
                     Create new instead
                   </button>
@@ -219,33 +222,33 @@ export function ClinicSetupWizard({
 
             {error && (
               <div
-                className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800"
+                className="flex items-start gap-2.5 rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 p-3.5 text-xs text-[#F3A5A5]"
                 role="alert"
               >
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-[#E36B6B]" />
                 <span>{error}</span>
               </div>
             )}
 
             {/* Section A: Clinic Information */}
             <div className="space-y-4">
-              <div className="border-b border-slate-100 pb-2">
-                <h2 className="text-sm font-bold text-slate-900">1. Clinic Information</h2>
-                <p className="text-xs text-slate-500">
+              <div className="border-b border-white/[0.06] pb-2">
+                <h2 className="text-sm font-bold text-[#F5F5F2]">1. Clinic Information</h2>
+                <p className="text-xs text-[#8E96A4]">
                   Used dynamically on prescriptions, invoices, WhatsApp messages, and dashboard.
                 </p>
               </div>
 
               {/* Clinic Logo */}
-              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.08] bg-[#12161B] p-4">
                 <ClinicLogo logoDataUrl={logoDataUrl} clinicName={clinicName} size="lg" />
                 <div className="flex-1 min-w-[200px]">
-                  <p className="text-sm font-semibold text-slate-900">Clinic Logo (Optional)</p>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-sm font-semibold text-[#F5F5F2]">Clinic Logo (Optional)</p>
+                  <p className="text-xs text-[#8E96A4] mt-0.5">
                     PNG or JPG. Appears on your A4 Prescriptions, Invoices, and Sidebar.
                   </p>
                   <div className="mt-2.5 flex items-center gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B] transition-colors">
                       <Upload className="h-3.5 w-3.5" />
                       <span>{logoDataUrl ? 'Change logo' : 'Upload logo'}</span>
                       <input
@@ -259,7 +262,7 @@ export function ClinicSetupWizard({
                       <button
                         type="button"
                         onClick={() => setLogoDataUrl('')}
-                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:text-rose-600"
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#8E96A4] hover:text-[#E36B6B]"
                       >
                         <X className="h-3.5 w-3.5" />
                         Remove
@@ -271,8 +274,8 @@ export function ClinicSetupWizard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Clinic Name <span className="text-rose-600">*</span>
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
+                    Clinic Name <span className="text-[#E36B6B]">*</span>
                   </label>
                   <input
                     type="text"
@@ -280,13 +283,13 @@ export function ClinicSetupWizard({
                     value={clinicName}
                     onChange={(e) => setClinicName(e.target.value)}
                     placeholder="e.g., Bright Smile Dental Studio"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Clinic Address <span className="text-rose-600">*</span>
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
+                    Clinic Address <span className="text-[#E36B6B]">*</span>
                   </label>
                   <textarea
                     required
@@ -294,12 +297,12 @@ export function ClinicSetupWizard({
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="Building, street, landmark, city, postal code"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                     Clinic Phone Number
                   </label>
                   <input
@@ -307,13 +310,13 @@ export function ClinicSetupWizard({
                     value={clinicPhone}
                     onChange={(e) => setClinicPhone(e.target.value)}
                     placeholder="e.g., +91 98765 43210"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    WhatsApp Contact Number <span className="text-rose-600">*</span>
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
+                    WhatsApp Contact Number <span className="text-[#E36B6B]">*</span>
                   </label>
                   <input
                     type="tel"
@@ -321,12 +324,12 @@ export function ClinicSetupWizard({
                     value={whatsappNumber}
                     onChange={(e) => setWhatsappNumber(e.target.value)}
                     placeholder="e.g., +91 98765 43210"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                     Clinic Email
                   </label>
                   <input
@@ -334,18 +337,18 @@ export function ClinicSetupWizard({
                     value={clinicEmail}
                     onChange={(e) => setClinicEmail(e.target.value)}
                     placeholder="clinic@example.com"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                     Currency Symbol
                   </label>
                   <select
                     value={currencySymbol}
                     onChange={(e) => setCurrencySymbol(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   >
                     <option value="₹">INR (₹)</option>
                     <option value="$">USD ($)</option>
@@ -356,8 +359,8 @@ export function ClinicSetupWizard({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Google Maps Location Link <span className="text-rose-600">*</span>
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
+                    Google Maps Location Link <span className="text-[#E36B6B]">*</span>
                   </label>
                   <input
                     type="url"
@@ -365,36 +368,36 @@ export function ClinicSetupWizard({
                     value={mapsLink}
                     onChange={(e) => setMapsLink(e.target.value)}
                     placeholder="https://maps.google.com/..."
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                     Opening Time
                   </label>
                   <input
                     type="time"
                     value={openingTime}
                     onChange={(e) => setOpeningTime(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                     Closing Time
                   </label>
                   <input
                     type="time"
                     value={closingTime}
                     onChange={(e) => setClosingTime(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm font-mono"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                     Working Days
                   </label>
                   <input
@@ -402,7 +405,7 @@ export function ClinicSetupWizard({
                     value={workingDays}
                     onChange={(e) => setWorkingDays(e.target.value)}
                     placeholder="e.g., Mon - Sat (10 AM - 8 PM)"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   />
                 </div>
               </div>
@@ -410,9 +413,9 @@ export function ClinicSetupWizard({
 
             {/* Section B: Doctor Information */}
             <div className="space-y-4">
-              <div className="border-b border-slate-100 pb-2">
-                <h2 className="text-sm font-bold text-slate-900">2. Doctor Information</h2>
-                <p className="text-xs text-slate-500">
+              <div className="border-b border-white/[0.06] pb-2">
+                <h2 className="text-sm font-bold text-[#F5F5F2]">2. Doctor Information</h2>
+                <p className="text-xs text-[#8E96A4]">
                   Displayed on your generated dental prescriptions and invoices. Optional fields can
                   be added later in Clinic Settings.
                 </p>
@@ -420,8 +423,8 @@ export function ClinicSetupWizard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Doctor / Dentist Name <span className="text-rose-600">*</span>
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
+                    Doctor / Dentist Name <span className="text-[#E36B6B]">*</span>
                   </label>
                   <input
                     type="text"
@@ -429,12 +432,12 @@ export function ClinicSetupWizard({
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
                     placeholder="e.g., Dr. Ananya Sharma"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                     Qualifications
                   </label>
                   <input
@@ -442,12 +445,12 @@ export function ClinicSetupWizard({
                     value={qualifications}
                     onChange={(e) => setQualifications(e.target.value)}
                     placeholder="e.g., BDS, MDS (Endodontics)"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                     Medical / Dental Registration Number (MRN)
                   </label>
                   <input
@@ -455,12 +458,12 @@ export function ClinicSetupWizard({
                     value={mrn}
                     onChange={(e) => setMrn(e.target.value)}
                     placeholder="e.g., A-12345"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 font-mono"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2] font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#C7CDD6] mb-1.5">
                     State Dental Council / Registration Authority
                   </label>
                   <input
@@ -468,32 +471,32 @@ export function ClinicSetupWizard({
                     value={registrationAuthority}
                     onChange={(e) => setRegistrationAuthority(e.target.value)}
                     placeholder="e.g., Maharashtra State Dental Council"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-white/14 bg-[#171C22] px-3.5 py-2.5 text-sm text-[#F5F5F2]"
                   />
                 </div>
 
-                <div className="sm:col-span-2 flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <div className="sm:col-span-2 flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.08] bg-[#12161B] p-4">
                   {doctorSignatureDataUrl ? (
                     <img
                       src={doctorSignatureDataUrl}
                       alt="Doctor signature preview"
-                      className="h-14 max-w-[180px] object-contain rounded-lg border border-slate-200 bg-white p-1.5"
+                      className="h-14 max-w-[180px] object-contain rounded-lg border border-white/[0.08] bg-[#171C22] p-1.5"
                     />
                   ) : (
-                    <div className="h-14 w-36 rounded-lg border border-dashed border-slate-300 bg-white flex items-center justify-center text-xs text-slate-400">
+                    <div className="h-14 w-36 rounded-lg border border-dashed border-white/14 bg-[#171C22] flex items-center justify-center text-xs text-[#778190]">
                       <PenTool className="h-4 w-4 mr-1.5" />
                       No signature
                     </div>
                   )}
                   <div className="flex-1 min-w-[200px]">
-                    <p className="text-xs font-semibold text-slate-900">
+                    <p className="text-xs font-semibold text-[#F5F5F2]">
                       Doctor’s Signature Upload (Optional)
                     </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-[#8E96A4] mt-0.5">
                       PNG or JPG with clean white/transparent background for prescriptions.
                     </p>
                     <div className="mt-2 flex items-center gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]">
                         <Upload className="h-3.5 w-3.5" />
                         <span>{doctorSignatureDataUrl ? 'Replace signature' : 'Upload signature'}</span>
                         <input
@@ -507,7 +510,7 @@ export function ClinicSetupWizard({
                         <button
                           type="button"
                           onClick={() => setDoctorSignatureDataUrl('')}
-                          className="text-xs font-medium text-slate-500 hover:text-rose-600 px-2 py-1"
+                          className="text-xs font-medium text-[#8E96A4] hover:text-[#E36B6B] px-2 py-1"
                         >
                           Remove
                         </button>
@@ -522,7 +525,7 @@ export function ClinicSetupWizard({
               <button
                 type="submit"
                 disabled={submitting || pickingSheet}
-                className="w-full sm:w-auto min-h-[46px] rounded-xl bg-teal-600 px-6 py-3 text-sm font-semibold text-white hover:bg-teal-700 transition-colors disabled:opacity-60"
+                className="w-full sm:w-auto min-h-[46px] rounded-xl bg-[#D6B46A] px-6 py-3 text-sm font-semibold text-[#0B0D10] hover:bg-[#D6B46A] transition-colors disabled:opacity-60"
               >
                 {submitting
                   ? linkedSpreadsheet
@@ -537,12 +540,12 @@ export function ClinicSetupWizard({
 
           {/* Right sidebar: Existing Spreadsheet Picker, Authorization Status & Drive Structure */}
           <aside className="lg:col-span-4 space-y-5">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-              <div className="flex items-center gap-2 text-slate-900">
-                <FolderSearch className="h-5 w-5 text-teal-600 shrink-0" />
+            <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-5 space-y-3">
+              <div className="flex items-center gap-2 text-[#F5F5F2]">
+                <FolderSearch className="h-5 w-5 text-[#D6B46A] shrink-0" />
                 <h2 className="text-sm font-bold">Already have a spreadsheet?</h2>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-[#A6ADB7] leading-relaxed">
                 Select an existing Google Spreadsheet using Google Picker. DentFlow PMS only
                 receives access to the single file you choose.
               </p>
@@ -550,7 +553,7 @@ export function ClinicSetupWizard({
                 type="button"
                 onClick={handlePickExistingSheet}
                 disabled={submitting || pickingSheet}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-teal-300 bg-teal-50 px-4 py-2.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition-colors disabled:opacity-60"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-4 py-2.5 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16 transition-colors disabled:opacity-60"
               >
                 {pickingSheet ? (
                   <>
@@ -566,50 +569,50 @@ export function ClinicSetupWizard({
               </button>
             </div>
 
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-2.5">
-              <div className="flex items-center gap-2 text-emerald-900">
-                <ShieldCheck className="h-5 w-5 text-emerald-700 shrink-0" />
-                <h2 className="text-sm font-bold">Minimum-Scope Drive Connected</h2>
+            <div className="rounded-2xl border border-[#42B883]/30 bg-[#42B883]/12 p-5 space-y-2.5">
+              <div className="flex items-center gap-2 text-[#7ED9B0]">
+                <ShieldCheck className="h-5 w-5 text-[#42B883] shrink-0" />
+                <h2 className="text-sm font-bold">Google Drive Connected</h2>
               </div>
-              <p className="text-xs text-emerald-900/80 leading-relaxed">
-                Authorized for <span className="font-semibold">{user.email}</span> using the
-                non-sensitive <span className="font-mono">drive.file</span> permission. DentFlow PMS
-                never requests access to unrelated Drive files.
+              <p className="text-xs text-[#7ED9B0]/85 leading-relaxed">
+                Authorized for <span className="font-semibold">{user.email}</span>. DentFlow only
+                accesses your clinic folders and the spreadsheet you create or select—never
+                unrelated personal files.
               </p>
-              <div className="space-y-1 pt-1 text-xs text-emerald-900">
+              <div className="space-y-1 pt-1 text-xs text-[#7ED9B0]">
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-                  <span>App-created files &amp; folders only</span>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#42B883] shrink-0" />
+                  <span>App-created clinic files &amp; folders only</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-                  <span>Picker-selected spreadsheet access</span>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#42B883] shrink-0" />
+                  <span>Private access to your chosen spreadsheet</span>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#171C22] p-6 space-y-4">
               <div className="flex items-center gap-2.5">
-                <FolderTree className="h-5 w-5 text-teal-600" />
-                <h2 className="text-sm font-bold text-slate-900">Automatic Drive Provisioning</h2>
+                <FolderTree className="h-5 w-5 text-[#D6B46A]" />
+                <h2 className="text-sm font-bold text-[#F5F5F2]">Automatic Drive Provisioning</h2>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs text-slate-700 space-y-1">
+              <div className="rounded-lg border border-white/[0.08] bg-[#12161B] p-3.5 font-mono text-xs text-[#C7CDD6] space-y-1">
                 <div>Dental PMS/</div>
-                <div className="pl-3 font-semibold text-teal-800">
+                <div className="pl-3 font-semibold text-[#E8CC8D]">
                   {clinicName.trim() || 'Your Clinic Name'}/
                 </div>
                 <div className="pl-6">Patient Documents/</div>
                 <div className="pl-6">Dental Images/</div>
                 <div className="pl-6">Invoices/</div>
                 <div className="pl-6">Backups/</div>
-                <div className="pl-6 text-sky-700">
+                <div className="pl-6 text-[#38A8A0]">
                   {clinicName.trim() || 'Your Clinic Name'} - Dental PMS.gsheet
                 </div>
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-800">12 Clinical Sheet Tabs</p>
-                <div className="grid grid-cols-2 gap-1.5 text-xs text-slate-600">
+                <p className="text-xs font-semibold text-[#E4E7EC]">12 Clinical Sheet Tabs</p>
+                <div className="grid grid-cols-2 gap-1.5 text-xs text-[#A6ADB7]">
                   {[
                     'Patients',
                     'Appointments',
@@ -625,7 +628,7 @@ export function ClinicSetupWizard({
                     'AuditLog',
                   ].map((tab) => (
                     <div key={tab} className="flex items-center gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#D6B46A] shrink-0" />
                       <span className="truncate">{tab}</span>
                     </div>
                   ))}

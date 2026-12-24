@@ -220,29 +220,29 @@ export function WhatsAppPdfShareModal({
 
   return (
     <div
-      className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-3 sm:p-5 overflow-y-auto"
+      className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-3 sm:p-5 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Send PDF via WhatsApp"
     >
-      <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden my-auto">
+      <div className="w-full max-w-xl rounded-2xl border border-white/[0.08] bg-[#171C22] shadow-2xl overflow-hidden my-auto">
         {/* Modal Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-emerald-50/70 px-5 py-3.5">
+        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#42B883]/12 px-5 py-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#25D366] text-white shrink-0">
               <WhatsAppIcon className="h-4.5 w-4.5" />
             </span>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-slate-900 truncate">
+              <h3 className="text-sm font-bold text-[#F5F5F2] truncate">
                 Send PDF via WhatsApp
               </h3>
-              <p className="text-xs text-slate-600 truncate">{documentLabel}</p>
+              <p className="text-xs text-[#A6ADB7] truncate">{documentLabel}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70"
+            className="rounded-lg p-1.5 text-[#8E96A4] hover:bg-[#252E38]"
             aria-label="Close WhatsApp share dialog"
           >
             <X className="h-4 w-4" />
@@ -251,23 +251,23 @@ export function WhatsAppPdfShareModal({
 
         <div className="p-4 sm:p-5 space-y-4 max-h-[85dvh] overflow-y-auto safe-pb">
           {/* Recipient Verification Box */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+          <div className="rounded-xl border border-white/[0.08] bg-[#12161B] p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <ShieldCheck className="h-4 w-4 text-teal-700" />
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E4E7EC]">
+                <ShieldCheck className="h-4 w-4 text-[#D6B46A]" />
                 Patient Recipient Verification
               </span>
               {pdfGenerating ? (
-                <span className="inline-flex items-center gap-1 rounded bg-white border border-slate-200 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                <span className="inline-flex items-center gap-1 rounded bg-[#171C22] border border-white/[0.08] px-2 py-0.5 font-mono text-[11px] text-[#A6ADB7]">
                   Preparing PDF...
                 </span>
               ) : pdfAsset ? (
-                <span className="inline-flex items-center gap-1 rounded bg-white border border-slate-200 px-2 py-0.5 font-mono text-[11px] text-slate-700">
-                  <FileText className="h-3 w-3 text-teal-700" />
+                <span className="inline-flex items-center gap-1 rounded bg-[#171C22] border border-white/[0.08] px-2 py-0.5 font-mono text-[11px] text-[#C7CDD6]">
+                  <FileText className="h-3 w-3 text-[#D6B46A]" />
                   {pdfAsset.filename}
                 </span>
               ) : pdfError ? (
-                <span className="inline-flex items-center gap-1 rounded bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] text-rose-700">
+                <span className="inline-flex items-center gap-1 rounded bg-[#E36B6B]/12 border border-[#E36B6B]/30 px-2 py-0.5 text-[11px] text-[#E36B6B]">
                   {pdfError}
                 </span>
               ) : null}
@@ -275,20 +275,20 @@ export function WhatsAppPdfShareModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-0.5">
               <div>
-                <span className="text-slate-500">Patient: </span>
-                <strong className="text-slate-900">{patientName}</strong>
-                <span className="ml-1 font-mono text-slate-500">({patientId})</span>
+                <span className="text-[#8E96A4]">Patient: </span>
+                <strong className="text-[#F5F5F2]">{patientName}</strong>
+                <span className="ml-1 font-mono text-[#8E96A4]">({patientId})</span>
               </div>
               <div className="sm:text-right">
-                <span className="text-slate-500">Saved Patient Phone: </span>
-                <strong className="font-mono text-slate-900">
+                <span className="text-[#8E96A4]">Saved Patient Phone: </span>
+                <strong className="font-mono text-[#F5F5F2]">
                   {phoneValidation.valid ? phoneValidation.e164 : patientPhone || 'Missing'}
                 </strong>
               </div>
             </div>
 
             {!phoneValidation.valid ? (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 flex items-start gap-2">
+              <div className="rounded-lg border border-[#E36B6B]/30 bg-[#E36B6B]/12 px-3 py-2 text-xs text-[#F3A5A5] flex items-start gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   {phoneValidation.error} Please update the patient’s profile phone number — the
@@ -296,12 +296,12 @@ export function WhatsAppPdfShareModal({
                 </span>
               </div>
             ) : (
-              <label className="flex items-start gap-2 pt-1 text-xs text-slate-800 cursor-pointer">
+              <label className="flex items-start gap-2 pt-1 text-xs text-[#E4E7EC] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={recipientConfirmed}
                   onChange={(e) => setRecipientConfirmed(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                  className="mt-0.5 rounded border-white/14 text-[#42B883] focus:ring-emerald-600"
                 />
                 <span>
                   I verify this <strong>{documentKind}</strong> PDF is for{' '}
@@ -315,17 +315,17 @@ export function WhatsAppPdfShareModal({
           {/* Pre-filled Message Review */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-[#C7CDD6]">
                 Pre-filled WhatsApp Message
               </label>
               <button
                 type="button"
                 onClick={handleCopyMessage}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#171C22] px-2 py-1 text-[11px] font-medium text-[#C7CDD6] hover:bg-[#12161B]"
               >
                 {copiedMessage ? (
                   <>
-                    <Check className="h-3 w-3 text-emerald-700" />
+                    <Check className="h-3 w-3 text-[#42B883]" />
                     Copied
                   </>
                 ) : (
@@ -340,16 +340,16 @@ export function WhatsAppPdfShareModal({
               rows={6}
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs leading-relaxed text-slate-800 font-sans"
+              className="w-full rounded-lg border border-white/14 px-3 py-2 text-xs leading-relaxed text-[#E4E7EC] font-sans"
             />
           </div>
 
           {/* Honest Browser Capability / Privacy Explanation */}
-          <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-950 flex items-start gap-2">
+          <div className="rounded-xl border border-[#38A8A0]/30 bg-[#38A8A0]/12 p-3 text-xs text-[#7CE0D8] flex items-start gap-2">
             {isMobile && supportsNativeFileShare ? (
-              <Smartphone className="h-4 w-4 text-sky-700 shrink-0 mt-0.5" />
+              <Smartphone className="h-4 w-4 text-[#38A8A0] shrink-0 mt-0.5" />
             ) : (
-              <Info className="h-4 w-4 text-sky-700 shrink-0 mt-0.5" />
+              <Info className="h-4 w-4 text-[#38A8A0] shrink-0 mt-0.5" />
             )}
             <div className="space-y-1 leading-relaxed">
               {supportsNativeFileShare ? (
@@ -376,21 +376,21 @@ export function WhatsAppPdfShareModal({
             <div
               className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-start gap-2 ${
                 outcome.type === 'error' || outcome.type === 'native_cancelled'
-                  ? 'border-amber-300 bg-amber-50 text-amber-950'
-                  : 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                  ? 'border-[#E6AE52]/30 bg-[#E6AE52]/12 text-[#F5D391]'
+                  : 'border-[#42B883]/30 bg-[#42B883]/12 text-[#7ED9B0]'
               }`}
             >
               {outcome.type === 'error' || outcome.type === 'native_cancelled' ? (
-                <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+                <AlertTriangle className="h-4 w-4 text-[#E6AE52] shrink-0 mt-0.5" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-4 w-4 text-[#42B883] shrink-0 mt-0.5" />
               )}
               <span className="leading-relaxed">{outcome.text}</span>
             </div>
           )}
 
           {/* Action Buttons */}
-          <div className="flex flex-col gap-2.5 pt-1 border-t border-slate-100">
+          <div className="flex flex-col gap-2.5 pt-1 border-t border-white/[0.06]">
             {supportsNativeFileShare && isMobile && (
               <button
                 type="button"
@@ -412,7 +412,7 @@ export function WhatsAppPdfShareModal({
                 onClick={handleDownloadAndOpenWhatsApp}
                 className={`w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
                   supportsNativeFileShare && isMobile
-                    ? 'border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                    ? 'border border-[#42B883]/30 bg-[#42B883]/12 text-[#7ED9B0] hover:bg-[#42B883]/18'
                     : 'bg-[#16A34A] text-white hover:bg-[#15803D]'
                 }`}
               >
@@ -424,7 +424,7 @@ export function WhatsAppPdfShareModal({
               <button
                 type="button"
                 disabled
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-500 cursor-not-allowed"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-[#252E38] px-4 py-2.5 text-sm font-semibold text-[#8E96A4] cursor-not-allowed"
               >
                 <WhatsAppIcon className="h-4 w-4" />
                 <span>
@@ -444,7 +444,7 @@ export function WhatsAppPdfShareModal({
                     type="button"
                     disabled={!phoneValidation.valid || !recipientConfirmed || !pdfAsset}
                     onClick={handleNativeShare}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-white/14 bg-[#171C22] px-3 py-1.5 text-xs font-semibold text-[#C7CDD6] hover:bg-[#12161B] disabled:opacity-50"
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     Device Share Sheet
@@ -454,7 +454,7 @@ export function WhatsAppPdfShareModal({
                   <button
                     type="button"
                     onClick={() => triggerPdfFileDownload(pdfAsset.file)}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-[#D6B46A]/30 bg-[#D6B46A]/10 px-3 py-1.5 text-xs font-semibold text-[#E8CC8D] hover:bg-[#D6B46A]/16"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Download PDF Only
@@ -465,7 +465,7 @@ export function WhatsAppPdfShareModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[38px] rounded-lg border border-slate-200 px-4 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="min-h-[38px] rounded-lg border border-white/[0.08] px-4 py-1.5 text-xs font-medium text-[#C7CDD6] hover:bg-[#12161B]"
               >
                 Close
               </button>

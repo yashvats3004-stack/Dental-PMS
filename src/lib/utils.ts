@@ -68,23 +68,55 @@ export function diffDaysFromToday(targetIso: string): number | null {
   return Math.round((dUtc - tUtc) / 86400000);
 }
 
-export function formatDisplayDate(iso: string): string {
-  if (!iso) return '—';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-    const [y, m, d] = iso.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
+export function inferLocaleFromCurrency(currencySymbol?: string): string {
+  const sym = (currencySymbol || '').trim().toUpperCase();
+  if (sym === '$' || sym === 'USD') return 'en-US';
+  if (sym === '£' || sym === 'GBP') return 'en-GB';
+  if (sym === '€' || sym === 'EUR') return 'en-IE';
+  if (sym === 'AED' || sym === 'د.إ') return 'en-AE';
+  if (sym === 'SGD' || sym === 'S$') return 'en-SG';
+  if (sym === 'AUD' || sym === 'A$') return 'en-AU';
+  if (sym === 'CAD' || sym === 'C$') return 'en-CA';
+  if (sym === '¥' || sym === 'JPY') return 'ja-JP';
+  return 'en-IN';
+}
+
+export function formatNumber(value: number, locale?: string): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  try {
+    return safe.toLocaleString(locale || undefined);
+  } catch {
+    return safe.toLocaleString('en-US');
   }
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return iso;
-  return dt.toLocaleDateString('en-IN', {
+}
+
+export function formatDisplayDate(
+  iso: string,
+  options?: { locale?: string; timeZone?: string }
+): string {
+  if (!iso) return '—';
+  const locale = options?.locale || undefined;
+  const fmtOptions: Intl.DateTimeFormatOptions = {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
-  });
+    ...(options?.timeZone ? { timeZone: options.timeZone } : {}),
+  };
+  try {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString(locale || 'en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+    }
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return iso;
+    return dt.toLocaleDateString(locale || 'en-GB', fmtOptions);
+  } catch {
+    return iso;
+  }
 }
 
 export function formatDisplayTime(time24: string): string {
@@ -97,12 +129,20 @@ export function formatDisplayTime(time24: string): string {
   return `${h12}:${(mStr || '00').padStart(2, '0')} ${ampm}`;
 }
 
-export function formatCurrency(amount: number, symbol = '₹'): string {
+export function formatCurrency(amount: number, symbol = '₹', locale?: string): string {
   const safe = Number.isFinite(amount) ? amount : 0;
-  return `${symbol}${safe.toLocaleString('en-IN', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  })}`;
+  const resolvedLocale = locale || inferLocaleFromCurrency(symbol);
+  try {
+    return `${symbol}${safe.toLocaleString(resolvedLocale, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    })}`;
+  } catch {
+    return `${symbol}${safe.toLocaleString('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    })}`;
+  }
 }
 
 export function getGreeting(): string {
