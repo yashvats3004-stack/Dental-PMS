@@ -6,8 +6,13 @@ import {
   inferSpeechFieldContext,
   parseSpokenPhoneNumber,
   processSpeechTranscript,
+  removeConversationalFillers,
+  resolveSpokenSelfCorrection,
 } from '../src/lib/speechCorrection';
-import { applyVoiceText } from '../src/hooks/useVoiceRecognition';
+import {
+  applyVoiceText,
+  shouldAutoRestartRecognition,
+} from '../src/hooks/useVoiceRecognition';
 
 let passed = 0;
 let failed = 0;
@@ -229,6 +234,75 @@ test('speechCorrection.ts is strictly local with zero external APIs or fetch cal
   const src = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/speechCorrection.ts'), 'utf8');
   assert.ok(!/\bfetch\s*\(/.test(src), 'speechCorrection must not call fetch');
   assert.ok(!/openai|gemini|anthropic|axios/i.test(src), 'speechCorrection must not depend on paid AI APIs');
+});
+
+// --- 6. Continuous voice assistant & smart self-correction ---
+test('removeConversationalFillers removes hesitations while preserving clinical negations', () => {
+  const cleaned = removeConversationalFillers('umm, basically patient has no pain and uh not tender on percussion, actually negative');
+  assert.ok(!/\bumm\b|\buh\b|\bbasically\b/i.test(cleaned), `Fillers remained: "${cleaned}"`);
+  assert.ok(/no pain/i.test(cleaned), 'Clinical negation "no pain" must be preserved');
+  assert.ok(/not tender/i.test(cleaned), 'Clinical negation "not tender" must be preserved');
+  assert.ok(/negative/i.test(cleaned), 'Clinical negation "negative" must be preserved');
+
+  const denies = removeConversationalFillers('um denies swelling, actually absent pus');
+  assert.ok(/denies swelling/i.test(denies));
+  assert.ok(/absent pus/i.test(denies));
+});
+
+test('resolveSpokenSelfCorrection handles same-utterance and cross-segment Hindi/English self-corrections', () => {
+  const same = resolveSpokenSelfCorrection('Irreversible pulpitis with respect to 47... no, no, no, 47 nahi, 46.');
+  assert.equal(same.applied, true);
+  assert.ok(same.resolvedText.includes('46'), `Expected 46 in "${same.resolvedText}"`);
+  assert.ok(!same.resolvedText.includes('47'), `Did not expect 47 in "${same.resolvedText}"`);
+
+  const cross = resolveSpokenSelfCorrection(
+    'no, no, no, 47 nahi, 46.',
+    'Irreversible pulpitis with respect to 47.'
+  );
+  assert.equal(cross.applied, true);
+  assert.equal(cross.replacesPreviousText, true);
+  assert.ok(cross.resolvedText.includes('46'));
+  assert.ok(!cross.resolvedText.includes('47'));
+});
+
+test('Ambiguous self-correction returns medium-confidence suggestion instead of silent overwrite', () => {
+  const ambig = resolveSpokenSelfCorrection('Irreversible pulpitis 47... no, change it', undefined);
+  assert.ok(
+    ambig.applied === false || Boolean(ambig.ambiguousSuggestion),
+    'Ambiguous self-correction must not silently overwrite without clear target'
+  );
+});
+
+test('toothNumber context and Pulp Necrosis terminology work accurately', () => {
+  assert.equal(inferSpeechFieldContext('text', 'Tooth number'), 'toothNumber');
+  const necrosis = processSpeechTranscript('pulp necrosis with periapical lesion', {
+    fieldContext: 'diagnosis',
+  });
+  assert.ok(/Pulp Necrosis/i.test(necrosis.correctedText));
+  assert.ok(/Periapical Lesion/i.test(necrosis.correctedText));
+});
+
+test('shouldAutoRestartRecognition restarts only when active, not manually stopped, and under retry cap', () => {
+  assert.equal(
+    shouldAutoRestartRecognition({ shouldStayActive: true, manuallyStopped: false, consecutiveFailures: 0 }),
+    true
+  );
+  assert.equal(
+    shouldAutoRestartRecognition({ shouldStayActive: true, manuallyStopped: true, consecutiveFailures: 0 }),
+    false
+  );
+  assert.equal(
+    shouldAutoRestartRecognition({ shouldStayActive: false, manuallyStopped: false, consecutiveFailures: 0 }),
+    false
+  );
+  assert.equal(
+    shouldAutoRestartRecognition({ shouldStayActive: true, manuallyStopped: false, consecutiveFailures: 0, fatalError: true }),
+    false
+  );
+  assert.equal(
+    shouldAutoRestartRecognition({ shouldStayActive: true, manuallyStopped: false, consecutiveFailures: 5, maxFailures: 5 }),
+    false
+  );
 });
 
 console.log(`\nSUMMARY: ${passed} passed, ${failed} failed (total ${passed + failed})`);

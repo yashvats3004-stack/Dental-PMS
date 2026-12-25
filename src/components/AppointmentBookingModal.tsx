@@ -4,14 +4,20 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { VoiceInputField, VoiceLanguageToggle } from './VoiceInputButton';
 import { DEFAULT_TIME_SLOTS } from '../lib/sheetSchema';
 import {
+  CLINIC_DEFAULT_TIMEZONE,
+  determineSmartAppointmentStatus,
   formatDisplayTime,
   generateId,
+  generateNextPatientId,
   generateRequestId,
+  getCurrentDateTimeInTimeZone,
   getTodayISO,
+  normalizeAppointmentType,
 } from '../lib/utils';
 import type {
   AppointmentRecord,
   AppointmentStatus,
+  AppointmentType,
   ClinicDataset,
   Gender,
   PatientRecord,
@@ -81,9 +87,12 @@ export function AppointmentBookingModal({
   const [medicalHistory, setMedicalHistory] = useState('');
 
   // Section B: Appointment Details (simplified — no treatments/charges)
+  const clinicTimeZone = dataset.settings.timeZone || CLINIC_DEFAULT_TIMEZONE;
   const [date, setDate] = useState(getTodayISO());
   const [time, setTime] = useState(dataset.settings.timeSlots?.[0] || '10:00');
+  const [appointmentType, setAppointmentType] = useState<AppointmentType>('In Clinic');
   const [status, setStatus] = useState<AppointmentStatus>('Scheduled');
+  const [statusManuallySet, setStatusManuallySet] = useState(false);
   const [chiefComplaint, setChiefComplaint] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -134,15 +143,28 @@ export function AppointmentBookingModal({
       setMedicalHistory(linked?.medicalHistory || '');
       setDate(editingAppointment.date || getTodayISO());
       setTime(editingAppointment.time || dataset.settings.timeSlots?.[0] || '10:00');
+      setAppointmentType(normalizeAppointmentType(editingAppointment.appointmentType));
       setStatus(editingAppointment.status || 'Scheduled');
+      // Always preserve existing status on edit unless user explicitly changes it
+      setStatusManuallySet(true);
       setChiefComplaint(editingAppointment.chiefComplaint || '');
       setNotes(editingAppointment.notes || '');
       return;
     }
 
-    setDate(getTodayISO());
-    setTime(dataset.settings.timeSlots?.[0] || '10:00');
-    setStatus('Scheduled');
+    const nowInTz = getCurrentDateTimeInTimeZone(new Date(), clinicTimeZone);
+    const defaultTime = dataset.settings.timeSlots?.[0] || nowInTz.timeHHMM || '10:00';
+    const initialSmart = determineSmartAppointmentStatus(
+      nowInTz.dateISO,
+      defaultTime,
+      new Date(),
+      clinicTimeZone
+    );
+    setDate(nowInTz.dateISO);
+    setTime(defaultTime);
+    setAppointmentType('In Clinic');
+    setStatus(initialSmart.status);
+    setStatusManuallySet(false);
     setChiefComplaint('');
     setNotes('');
 
@@ -166,7 +188,18 @@ export function AppointmentBookingModal({
       setPhone('');
       setMedicalHistory('');
     }
-  }, [open, initialPatientId, editingAppointment, dataset.patients, dataset.settings.timeSlots]);
+  }, [open, initialPatientId, editingAppointment, dataset.patients, dataset.settings.timeSlots, clinicTimeZone]);
+
+  // Recalculate smart status whenever date or time changes (unless user manually overrode status)
+  const smartStatusInfo = useMemo(
+    () => determineSmartAppointmentStatus(date, time, new Date(), clinicTimeZone),
+    [date, time, clinicTimeZone]
+  );
+
+  useEffect(() => {
+    if (!open || isEditing || statusManuallySet) return;
+    setStatus(smartStatusInfo.status);
+  }, [open, isEditing, statusManuallySet, smartStatusInfo.status]);
 
   useEffect(() => {
     if (!open || saving) return;
@@ -233,11 +266,20 @@ export function AppointmentBookingModal({
         return;
       }
 
+      const finalStatus = statusManuallySet
+        ? status
+        : determineSmartAppointmentStatus(date, time, new Date(), clinicTimeZone).status;
+
       const updated: AppointmentRecord = {
         ...editingAppointment,
         date,
         time,
-        status,
+        status: finalStatus,
+        appointmentType,
+        checkedInAt:
+          finalStatus === 'Checked In'
+            ? editingAppointment.checkedInAt || now
+            : editingAppointment.checkedInAt || '',
         chiefComplaint: chiefComplaint.trim(),
         notes: notes.trim(),
         updatedAt: now,
@@ -246,6 +288,9 @@ export function AppointmentBookingModal({
       const changedFields: string[] = [];
       if (editingAppointment.date !== updated.date) changedFields.push('date');
       if (editingAppointment.time !== updated.time) changedFields.push('time');
+      if (normalizeAppointmentType(editingAppointment.appointmentType) !== appointmentType) {
+        changedFields.push(`type (${appointmentType})`);
+      }
       if (editingAppointment.status !== updated.status) {
         changedFields.push(`status (${editingAppointment.status} → ${updated.status})`);
       }
@@ -283,13 +328,10 @@ export function AppointmentBookingModal({
         setError('Patient Name is required.');
         return;
       }
-      const numAge = Number(age);
-      if (!age.trim() || !Number.isFinite(numAge) || numAge <= 0 || numAge > 120) {
-        setError('Please enter a valid numeric Age between 1 and 120.');
-        return;
-      }
-      if (!gender) {
-        setError('Please select Gender.');
+      const trimmedAge = age.trim();
+      const numAge = trimmedAge ? Number(trimmedAge) : NaN;
+      if (trimmedAge && (!Number.isFinite(numAge) || numAge <= 0 || numAge > 120)) {
+        setError('If provided, Age must be a number between 1 and 120.');
         return;
       }
     }
@@ -313,12 +355,13 @@ export function AppointmentBookingModal({
       targetAge = existing.age;
       targetGender = existing.gender;
     } else {
-      targetPatientId = generateId('PAT');
+      targetPatientId = generateNextPatientId(dataset.patients);
+      targetAge = age.trim() ? String(Math.round(Number(age.trim()))) : '';
       newPatient = {
         id: targetPatientId,
         name: targetName,
-        age: String(Math.round(Number(targetAge))),
-        gender: targetGender,
+        age: targetAge,
+        gender: targetGender || '',
         phone: targetPhone,
         chiefComplaint: chiefComplaint.trim(),
         medicalHistory: medicalHistory.trim(),
@@ -331,6 +374,10 @@ export function AppointmentBookingModal({
         updatedAt: now,
       };
     }
+
+    const computedStatus = statusManuallySet
+      ? status
+      : determineSmartAppointmentStatus(date, time, new Date(), clinicTimeZone).status;
 
     const appointment: AppointmentRecord = {
       id: generateId('APT'),
@@ -345,7 +392,9 @@ export function AppointmentBookingModal({
       purpose: '',
       treatments: [],
       totalCharges: 0,
-      status,
+      status: computedStatus,
+      appointmentType,
+      checkedInAt: computedStatus === 'Checked In' ? now : '',
       patientType: mode === 'existing' ? 'Existing' : 'New',
       notes: notes.trim(),
       createdAt: now,
@@ -578,14 +627,13 @@ export function AppointmentBookingModal({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
-                    Age <span className="text-[#B94D4D]">*</span>
+                    Age (Optional)
                   </label>
                   <VoiceInputField value={age} onChangeValue={setAge} mode="age" label="Age">
                     {(ref) => (
                       <input
                         ref={ref}
                         type="number"
-                        required
                         min={1}
                         max={120}
                         value={age}
@@ -598,10 +646,9 @@ export function AppointmentBookingModal({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
-                    Gender <span className="text-[#B94D4D]">*</span>
+                    Gender (Optional)
                   </label>
                   <select
-                    required
                     value={gender}
                     onChange={(e) => setGender(e.target.value as Gender)}
                     className="w-full min-h-[42px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-2 text-sm"
@@ -656,6 +703,38 @@ export function AppointmentBookingModal({
               <VoiceLanguageToggle />
             </div>
 
+            {/* Type of Appointment (clearly visible, separate from status) */}
+            <div>
+              <label className="block text-xs font-semibold text-[#3C4D58] mb-1.5">
+                Type of Appointment <span className="text-[#B94D4D]">*</span>
+              </label>
+              <div
+                className="inline-flex w-full sm:w-auto items-center gap-1 rounded-xl border border-[#E5DFD3] bg-[#F4F0E7] p-1"
+                role="radiogroup"
+                aria-label="Type of Appointment"
+              >
+                {(['In Clinic', 'Tele Consultation'] as AppointmentType[]).map((typeOpt) => {
+                  const active = appointmentType === typeOpt;
+                  return (
+                    <button
+                      key={typeOpt}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setAppointmentType(typeOpt)}
+                      className={`flex-1 sm:flex-initial min-h-[36px] rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        active
+                          ? 'bg-[#142B3C] text-[#FFFEFB] shadow-xs'
+                          : 'text-[#3C4D58] hover:bg-[#FFFEFB]/70'
+                      }`}
+                    >
+                      {typeOpt}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
                 <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
@@ -689,15 +768,42 @@ export function AppointmentBookingModal({
                 </label>
                 <select
                   value={status}
-                  onChange={(e) => setStatus(e.target.value as AppointmentStatus)}
+                  onChange={(e) => {
+                    setStatus(e.target.value as AppointmentStatus);
+                    setStatusManuallySet(true);
+                  }}
                   className="w-full min-h-[42px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-2 text-sm"
                 >
                   {statusOptions.map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {s === 'Checked In'
+                        ? appointmentType === 'Tele Consultation'
+                          ? 'Checked In (Ready for Tele Consultation)'
+                          : 'Checked In (Waiting in Clinic)'
+                        : s}
                     </option>
                   ))}
                 </select>
+                <p className="mt-1 text-[10px] text-[#68747C]">
+                  {statusManuallySet && !isEditing ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusManuallySet(false);
+                        setStatus(smartStatusInfo.status);
+                      }}
+                      className="text-[#9B7B42] hover:underline"
+                    >
+                      Manual status · Reset to auto ({smartStatusInfo.status})
+                    </button>
+                  ) : !isEditing ? (
+                    <span>
+                      Auto: <strong>{smartStatusInfo.status}</strong> · {smartStatusInfo.reason}
+                    </span>
+                  ) : (
+                    <span>Existing status preserved unless changed manually</span>
+                  )}
+                </p>
               </div>
             </div>
 

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Check, Loader2, Mic, MicOff, RotateCcw, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Check, Edit3, Loader2, Mic, MicOff, RotateCcw, Sparkles, Square, X } from 'lucide-react';
 import {
   UNSUPPORTED_VOICE_MESSAGE,
   applyVoiceText,
@@ -118,6 +118,7 @@ export function VoiceInputButton({
     previousValue: string;
     result: SpeechCorrectionResult;
   } | null>(null);
+  const [recentlyStopped, setRecentlyStopped] = useState(false);
 
   const captureCursor = () => {
     const el = targetRef?.current;
@@ -141,6 +142,8 @@ export function VoiceInputButton({
     isPermissionBlocked,
     isPermissionPreviouslyBlocked,
     isListening,
+    isProcessing,
+    voiceStatus,
     interimText,
     error,
     language,
@@ -182,18 +185,18 @@ export function VoiceInputButton({
         correction.appliedCorrections.some((c) => c.level === 1 || c.level === 2);
       if (hasNotableFeedback) {
         setFeedback({ previousValue, result: correction });
-      } else {
-        setFeedback(null);
       }
     },
   });
+
+  const isSessionActive = isListening || isProcessing || voiceStatus === 'listening' || voiceStatus === 'processing';
 
   const updatePopoverPosition = useCallback(() => {
     const el = buttonRef.current;
     if (!el || typeof window === 'undefined') return;
     const rect = el.getBoundingClientRect();
-    const popoverWidth = Math.min(264, window.innerWidth - 24);
-    const placeBelow = rect.top < 96;
+    const popoverWidth = Math.min(292, window.innerWidth - 24);
+    const placeBelow = rect.top < 120;
     const idealLeft = rect.right - popoverWidth;
     const left = Math.max(12, Math.min(idealLeft, window.innerWidth - popoverWidth - 12));
     const top = placeBelow ? rect.bottom + 6 : rect.top - 6;
@@ -201,8 +204,9 @@ export function VoiceInputButton({
   }, []);
 
   const showPopover =
-    isListening ||
+    isSessionActive ||
     isRequestingPermission ||
+    recentlyStopped ||
     (Boolean(error) && !isPermissionBlocked) ||
     Boolean(feedback);
 
@@ -222,17 +226,26 @@ export function VoiceInputButton({
   }, [showPopover, updatePopoverPosition]);
 
   // Auto-dismiss transient error notices after 6s, but keep blocked-permission notice visible
-  // so the user can read it and tap "Try Again".
   useEffect(() => {
     if (!error || isPermissionBlocked) return;
     const t = window.setTimeout(clearError, 6000);
     return () => window.clearTimeout(t);
   }, [error, isPermissionBlocked, clearError]);
 
+  // Auto-dismiss brief "Stopped" badge after 2s
+  useEffect(() => {
+    if (!recentlyStopped) return;
+    const t = window.setTimeout(() => setRecentlyStopped(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [recentlyStopped]);
+
+  // Auto-dismiss ONLY informational confirmations (never dismiss pending suggestions or phone verification alerts)
   useEffect(() => {
     if (!feedback) return;
-    const timeoutMs = feedback.result.phoneMeta?.needsVerification ? 10000 : 7000;
-    const t = window.setTimeout(() => setFeedback(null), timeoutMs);
+    if (feedback.result.suggestions.length > 0 || feedback.result.phoneMeta?.needsVerification) {
+      return;
+    }
+    const t = window.setTimeout(() => setFeedback(null), 9000);
     return () => window.clearTimeout(t);
   }, [feedback]);
 
@@ -250,22 +263,50 @@ export function VoiceInputButton({
             ? 'Name preserved'
             : null;
 
+  const handleManualStop = () => {
+    stopListening();
+    setRecentlyStopped(true);
+  };
+
+  const handleEditManually = () => {
+    setFeedback(null);
+    const el = targetRef?.current;
+    if (el) {
+      requestAnimationFrame(() => {
+        try {
+          el.focus();
+          if (el.type !== 'number') {
+            const len = el.value.length;
+            el.setSelectionRange(len, len);
+          }
+        } catch {
+          // Ignore focus errors
+        }
+      });
+    }
+  };
+
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
     captureCursor();
-    toggleListening();
+    if (isSessionActive) {
+      handleManualStop();
+    } else {
+      setRecentlyStopped(false);
+      toggleListening();
+    }
   };
 
   const handleSwitchLanguageWhileListening = (next: VoiceLanguage) => {
     if (next === language) return;
     setLanguage(next);
-    if (isListening) {
+    if (isSessionActive) {
       stopListening();
       window.setTimeout(() => {
         captureCursor();
         startListening();
-      }, 120);
+      }, 140);
     }
   };
 
@@ -282,9 +323,9 @@ export function VoiceInputButton({
           e.preventDefault();
         }}
         onClick={handleClick}
-        aria-pressed={isListening}
+        aria-pressed={isSessionActive}
         aria-label={
-          isListening
+          isSessionActive
             ? `Stop voice typing${label ? ` for ${label}` : ''}`
             : isRequestingPermission
             ? 'Waiting for microphone permission'
@@ -293,15 +334,19 @@ export function VoiceInputButton({
         title={
           !isSupported
             ? UNSUPPORTED_VOICE_MESSAGE
+            : isProcessing
+            ? 'Processing speech… Click to stop'
             : isListening
-            ? 'Listening... Click to stop'
+            ? 'Listening continuously… Click to stop'
             : isRequestingPermission
             ? 'Waiting for browser microphone permission...'
             : `Speak to type (${language === 'hi-IN' ? 'Hindi · hi-IN' : 'English · en-IN'})`
         }
-        className={`inline-flex ${btnSize} items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-teal-700 ${
-          isListening
-            ? 'border-rose-500 bg-[#B94D4D]/12 text-[#B94D4D] animate-pulse'
+        className={`inline-flex ${btnSize} items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-[#C6A46A] ${
+          isProcessing
+            ? 'border-[#C6A46A] bg-[#E8D6B3]/50 text-[#8F6F36]'
+            : isListening
+            ? 'border-[#B94D4D] bg-[#B94D4D]/12 text-[#B94D4D] animate-pulse'
             : isRequestingPermission
             ? 'border-[#C6A46A]/30 bg-[#E8D6B3]/40 text-[#9B7B42]'
             : !isSupported
@@ -309,7 +354,9 @@ export function VoiceInputButton({
             : 'border-transparent bg-transparent text-[#9B7B42] hover:border-[#C6A46A]/45 hover:bg-[#E8D6B3]/65'
         }`}
       >
-        {isListening ? (
+        {isProcessing ? (
+          <Loader2 className={`${iconSize} animate-spin`} />
+        ) : isListening ? (
           <MicOff className={iconSize} />
         ) : isRequestingPermission ? (
           <Loader2 className={`${iconSize} animate-spin`} />
@@ -322,7 +369,7 @@ export function VoiceInputButton({
         popoverCoords &&
         typeof document !== 'undefined' &&
         createPortal(
-          isListening ? (
+          isSessionActive ? (
             <div
               role="status"
               aria-live="polite"
@@ -333,45 +380,154 @@ export function VoiceInputButton({
                 transform: popoverCoords.placeBelow ? 'none' : 'translateY(-100%)',
                 zIndex: 10000,
               }}
-              className="no-print flex flex-col gap-1 w-[260px] max-w-[calc(100vw-24px)] rounded-lg border border-[#B94D4D]/30 bg-[#FFFEFB] px-2.5 py-2 shadow-xl text-left"
+              className={`no-print flex flex-col gap-1.5 w-[288px] max-w-[calc(100vw-24px)] rounded-lg border bg-[#FFFEFB] px-3 py-2.5 shadow-xl text-left ${
+                isProcessing ? 'border-[#C6A46A]/55' : 'border-[#B94D4D]/35'
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#B94D4D]">
-                  <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
-                  Listening ({language === 'hi-IN' ? 'Hindi' : 'English'})
+                <span
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
+                    isProcessing ? 'text-[#8F6F36]' : 'text-[#B94D4D]'
+                  }`}
+                >
+                  {isProcessing ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <span className="h-2 w-2 rounded-full bg-[#B94D4D] animate-pulse" />
+                  )}
+                  {isProcessing
+                    ? 'Processing…'
+                    : `Listening (${language === 'hi-IN' ? 'Hindi' : 'English'})`}
                 </span>
-                <div className="inline-flex items-center gap-0.5 rounded bg-[#F4F0E7] p-0.5 text-[9px] font-bold">
+                <div className="flex items-center gap-1">
+                  <div className="inline-flex items-center gap-0.5 rounded bg-[#F4F0E7] p-0.5 text-[9px] font-bold">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleSwitchLanguageWhileListening('en-IN')}
+                      className={`rounded px-1.5 py-0.5 ${
+                        language === 'en-IN' ? 'bg-[#142B3C] text-[#FFFEFB]' : 'text-[#68747C]'
+                      }`}
+                    >
+                      EN
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleSwitchLanguageWhileListening('hi-IN')}
+                      className={`rounded px-1.5 py-0.5 ${
+                        language === 'hi-IN' ? 'bg-[#B98742] text-[#FFFEFB]' : 'text-[#68747C]'
+                      }`}
+                    >
+                      हिं
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleSwitchLanguageWhileListening('en-IN')}
-                    className={`rounded px-1.5 py-0.5 ${
-                      language === 'en-IN' ? 'bg-[#142B3C] text-[#FFFEFB]' : 'text-[#68747C]'
-                    }`}
+                    onClick={handleManualStop}
+                    aria-label="Stop listening"
+                    className="inline-flex items-center gap-1 rounded border border-[#B94D4D]/35 bg-[#B94D4D]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#B94D4D] hover:bg-[#B94D4D]/18"
                   >
-                    EN
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleSwitchLanguageWhileListening('hi-IN')}
-                    className={`rounded px-1.5 py-0.5 ${
-                      language === 'hi-IN' ? 'bg-[#B98742] text-[#FFFEFB]' : 'text-[#68747C]'
-                    }`}
-                  >
-                    हिं
+                    <Square className="h-2.5 w-2.5 fill-current" />
+                    Stop
                   </button>
                 </div>
               </div>
-              <p className="text-[11px] text-[#68747C] leading-snug break-words">
+              <p className="text-[11px] text-[#3C4D58] leading-snug break-words">
                 {interimText ||
-                  (resolvedContext === 'phone'
+                  (isProcessing
+                    ? 'Applying clinical terminology cleanup…'
+                    : resolvedContext === 'phone'
                     ? 'Dictate digits, e.g. “nine eight double five…”'
-                    : 'Speak now… tap mic again to stop.')}
+                    : 'Stays active across pauses. Press Stop when finished.')}
               </p>
-              {contextHint && (
-                <span className="text-[10px] font-medium text-[#9B7B42]">{contextHint}</span>
+              <div className="flex items-center justify-between gap-2 text-[10px]">
+                {contextHint ? (
+                  <span className="font-medium text-[#9B7B42]">{contextHint}</span>
+                ) : (
+                  <span className="text-[#68747C]">Continuous dictation</span>
+                )}
+                {feedback?.result.appliedCorrections[0] && (
+                  <span className="text-[#247A63] truncate max-w-[145px]">
+                    ✓ {feedback.result.appliedCorrections[0].reason}
+                  </span>
+                )}
+              </div>
+              {feedback && feedback.result.suggestions.length > 0 && (
+                <div className="mt-1 space-y-1.5 border-t border-[#E5DFD3] pt-1.5 text-[11px]">
+                  {feedback.result.suggestions.map((sug, idx) => (
+                    <div key={`${sug.original}-${idx}`} className="space-y-1">
+                      <p className="text-[#68747C] leading-snug">{sug.reason}</p>
+                      <div className="rounded border border-[#E5DFD3] bg-[#F7F5F0] px-2 py-1 text-[10px] space-y-0.5">
+                        <p className="text-[#68747C] truncate">
+                          <span className="font-semibold">Original:</span> {sug.original}
+                        </p>
+                        <p className="text-[#172B3A] truncate">
+                          <span className="font-semibold text-[#247A63]">Suggested:</span>{' '}
+                          {sug.suggested}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            if (sug.replaceFullText) {
+                              onChangeRef.current(sug.suggested);
+                            } else {
+                              const escaped = sug.original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                              const updated = valueRef.current.replace(
+                                new RegExp(`\\b${escaped}\\b`, 'i'),
+                                sug.suggested
+                              );
+                              if (updated !== valueRef.current) onChangeRef.current(updated);
+                            }
+                            setFeedback(null);
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-[#247A63]/35 bg-[#247A63]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#247A63] hover:bg-[#247A63]/18"
+                        >
+                          <Check className="h-2.5 w-2.5" />
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => setFeedback(null)}
+                          className="inline-flex items-center gap-1 rounded border border-[#DDD5C7] bg-[#F4F0E7] px-1.5 py-0.5 text-[10px] font-medium text-[#68747C] hover:text-[#172B3A]"
+                        >
+                          Reject
+                        </button>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={handleEditManually}
+                          className="inline-flex items-center gap-1 rounded border border-[#C6A46A]/35 bg-[#E8D6B3]/35 px-1.5 py-0.5 text-[10px] font-medium text-[#8F6F36] hover:bg-[#E8D6B3]/55"
+                        >
+                          <Edit3 className="h-2.5 w-2.5" />
+                          Edit
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
+            </div>
+          ) : recentlyStopped && !feedback && !error ? (
+            <div
+              role="status"
+              aria-live="polite"
+              style={{
+                position: 'fixed',
+                top: `${popoverCoords.top}px`,
+                left: `${popoverCoords.left}px`,
+                transform: popoverCoords.placeBelow ? 'none' : 'translateY(-100%)',
+                zIndex: 10000,
+              }}
+              className="no-print inline-flex items-center gap-1.5 rounded-lg border border-[#E5DFD3] bg-[#FFFEFB] px-2.5 py-1.5 shadow-lg text-[11px] font-medium text-[#68747C]"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-[#68747C]" />
+              Stopped
             </div>
           ) : isRequestingPermission ? (
             <div
@@ -462,48 +618,103 @@ export function VoiceInputButton({
               )}
 
               {feedback.result.appliedCorrections.length > 0 && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#68747C] truncate">
-                    {feedback.result.appliedCorrections[0].corrected}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangeRef.current(feedback.previousValue);
-                      setFeedback(null);
-                    }}
-                    className="inline-flex items-center gap-1 rounded border border-[#DDD5C7] bg-[#F4F0E7] px-1.5 py-0.5 text-[10px] font-medium text-[#3C4D58] hover:text-[#172B3A] shrink-0"
-                  >
-                    <RotateCcw className="h-2.5 w-2.5" />
-                    Undo
-                  </button>
+                <div className="space-y-1">
+                  <div className="rounded border border-[#E5DFD3] bg-[#F7F5F0] px-2 py-1 text-[10px] space-y-0.5">
+                    <p className="text-[#68747C] truncate">
+                      <span className="font-semibold">Original:</span>{' '}
+                      {feedback.result.appliedCorrections[0].original}
+                    </p>
+                    <p className="text-[#172B3A] truncate">
+                      <span className="font-semibold text-[#247A63]">Suggested:</span>{' '}
+                      {feedback.result.appliedCorrections[0].corrected}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setFeedback(null)}
+                      className="inline-flex items-center gap-1 rounded border border-[#247A63]/35 bg-[#247A63]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#247A63] hover:bg-[#247A63]/18"
+                    >
+                      <Check className="h-2.5 w-2.5" />
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeRef.current(feedback.previousValue);
+                        setFeedback(null);
+                      }}
+                      className="inline-flex items-center gap-1 rounded border border-[#DDD5C7] bg-[#F4F0E7] px-1.5 py-0.5 text-[10px] font-medium text-[#3C4D58] hover:text-[#172B3A]"
+                    >
+                      <RotateCcw className="h-2.5 w-2.5" />
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleEditManually}
+                      className="inline-flex items-center gap-1 rounded border border-[#C6A46A]/35 bg-[#E8D6B3]/35 px-1.5 py-0.5 text-[10px] font-medium text-[#8F6F36] hover:bg-[#E8D6B3]/55"
+                    >
+                      <Edit3 className="h-2.5 w-2.5" />
+                      Edit
+                    </button>
+                  </div>
                 </div>
               )}
 
               {feedback.result.suggestions.map((sug, idx) => (
                 <div
                   key={`${sug.original}-${idx}`}
-                  className="flex items-center justify-between gap-2 border-t border-[#E5DFD3] pt-1.5"
+                  className="space-y-1 border-t border-[#E5DFD3] pt-1.5"
                 >
-                  <span className="text-[#3C4D58] leading-snug">{sug.reason}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const escaped = sug.original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                      const updated = valueRef.current.replace(
-                        new RegExp(`\\b${escaped}\\b`, 'i'),
-                        sug.suggested
-                      );
-                      if (updated !== valueRef.current) {
-                        onChangeRef.current(updated);
-                      }
-                      setFeedback(null);
-                    }}
-                    className="inline-flex items-center gap-1 rounded border border-[#C6A46A]/40 bg-[#E8D6B3]/40 px-1.5 py-0.5 text-[10px] font-semibold text-[#8F6F36] hover:bg-[#E8D6B3]/65 shrink-0"
-                  >
-                    <Check className="h-2.5 w-2.5" />
-                    Use {sug.suggested}
-                  </button>
+                  <p className="text-[#3C4D58] leading-snug">{sug.reason}</p>
+                  <div className="rounded border border-[#E5DFD3] bg-[#F7F5F0] px-2 py-1 text-[10px] space-y-0.5">
+                    <p className="text-[#68747C] truncate">
+                      <span className="font-semibold">Original:</span> {sug.original}
+                    </p>
+                    <p className="text-[#172B3A] truncate">
+                      <span className="font-semibold text-[#247A63]">Suggested:</span>{' '}
+                      {sug.suggested}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (sug.replaceFullText) {
+                          onChangeRef.current(sug.suggested);
+                        } else {
+                          const escaped = sug.original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                          const updated = valueRef.current.replace(
+                            new RegExp(`\\b${escaped}\\b`, 'i'),
+                            sug.suggested
+                          );
+                          if (updated !== valueRef.current) {
+                            onChangeRef.current(updated);
+                          }
+                        }
+                        setFeedback(null);
+                      }}
+                      className="inline-flex items-center gap-1 rounded border border-[#247A63]/35 bg-[#247A63]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#247A63] hover:bg-[#247A63]/18"
+                    >
+                      <Check className="h-2.5 w-2.5" />
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFeedback(null)}
+                      className="inline-flex items-center gap-1 rounded border border-[#DDD5C7] bg-[#F4F0E7] px-1.5 py-0.5 text-[10px] font-medium text-[#68747C] hover:text-[#172B3A]"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleEditManually}
+                      className="inline-flex items-center gap-1 rounded border border-[#C6A46A]/35 bg-[#E8D6B3]/35 px-1.5 py-0.5 text-[10px] font-medium text-[#8F6F36] hover:bg-[#E8D6B3]/55"
+                    >
+                      <Edit3 className="h-2.5 w-2.5" />
+                      Edit
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

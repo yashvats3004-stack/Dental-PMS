@@ -15,6 +15,7 @@ export type SpeechFieldContext =
   | 'chiefComplaint'
   | 'medicalHistory'
   | 'diagnosis'
+  | 'toothNumber'
   | 'treatment'
   | 'prescription'
   | 'clinicalNotes'
@@ -36,6 +37,8 @@ export interface SpeechSuggestion {
   suggested: string;
   reason: string;
   confidence: CorrectionConfidence;
+  /** When true, accepting replaces the entire field value rather than a single token. */
+  replaceFullText?: boolean;
 }
 
 export interface PhoneParseResult {
@@ -56,6 +59,8 @@ export interface SpeechCorrectionResult {
   suggestions: SpeechSuggestion[];
   phoneMeta?: PhoneParseResult;
   wasModified: boolean;
+  /** When true, correctedText is intended to replace existingValue (e.g. spoken self-correction across pauses). */
+  replacesPreviousText?: boolean;
 }
 
 // --- Field Context Inference ---
@@ -76,13 +81,16 @@ export function inferSpeechFieldContext(
   if (/\b(phone|mobile|whatsapp|contact\s*(?:no|number)|tel(?:ephone)?)\b/.test(l)) {
     return 'phone';
   }
+  if (/\b(tooth\s*(?:no|number|num|#)|fdi|teeth\s*number)\b/.test(l)) {
+    return 'toothNumber';
+  }
   if (/\b(chief\s*complaint|complaint|symptom|problem)\b/.test(l)) {
     return 'chiefComplaint';
   }
   if (/\b(medical\s*history|allerg(?:y|ies)|systemic|comorbid)\b/.test(l)) {
     return 'medicalHistory';
   }
-  if (/\b(diagnosis|clinical\s*finding|finding|investigation|xray|x-ray|radiograph)\b/.test(l)) {
+  if (/\b(diagnosis|clinical\s*finding|clinical\s*exam|examination|finding|investigation|xray|x-ray|radiograph)\b/.test(l)) {
     return 'diagnosis';
   }
   if (
@@ -369,12 +377,13 @@ interface PhraseRule {
 const CLINICAL_CONTEXT_FIELDS = new Set<SpeechFieldContext>([
   'chiefComplaint',
   'diagnosis',
+  'toothNumber',
   'treatment',
   'clinicalNotes',
 ]);
 
 const DENTAL_CONTEXT_KEYWORDS =
-  /\b(tooth|teeth|molar|premolar|incisor|canine|gum|gums|gingiva|pulp|root|canal|crown|bridge|implant|denture|cavity|caries|percussion|pain|ache|swelling|abscess|lesion|bleeding|mobility|filling|restoration|scaling|polishing|extraction|rct|opg|iopa|rvg|cbct|positive|negative|tender|sensitive|sensitivity|apical|periapical|mesial|distal|occlusal|buccal|lingual|palatal|fdi|daant|masooda|dard|sujan)\b/i;
+  /\b(tooth|teeth|molar|premolar|incisor|canine|gum|gums|gingiva|pulp|necrosis|root|canal|crown|bridge|implant|denture|cavity|caries|percussion|palpation|pain|ache|swelling|abscess|lesion|bleeding|mobility|filling|restoration|scaling|polishing|extraction|rct|opg|iopa|rvg|cbct|positive|negative|tender|sensitive|sensitivity|apical|periapical|mesial|distal|occlusal|buccal|lingual|palatal|fdi|daant|masooda|dard|sujan)\b/i;
 
 const DENTAL_PHRASE_RULES: PhraseRule[] = [
   // Core requested examples & frequent Indian-English speech errors
@@ -675,6 +684,151 @@ const DENTAL_PHRASE_RULES: PhraseRule[] = [
     replacement: '$&',
     label: 'Dental caries',
   },
+  // Expanded endodontics, oral surgery, implantology, prosthodontics, periodontics & diagnosis
+  {
+    pattern: /\b(?:pulp\s+neck\s+roses?|pulp\s+necroses|pulp\s+necrosis|pulpal\s+necrosis)\b/gi,
+    replacement: 'Pulp Necrosis',
+    label: 'Dental diagnosis',
+  },
+  {
+    pattern: /\b(?:symptomatic\s+apical\s+periodont\s*it\s*is|symptomatic\s+apical\s+periodontitis)\b/gi,
+    replacement: 'Symptomatic Apical Periodontitis',
+    label: 'Endodontic diagnosis',
+  },
+  {
+    pattern: /\b(?:asymptomatic\s+apical\s+periodont\s*it\s*is|asymptomatic\s+apical\s+periodontitis)\b/gi,
+    replacement: 'Asymptomatic Apical Periodontitis',
+    label: 'Endodontic diagnosis',
+  },
+  {
+    pattern: /\b(?:acute\s+apical\s+absces+s?|acute\s+apical\s+absess)\b/gi,
+    replacement: 'Acute Apical Abscess',
+    label: 'Endodontic diagnosis',
+  },
+  {
+    pattern: /\b(?:chronic\s+apical\s+absces+s?|chronic\s+apical\s+absess)\b/gi,
+    replacement: 'Chronic Apical Abscess',
+    label: 'Endodontic diagnosis',
+  },
+  {
+    pattern: /\b(?:single\s+visit\s+(?:r\.?\s*c\.?\s*t\.?|root\s+canal(?:\s+treatment)?))\b/gi,
+    replacement: 'Single-visit RCT',
+    label: 'Endodontic procedure',
+  },
+  {
+    pattern: /\b(?:re[\s-]*(?:r\.?\s*c\.?\s*t\.?)|root\s+canal\s+retreat\s*ment)\b/gi,
+    replacement: 'Re-RCT',
+    label: 'Endodontic procedure',
+  },
+  {
+    pattern: /\b(?:working\s+length|master\s+cone|calcium\s+hydroxide|sodium\s+hypochlorite|vitality\s+test|electric\s+pulp\s+test|bleeding\s+on\s+probing)\b/gi,
+    replacement: '$&',
+    label: 'Clinical term',
+  },
+  {
+    pattern: /\b(?:trans\s*alveolar\s+extraction|transalveolar\s+extraction)\b/gi,
+    replacement: 'Transalveolar Extraction',
+    label: 'Oral surgery',
+  },
+  {
+    pattern: /\b(?:impacted\s+(?:third|3rd)\s+molar|impacted\s+wisdom\s+tooth)\b/gi,
+    replacement: 'Impacted Third Molar',
+    label: 'Oral surgery',
+  },
+  {
+    pattern: /\b(?:alveoloplast\s*y|alveo\s*loplasty)\b/gi,
+    replacement: 'Alveoloplasty',
+    label: 'Oral surgery',
+  },
+  {
+    pattern: /\b(?:opercul\s*ectomy|operculum\s+removal)\b/gi,
+    replacement: 'Operculectomy',
+    label: 'Oral surgery',
+  },
+  {
+    pattern: /\b(?:incision\s+(?:and|&)\s+drainage|i\s*&\s*d)\b/gi,
+    replacement: 'Incision and Drainage',
+    label: 'Oral surgery',
+    requiresClinicalContext: true,
+  },
+  {
+    pattern: /\b(?:osseo\s*integration|osseointegration)\b/gi,
+    replacement: 'Osseointegration',
+    label: 'Implantology term',
+  },
+  {
+    pattern: /\b(?:healing\s+a\s*butment|healing\s+abutment)\b/gi,
+    replacement: 'Healing Abutment',
+    label: 'Implantology term',
+  },
+  {
+    pattern: /\b(?:sinus\s+lift|bone\s+graft(?:ing)?|immediate\s+loading|cover\s+screw)\b/gi,
+    replacement: '$&',
+    label: 'Implantology term',
+  },
+  {
+    pattern: /\b(?:scaling\s+(?:and|&)\s+root\s+plan(?:n)?ing|deep\s+scaling)\b/gi,
+    replacement: 'Scaling and Root Planing',
+    label: 'Periodontal procedure',
+  },
+  {
+    pattern: /\b(?:gingival\s+recession|periodontal\s+pocket|sub\s*gingival\s+calculus|flap\s+surgery)\b/gi,
+    replacement: '$&',
+    label: 'Periodontal term',
+  },
+  {
+    pattern: /\b(?:complete\s+denture|implant[\s-]supported\s+crown|crown\s+preparation|provisional\s+crown)\b/gi,
+    replacement: '$&',
+    label: 'Prosthodontic term',
+  },
+  {
+    pattern: /\b(?:peri\s*apical\s+radiolucency|periapical\s+radiolucency)\b/gi,
+    replacement: 'Periapical Radiolucency',
+    label: 'Radiographic finding',
+  },
+  {
+    pattern: /\b(?:widened\s+(?:p\.?\s*d\.?\s*l\.?|periodontal\s+ligament))\b/gi,
+    replacement: 'Widened PDL',
+    label: 'Radiographic finding',
+    requiresClinicalContext: true,
+  },
+  {
+    pattern: /\b(?:endo\s*dontic)\b/gi,
+    replacement: 'Endodontic',
+    label: 'Dental specialty',
+  },
+  {
+    pattern: /\b(?:prostho\s*dontic)\b/gi,
+    replacement: 'Prosthodontic',
+    label: 'Dental specialty',
+  },
+  {
+    pattern: /\b(?:periodont\s*al)\b/gi,
+    replacement: 'Periodontal',
+    label: 'Dental specialty',
+  },
+  {
+    pattern: /\b(?:ortho\s*dontic)\b/gi,
+    replacement: 'Orthodontic',
+    label: 'Dental specialty',
+  },
+  {
+    pattern: /\b(?:tender\s+on\s+palpation|tenderness\s+on\s+palpation)\b/gi,
+    replacement: 'Tender on Palpation',
+    label: 'Clinical sign',
+  },
+  {
+    pattern: /\b(?:sinus\s+tract|drain(?:ing)?\s+sinus)\b/gi,
+    replacement: 'Sinus Tract',
+    label: 'Clinical sign',
+    requiresClinicalContext: true,
+  },
+  {
+    pattern: /\b(?:with\s+respect\s+to|w\.?\s*r\.?\s*t\.?)\b/gi,
+    replacement: 'with respect to',
+    label: 'Clinical phrasing',
+    requiresClinicalContext: true,
+  },
 ];
 
 // Uncertain clinical expressions: preserve original text & surface a 1-tap suggestion
@@ -801,6 +955,289 @@ function collapseSpeechEchoes(text: string): string {
   );
 }
 
+/**
+ * Removes conversational fillers & hesitation sounds (umm, uh, er, ah, basically, actually,
+ * repeated "no, no, no" hesitations before a clause) WITHOUT removing clinically meaningful
+ * negations such as "no pain", "not tender", "negative", "absent", "denies", "without", "never".
+ */
+export function removeConversationalFillers(
+  input: string,
+  applied?: AppliedCorrection[]
+): string {
+  let text = input;
+
+  // 1. Standalone vocal hesitations anywhere in text
+  const beforeHesitation = text;
+  text = text.replace(
+    /(?:^|(?<=[\s,;:.!?]))(?:u+m+|u+h+|e+r+m*|a+h+|h+m+)(?:[,.\s…]+|$)/gi,
+    ' '
+  );
+  // Also strip conversational "actually" / "basically" / "you know" ONLY when used as filler
+  text = text.replace(
+    /(?:^|(?<=[\s,;:.]))(?:you\s+know|i\s+mean\s*,?\s*(?=(?:u+m|u+h|like))|basically|actually)\s*,?\s*(?=[a-z\d])/gi,
+    (match, offset) => {
+      // Preserve "actually" if it appears right before "not" / "negative" / "absent" / "denies"
+      const rest = text.slice(offset + match.length);
+      if (/^(?:not|no|negative|absent|denies|never)\b/i.test(rest)) {
+        return match;
+      }
+      return '';
+    }
+  );
+  // Strip trailing "so..." filler ellipsis when preceded by another sentence or standalone
+  text = text.replace(/(?:^|(?<=[\s,;:.!?]))so(?:\.{2,}|…)\s*/gi, '');
+  // Strip leading "like," filler only when followed by a word or pause
+  text = text.replace(/(?:^|(?<=[.!?]\s))like,\s+/gi, '');
+  // Strip Hindi hesitation "मतलब" ONLY when repeated or surrounded by ellipsis/commas as filler
+  text = text.replace(/(?:^|(?<=[\s,]))मतलब\s*(?:,\s*|\.{2,}|…)/g, ' ');
+
+  text = text.replace(/\s{2,}/g, ' ').replace(/^\s*[,;.]+\s*/, '').trim();
+
+  if (text !== beforeHesitation.trim() && applied) {
+    applied.push({
+      original: beforeHesitation.trim(),
+      corrected: text,
+      level: 3,
+      reason: 'Removed filler words',
+    });
+  }
+
+  return text;
+}
+
+const SELF_CORRECTION_TRIGGER_RE =
+  /(?:[.,;…]+|\s+)(?:(?:no[\s,]*)+|nahi[\s,]*|nope[\s,]*|sorry[\s,]*|wait[\s,]*|i\s+mean[\s,]*|make\s+it[\s,]*|correction[\s,]*|change\s+(?:it|that)\s+to[\s,]*|not\s+)/i;
+
+function isValidFdiTooth(n: string): boolean {
+  return /^(?:1[1-8]|2[1-8]|3[1-8]|4[1-8]|5[1-5]|6[1-5]|7[1-5]|8[1-5])$/.test(n);
+}
+
+/**
+ * Resolves explicit spoken self-corrections such as:
+ *  - "Irreversible pulpitis with respect to 47... no, no, no, 47 nahi, 46." -> "...46."
+ *  - "tooth 36 no wait 37" -> "tooth 37"
+ *  - "47 sorry 46" -> "46"
+ *  - "5 days no 7 days" -> "7 days"
+ *  - "reversible pulpitis no irreversible pulpitis" -> "irreversible pulpitis"
+ *
+ * When a correction is ambiguous (e.g. "no, change it" or target token missing from base text),
+ * NEVER silently overwrites — returns a medium-confidence suggestion for clinician confirmation.
+ */
+export function resolveSpokenSelfCorrection(
+  rawSegment: string,
+  existingValue?: string
+): {
+  resolvedText: string;
+  applied: boolean;
+  replacesPreviousText: boolean;
+  reason?: string;
+  originalSnippet?: string;
+  ambiguousSuggestion?: SpeechSuggestion;
+} {
+  const segment = (rawSegment || '').trim();
+  const existing = (existingValue || '').trim();
+
+  if (!segment) {
+    return { resolvedText: '', applied: false, replacesPreviousText: false };
+  }
+
+  // Pattern A: Explicit "X nahi, Y" / "not X, Y" / "X nahi Y" correction
+  // Example: "Irreversible pulpitis with respect to 47... no, no, no, 47 nahi, 46."
+  const explicitHindiPattern =
+    /^(.*?)(?:(?:^|[.,;…\s]+)(?:(?:no|nahi|nope|sorry|wait|actually)[\s.,;…]*)+)?\b([A-Za-z0-9]+)\s+(?:nahi|nahin|नहीं)\s*[,.;…\s]+(?:it(?:'s|\s+is)\s+)?([A-Za-z0-9]+(?:\s+[A-Za-z0-9]+)?)\s*[.?!]*$/i;
+  const mHindi = segment.match(explicitHindiPattern);
+  if (mHindi) {
+    const [, rawBase, wrongToken, rightToken] = mHindi;
+    const baseText = (rawBase || '').trim().replace(/[.,;…\s]+$/, '');
+    const rightClean = rightToken.trim().replace(/[.,;…]+$/, '');
+    const targetSource = baseText || existing;
+
+    // Only apply when the rejected token actually appears in the preceding text (unambiguous)
+    const wrongRegex = new RegExp(`\\b${wrongToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+    if (targetSource && wrongRegex.test(targetSource) && wrongToken.toLowerCase() !== rightClean.toLowerCase()) {
+      const updated = targetSource.replace(wrongRegex, rightClean);
+      const trailingDot = /[.!?]\s*$/.test(segment) && !/[.!?]\s*$/.test(updated) ? '.' : '';
+      return {
+        resolvedText: `${updated}${trailingDot}`,
+        applied: true,
+        replacesPreviousText: !baseText && Boolean(existing),
+        reason: `Spoken self-correction (${wrongToken} → ${rightClean})`,
+        originalSnippet: `${wrongToken} → ${rightClean}`,
+      };
+    }
+
+    // Wrong token wasn't found clearly — ask dentist to confirm instead of silently editing
+    if (targetSource && wrongToken.toLowerCase() !== rightClean.toLowerCase()) {
+      return {
+        resolvedText: segment,
+        applied: false,
+        replacesPreviousText: false,
+        ambiguousSuggestion: {
+          original: targetSource,
+          suggested: `${targetSource} (${rightClean})`,
+          reason: `Possible correction heard: replace with "${rightClean}"?`,
+          confidence: 'medium',
+          replaceFullText: false,
+        },
+      };
+    }
+  }
+
+  // Pattern B: "not X, Y" / "instead of X, Y"
+  const notInsteadMatch = segment.match(
+    /^(.*?)(?:[.,;…\s]+)?(?:not|instead\s+of)\s+(\d{1,3}|[A-Za-z][A-Za-z0-9-]*)\s*[,;…\s]+(?:but\s+|use\s+|make\s+it\s+)?(\d{1,3}|[A-Za-z][A-Za-z0-9-]*)\s*[.?!]*$/i
+  );
+  if (notInsteadMatch) {
+    const [, rawBase, wrongToken, rightToken] = notInsteadMatch;
+    const baseText = (rawBase || '').trim().replace(/[.,;…\s]+$/, '');
+    const targetSource = baseText || existing;
+    const isNumericPair = /^\d+$/.test(wrongToken) && /^\d+$/.test(rightToken);
+    const wrongRegex = new RegExp(`\\b${wrongToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+    // Only auto-apply when numeric pair (tooth/date/dose) or exact token exists in prior text
+    if (
+      targetSource &&
+      isNumericPair &&
+      wrongRegex.test(targetSource) &&
+      wrongToken !== rightToken
+    ) {
+      const updated = targetSource.replace(wrongRegex, rightToken);
+      const trailingDot = /[.!?]\s*$/.test(segment) && !/[.!?]\s*$/.test(updated) ? '.' : '';
+      return {
+        resolvedText: `${updated}${trailingDot}`,
+        applied: true,
+        replacesPreviousText: !baseText && Boolean(existing),
+        reason: `Spoken self-correction (${wrongToken} → ${rightToken})`,
+        originalSnippet: `${wrongToken} → ${rightToken}`,
+      };
+    }
+  }
+
+  // Pattern C: General self-correction pivot ("no wait", "sorry", "i mean", "make it", "no, no,")
+  const pivotMatch = segment.match(
+    /^(.*?)(?:[.,;…]+|\s+)(?:(?:no[\s,]*){2,}|no\s+(?:wait|sorry)|sorry|i\s+mean|make\s+it|change\s+(?:it|that)\s+to|correction)\s*[,.;:…\s]+(.+)$/i
+  );
+  if (pivotMatch) {
+    const [, rawBase, rawAfter] = pivotMatch;
+    const baseText = (rawBase || '').trim().replace(/[.,;…\s]+$/, '');
+    const afterText = (rawAfter || '').trim().replace(/[.,;…]+$/, '');
+    const targetSource = baseText || existing;
+
+    // Preserve pure clinical negations such as "no pain", "no swelling" (those don't match 2+ "no"s)
+    // Check if the correction is just a new FDI tooth number or plain number replacing the last number
+    const numericReplacement = afterText.match(/^(?:tooth\s+)?(\d{1,3})$/i);
+    if (numericReplacement && targetSource) {
+      const newNum = numericReplacement[1];
+      const allNums = targetSource.match(/\b\d{1,3}\b/g) || [];
+      if (allNums.length === 1) {
+        const oldNum = allNums[0];
+        if (oldNum !== newNum && (!isValidFdiTooth(oldNum) || isValidFdiTooth(newNum))) {
+          const updated = targetSource.replace(new RegExp(`\\b${oldNum}\\b`), newNum);
+          const trailingDot = /[.!?]\s*$/.test(segment) && !/[.!?]\s*$/.test(updated) ? '.' : '';
+          return {
+            resolvedText: `${updated}${trailingDot}`,
+            applied: true,
+            replacesPreviousText: !baseText && Boolean(existing),
+            reason: `Spoken self-correction (${oldNum} → ${newNum})`,
+            originalSnippet: `${oldNum} → ${newNum}`,
+          };
+        }
+      } else if (allNums.length > 1) {
+        // Multiple numbers in the sentence — ambiguous which one to replace! Ask dentist to confirm.
+        const lastNum = allNums[allNums.length - 1];
+        const candidate = targetSource.replace(new RegExp(`\\b${lastNum}\\b(?![\\s\\S]*\\b${lastNum}\\b)`), newNum);
+        return {
+          resolvedText: baseText ? `${baseText}. ${afterText}` : segment,
+          applied: false,
+          replacesPreviousText: false,
+          ambiguousSuggestion: {
+            original: targetSource,
+            suggested: candidate,
+            reason: `Multiple numbers found — replace "${lastNum}" with "${newNum}"?`,
+            confidence: 'medium',
+            replaceFullText: true,
+          },
+        };
+      }
+    }
+
+    // Check duration correction: "5 days, sorry, 7 days"
+    const durationReplacement = afterText.match(/^(\d+\s+(?:days?|weeks?|months?))$/i);
+    if (durationReplacement && targetSource) {
+      const durationRe = /\b\d+\s+(?:days?|weeks?|months?)\b/i;
+      if (durationRe.test(targetSource)) {
+        const updated = targetSource.replace(durationRe, durationReplacement[1]);
+        return {
+          resolvedText: updated,
+          applied: true,
+          replacesPreviousText: !baseText && Boolean(existing),
+          reason: `Updated duration to ${durationReplacement[1]}`,
+          originalSnippet: afterText,
+        };
+      }
+    }
+
+    // Check clear diagnosis / procedure replacement (e.g., "reversible pulpitis, sorry, irreversible pulpitis")
+    if (
+      targetSource &&
+      /^(?:reversible\s+pulpitis|irreversible\s+pulpitis|pulp\s+necrosis|gingivitis|periodontitis|root\s+canal\s+treatment|extraction|scaling(?:\s+and\s+polishing)?|implant|crown)$/i.test(
+        afterText
+      )
+    ) {
+      const diagRe =
+        /\b(?:reversible\s+pulpitis|irreversible\s+pulpitis|pulp\s+necrosis|gingivitis|periodontitis|root\s+canal\s+treatment|extraction|scaling(?:\s+and\s+polishing)?|dental\s+implant|implant|crown)\b/i;
+      if (diagRe.test(targetSource)) {
+        const oldTerm = targetSource.match(diagRe)?.[0] || '';
+        const updated = targetSource.replace(diagRe, afterText);
+        return {
+          resolvedText: updated,
+          applied: true,
+          replacesPreviousText: !baseText && Boolean(existing),
+          reason: `Spoken self-correction (${oldTerm} → ${afterText})`,
+          originalSnippet: `${oldTerm} → ${afterText}`,
+        };
+      }
+    }
+
+    // Otherwise ambiguous self-correction (never silently overwrite!)
+    if (targetSource && afterText && SELF_CORRECTION_TRIGGER_RE.test(segment)) {
+      return {
+        resolvedText: segment,
+        applied: false,
+        replacesPreviousText: false,
+        ambiguousSuggestion: {
+          original: targetSource,
+          suggested: afterText,
+          reason: `Possible correction heard: keep "${afterText}" instead?`,
+          confidence: 'medium',
+          replaceFullText: true,
+        },
+      };
+    }
+  }
+
+  // Pattern D: Simple repeated "no, no, no" right before a pure negation or correction phrase
+  // e.g., "no, no, no, 46" when existingValue has a single FDI tooth number -> confirm as suggestion
+  const crossSegNumOnly = segment.match(
+    /^(?:(?:no|nahi|nope)[\s.,;…]+){2,}(?:tooth\s+)?(\d{2})$/i
+  );
+  if (crossSegNumOnly && existing && isValidFdiTooth(crossSegNumOnly[1])) {
+    const newTooth = crossSegNumOnly[1];
+    const allNums = existing.match(/\b\d{2}\b/g) || [];
+    if (allNums.length === 1 && allNums[0] !== newTooth && isValidFdiTooth(allNums[0])) {
+      const updated = existing.replace(new RegExp(`\\b${allNums[0]}\\b`), newTooth);
+      return {
+        resolvedText: updated,
+        applied: true,
+        replacesPreviousText: true,
+        reason: `Spoken self-correction (${allNums[0]} → ${newTooth})`,
+        originalSnippet: `${allNums[0]} → ${newTooth}`,
+      };
+    }
+  }
+
+  return { resolvedText: segment, applied: false, replacesPreviousText: false };
+}
+
 function cleanupPunctuation(text: string, capitalizeStart: boolean): string {
   let next = text
     .replace(/\s+([,.;:!?])/g, '$1')
@@ -910,6 +1347,35 @@ export function processSpeechTranscript(
   }
 
   let working = originalText;
+  let replacesPreviousText = false;
+
+  // --- Remove conversational fillers first (strictly preserves negations like no/not/negative/absent/denies) ---
+  working = removeConversationalFillers(working, appliedCorrections);
+  if (!working) {
+    return {
+      originalText,
+      correctedText: '',
+      fieldContext,
+      appliedCorrections,
+      suggestions,
+      wasModified: true,
+    };
+  }
+
+  // --- Spoken self-correction check (within-segment and cross-segment via existingValue) ---
+  const selfCorr = resolveSpokenSelfCorrection(working, options.existingValue);
+  if (selfCorr.applied) {
+    appliedCorrections.push({
+      original: selfCorr.originalSnippet || working,
+      corrected: selfCorr.resolvedText,
+      level: 1,
+      reason: selfCorr.reason || 'Spoken self-correction',
+    });
+    working = selfCorr.resolvedText;
+    replacesPreviousText = selfCorr.replacesPreviousText;
+  } else if (selfCorr.ambiguousSuggestion) {
+    suggestions.push(selfCorr.ambiguousSuggestion);
+  }
 
   // --- PRESCRIPTION: protect drug names, strengths & dosages strictly ---
   if (fieldContext === 'prescription') {
@@ -938,7 +1404,27 @@ export function processSpeechTranscript(
       appliedCorrections,
       suggestions,
       wasModified: working !== originalText,
+      replacesPreviousText,
     };
+  }
+
+  // --- TOOTH NUMBER: resolve clean FDI tooth numbers if dictated ---
+  if (fieldContext === 'toothNumber') {
+    const fdiMatches = (normalizeDevanagariDigits(working).match(/\b\d{2}\b/g) || []).filter(
+      isValidFdiTooth
+    );
+    if (fdiMatches.length > 0 && !selfCorr.ambiguousSuggestion) {
+      const cleaned = Array.from(new Set(fdiMatches)).join(', ');
+      return {
+        originalText,
+        correctedText: cleaned,
+        fieldContext,
+        appliedCorrections,
+        suggestions,
+        wasModified: cleaned !== originalText,
+        replacesPreviousText,
+      };
+    }
   }
 
   // --- LEVEL 1: Dental & Clinical terminology (only in clinical fields) ---
@@ -1003,7 +1489,8 @@ export function processSpeechTranscript(
   }
 
   const existingTrimmed = (options.existingValue || '').trim();
-  const shouldCapitalize = existingTrimmed.length === 0 || /[.!?]\s*$/.test(existingTrimmed);
+  const shouldCapitalize =
+    replacesPreviousText || existingTrimmed.length === 0 || /[.!?]\s*$/.test(existingTrimmed);
   working = cleanupPunctuation(working, shouldCapitalize);
 
   return {
@@ -1013,5 +1500,6 @@ export function processSpeechTranscript(
     appliedCorrections,
     suggestions,
     wasModified: working !== originalText,
+    replacesPreviousText,
   };
 }

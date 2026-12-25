@@ -30,7 +30,13 @@ export interface ManualMedicineReference {
   rxStatus: RxStatus;
   /** Optional extra searchable aliases */
   brandAliases?: string[];
-  /** Kept optional for backwards compatibility — NEVER auto-populated into dose/frequency */
+  /** Concise clinician safety / prescribing note shown subtly in search & Rx alerts */
+  safetyNote?: string;
+  /** Marks clinic-saved custom formulations stored locally */
+  isCustom?: boolean;
+  /** Explicit override for whether adult unit dose "1" may be pre-filled */
+  defaultDoseEligible?: boolean;
+  /** Kept optional for backwards compatibility — NEVER auto-prescribes doses for pediatric/controlled/liquid items */
   defaultDosage?: string;
   defaultFrequency?: string;
   defaultFood?: FoodInstructionOption;
@@ -393,6 +399,19 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    safetyNote: 'Advise patient to strictly avoid alcohol during therapy and for 48–72 hours after.',
+  },
+  {
+    name: 'Metrogyl 200 Tablet',
+    brandName: 'Metrogyl 200',
+    genericName: 'Metronidazole 200 mg',
+    activeIngredients: ['metronidazole'],
+    category: 'Antibiotics – Nitroimidazole',
+    defaultStrength: '200 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+    safetyNote: 'Advise patient to strictly avoid alcohol during therapy and for 48–72 hours after.',
   },
   {
     name: 'Ornidazole 500 mg Tablet',
@@ -477,6 +496,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Capsule',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    brandAliases: ['doxy', 'doxy-1', 'doxt-sl', 'biodoxi'],
+    safetyNote: 'Avoid in children <8 yrs & pregnancy. Take with full glass of water; separate from calcium/iron.',
   },
 
   // =========================================================================
@@ -577,6 +598,19 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    safetyNote: 'Contains Paracetamol & Ibuprofen — avoid combining with other NSAIDs/Paracetamol products.',
+  },
+  {
+    name: 'Ibugesic Plus Tablet',
+    brandName: 'Ibugesic Plus',
+    genericName: 'Ibuprofen 400 mg + Paracetamol 325 mg',
+    activeIngredients: ['ibuprofen', 'paracetamol'],
+    category: 'Analgesics / Combination',
+    defaultStrength: '400/325 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+    safetyNote: 'Adult tablet (400/325 mg) — do NOT confuse with Ibugesic Plus pediatric oral suspension.',
   },
   {
     name: 'Diclofenac Sodium 50 mg Tablet',
@@ -693,6 +727,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Dispersible Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Higher-risk NSAID: short-term use only (max 5 days); check GI, renal & bleeding risk.',
   },
   {
     name: 'Ketorol DT 10 mg Tablet',
@@ -704,6 +740,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'DT',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Higher-risk NSAID: short-term use only (max 5 days); check GI, renal & bleeding risk.',
   },
   {
     name: 'Ultracet Tablet',
@@ -715,6 +753,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Controlled',
+    defaultDoseEligible: false,
+    safetyNote: 'Higher-risk opioid combination (Schedule H1): clinician judgment, short duration & drowsiness warning.',
   },
   {
     name: 'Tramadol 50 mg Capsule',
@@ -725,6 +765,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Capsule',
     defaultRoute: 'Oral',
     rxStatus: 'Controlled',
+    defaultDoseEligible: false,
+    safetyNote: 'Higher-risk opioid analgesic (Schedule H1): clinician judgment, short duration & drowsiness warning.',
   },
   {
     name: 'Naproxen 500 mg Tablet',
@@ -738,7 +780,7 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
   },
 
   // =========================================================================
-  // C. ANTI-INFLAMMATORY MEDICINES & CORTICOSTEROIDS (Prescription Only)
+  // C. CORTICOSTEROIDS (Separate Category — Clinician Selection Only)
   // =========================================================================
   {
     name: 'Prednisolone 10 mg Tablet',
@@ -749,6 +791,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Systemic corticosteroid — clinician selection only, not routine. Screen diabetes, infection & ulcer risk.',
   },
   {
     name: 'Prednisolone 5 mg Tablet',
@@ -759,6 +803,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Systemic corticosteroid — clinician selection only, not routine. Screen diabetes, infection & ulcer risk.',
   },
   {
     name: 'Wysolone 10 Tablet',
@@ -770,6 +816,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Systemic corticosteroid — clinician selection only, not routine. Screen diabetes, infection & ulcer risk.',
   },
   {
     name: 'Wysolone 20 Tablet',
@@ -781,6 +829,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Systemic corticosteroid — clinician selection only, not routine. Screen diabetes, infection & ulcer risk.',
   },
   {
     name: 'Methylprednisolone 4 mg Tablet',
@@ -791,6 +841,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Systemic corticosteroid — clinician selection only, not routine. Screen diabetes, infection & ulcer risk.',
   },
   {
     name: 'Medrol 4 Tablet',
@@ -802,6 +854,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Systemic corticosteroid — clinician selection only, not routine. Screen diabetes, infection & ulcer risk.',
   },
   {
     name: 'Dexamethasone 0.5 mg Tablet',
@@ -812,6 +866,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Systemic corticosteroid — clinician selection only, not routine. Screen diabetes, infection & ulcer risk.',
   },
   {
     name: 'Dexona 0.5 Tablet',
@@ -823,6 +879,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Systemic corticosteroid — clinician selection only, not routine. Screen diabetes, infection & ulcer risk.',
   },
   {
     name: 'Dexamethasone 4 mg/ml Injection',
@@ -833,6 +891,8 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Injection',
     defaultRoute: 'IM / IV',
     rxStatus: 'Rx',
+    defaultDoseEligible: false,
+    safetyNote: 'Injectable corticosteroid — clinician administration only with appropriate monitoring.',
   },
 
   // =========================================================================
@@ -844,6 +904,28 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     activeIngredients: ['pantoprazole'],
     category: 'Gastric Protection / PPI',
     defaultStrength: '40 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+  },
+  {
+    name: 'Pantop 40 Tablet',
+    brandName: 'Pantop 40',
+    genericName: 'Pantoprazole 40 mg',
+    activeIngredients: ['pantoprazole'],
+    category: 'Gastric Protection / PPI',
+    defaultStrength: '40 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+  },
+  {
+    name: 'Pantop 20 Tablet',
+    brandName: 'Pantop 20',
+    genericName: 'Pantoprazole 20 mg',
+    activeIngredients: ['pantoprazole'],
+    category: 'Gastric Protection / PPI',
+    defaultStrength: '20 mg',
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
@@ -924,6 +1006,27 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     rxStatus: 'Rx',
   },
   {
+    name: 'Rabeprazole 20 mg + Domperidone 30 mg Capsule',
+    genericName: 'Rabeprazole 20 mg + Domperidone 30 mg (SR)',
+    activeIngredients: ['rabeprazole', 'domperidone'],
+    category: 'Gastric Protection / PPI + Prokinetic',
+    defaultStrength: '20/30 mg',
+    dosageForm: 'Capsule',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+  },
+  {
+    name: 'Razo-D Capsule',
+    brandName: 'Razo-D',
+    genericName: 'Rabeprazole 20 mg + Domperidone 30 mg (SR)',
+    activeIngredients: ['rabeprazole', 'domperidone'],
+    category: 'Gastric Protection / PPI + Prokinetic',
+    defaultStrength: '20/30 mg',
+    dosageForm: 'Capsule',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+  },
+  {
     name: 'Omeprazole 20 mg Capsule',
     genericName: 'Omeprazole 20 mg',
     activeIngredients: ['omeprazole'],
@@ -964,6 +1067,246 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     dosageForm: 'Tablet',
     defaultRoute: 'Oral',
     rxStatus: 'Rx',
+  },
+  {
+    name: 'Esomeprazole 40 mg + Domperidone 30 mg Capsule',
+    genericName: 'Esomeprazole 40 mg + Domperidone 30 mg (SR)',
+    activeIngredients: ['esomeprazole', 'domperidone'],
+    category: 'Gastric Protection / PPI + Prokinetic',
+    defaultStrength: '40/30 mg',
+    dosageForm: 'Capsule',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+  },
+  {
+    name: 'Nexpro RD 40 Capsule',
+    brandName: 'Nexpro RD 40',
+    genericName: 'Esomeprazole 40 mg + Domperidone 30 mg (SR)',
+    activeIngredients: ['esomeprazole', 'domperidone'],
+    category: 'Gastric Protection / PPI + Prokinetic',
+    defaultStrength: '40/30 mg',
+    dosageForm: 'Capsule',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+  },
+  {
+    name: 'Domperidone 10 mg Tablet',
+    genericName: 'Domperidone 10 mg',
+    activeIngredients: ['domperidone'],
+    category: 'Gastric Protection / Prokinetic',
+    defaultStrength: '10 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+  },
+  {
+    name: 'Domstal 10 Tablet',
+    brandName: 'Domstal 10',
+    genericName: 'Domperidone 10 mg',
+    activeIngredients: ['domperidone'],
+    category: 'Gastric Protection / Prokinetic',
+    defaultStrength: '10 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+  },
+  {
+    name: 'Aciloc 150 Tablet',
+    brandName: 'Aciloc 150',
+    genericName: 'Ranitidine Hydrochloride 150 mg',
+    activeIngredients: ['ranitidine'],
+    category: 'Gastric Protection / H2 Blocker',
+    defaultStrength: '150 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+    safetyNote: 'Ranitidine (H2 blocker) — NOT interchangeable with PPIs (Pantoprazole/Omeprazole/Rabeprazole). Verify local regulatory availability.',
+  },
+  {
+    name: 'Aciloc 300 Tablet',
+    brandName: 'Aciloc 300',
+    genericName: 'Ranitidine Hydrochloride 300 mg',
+    activeIngredients: ['ranitidine'],
+    category: 'Gastric Protection / H2 Blocker',
+    defaultStrength: '300 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+    safetyNote: 'Ranitidine (H2 blocker) — NOT interchangeable with PPIs (Pantoprazole/Omeprazole/Rabeprazole). Verify local regulatory availability.',
+  },
+  {
+    name: 'Ranitidine 150 mg Tablet',
+    genericName: 'Ranitidine Hydrochloride 150 mg',
+    activeIngredients: ['ranitidine'],
+    category: 'Gastric Protection / H2 Blocker',
+    defaultStrength: '150 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+    brandAliases: ['rantac'],
+    safetyNote: 'H2 blocker — NOT interchangeable with PPIs. Verify local regulatory availability.',
+  },
+
+  // =========================================================================
+  // D2. MULTIVITAMINS, IRON & CALCIUM SUPPLEMENTS
+  // =========================================================================
+  {
+    name: 'Multivitamin Tablet',
+    genericName: 'Multivitamin + Multiminerals',
+    activeIngredients: ['multivitamin'],
+    category: 'Multivitamins & Supplements',
+    defaultStrength: 'Standard',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'OTC',
+  },
+  {
+    name: 'Becosules Capsule',
+    brandName: 'Becosules',
+    genericName: 'Vitamin B-Complex + Vitamin C',
+    activeIngredients: ['multivitamin', 'vitamin c'],
+    category: 'Multivitamins & Supplements',
+    defaultStrength: 'Standard',
+    dosageForm: 'Capsule',
+    defaultRoute: 'Oral',
+    rxStatus: 'OTC',
+  },
+  {
+    name: 'Supradyn Daily Tablet',
+    brandName: 'Supradyn Daily',
+    genericName: 'Multivitamin + Minerals + Trace Elements',
+    activeIngredients: ['multivitamin'],
+    category: 'Multivitamins & Supplements',
+    defaultStrength: 'Standard',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'OTC',
+  },
+  {
+    name: 'Zincovit Tablet',
+    brandName: 'Zincovit',
+    genericName: 'Multivitamin + Zinc + Grape Seed Extract',
+    activeIngredients: ['multivitamin', 'zinc'],
+    category: 'Multivitamins & Supplements',
+    defaultStrength: 'Standard',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'OTC',
+  },
+  {
+    name: 'Ferrous Ascorbate 100 mg + Folic Acid 1.5 mg Tablet',
+    genericName: 'Ferrous Ascorbate (eq. 100 mg Iron) + Folic Acid 1.5 mg',
+    activeIngredients: ['iron', 'folic acid'],
+    category: 'Supplements – Iron',
+    defaultStrength: '100/1.5 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+    safetyNote: 'Separate by at least 2 hours from doxycycline/tetracyclines and calcium supplements.',
+  },
+  {
+    name: 'Orofer XT Tablet',
+    brandName: 'Orofer XT',
+    genericName: 'Ferrous Ascorbate (eq. 100 mg Iron) + Folic Acid 1.5 mg',
+    activeIngredients: ['iron', 'folic acid'],
+    category: 'Supplements – Iron',
+    defaultStrength: '100/1.5 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+    safetyNote: 'Separate by at least 2 hours from doxycycline/tetracyclines and calcium supplements.',
+  },
+  {
+    name: 'Ferrous Sulfate 200 mg Tablet',
+    genericName: 'Ferrous Sulfate 200 mg (eq. ~60 mg Elemental Iron)',
+    activeIngredients: ['iron'],
+    category: 'Supplements – Iron',
+    defaultStrength: '200 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'OTC',
+    safetyNote: 'Separate by at least 2 hours from doxycycline/tetracyclines and calcium supplements.',
+  },
+  {
+    name: 'Autrin Capsule',
+    brandName: 'Autrin',
+    genericName: 'Ferrous Fumarate + Vitamin B12 + Folic Acid',
+    activeIngredients: ['iron', 'folic acid', 'vitamin b12'],
+    category: 'Supplements – Iron',
+    defaultStrength: 'Standard',
+    dosageForm: 'Capsule',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+    safetyNote: 'Separate by at least 2 hours from doxycycline/tetracyclines and calcium supplements.',
+  },
+  {
+    name: 'Folic Acid 5 mg Tablet',
+    genericName: 'Folic Acid 5 mg',
+    activeIngredients: ['folic acid'],
+    category: 'Supplements – Iron',
+    defaultStrength: '5 mg',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+    brandAliases: ['folvite'],
+  },
+  {
+    name: 'Calcium Carbonate 500 mg + Vitamin D3 250 IU Tablet',
+    genericName: 'Elemental Calcium 500 mg (as Carbonate) + Vitamin D3 250 IU',
+    activeIngredients: ['calcium', 'vitamin d3'],
+    category: 'Supplements – Calcium',
+    defaultStrength: '500 mg/250 IU',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'OTC',
+    safetyNote: 'Separate by at least 2 hours from iron and doxycycline/tetracyclines.',
+  },
+  {
+    name: 'Shelcal 500 Tablet',
+    brandName: 'Shelcal 500',
+    genericName: 'Elemental Calcium 500 mg (as Carbonate) + Vitamin D3 250 IU',
+    activeIngredients: ['calcium', 'vitamin d3'],
+    category: 'Supplements – Calcium',
+    defaultStrength: '500 mg/250 IU',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'OTC',
+    safetyNote: 'Separate by at least 2 hours from iron and doxycycline/tetracyclines.',
+  },
+  {
+    name: 'Cipcal 500 Tablet',
+    brandName: 'Cipcal 500',
+    genericName: 'Elemental Calcium 500 mg (as Carbonate) + Vitamin D3 250 IU',
+    activeIngredients: ['calcium', 'vitamin d3'],
+    category: 'Supplements – Calcium',
+    defaultStrength: '500 mg/250 IU',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'OTC',
+    safetyNote: 'Separate by at least 2 hours from iron and doxycycline/tetracyclines.',
+  },
+  {
+    name: 'Calcium Citrate Malate + Vitamin D3 Tablet',
+    genericName: 'Calcium Citrate Malate + Vitamin D3',
+    activeIngredients: ['calcium', 'vitamin d3'],
+    category: 'Supplements – Calcium',
+    defaultStrength: 'Standard',
+    dosageForm: 'Tablet',
+    defaultRoute: 'Oral',
+    rxStatus: 'OTC',
+    safetyNote: 'Separate by at least 2 hours from iron and doxycycline/tetracyclines.',
+  },
+  {
+    name: 'Gemcal Capsule',
+    brandName: 'Gemcal',
+    genericName: 'Calcitriol 0.25 mcg + Calcium Carbonate 500 mg + Zinc 7.5 mg',
+    activeIngredients: ['calcium', 'vitamin d3', 'zinc'],
+    category: 'Supplements – Calcium',
+    defaultStrength: 'Standard',
+    dosageForm: 'Capsule',
+    defaultRoute: 'Oral',
+    rxStatus: 'Rx',
+    safetyNote: 'Separate by at least 2 hours from iron and doxycycline/tetracyclines.',
   },
 
   // =========================================================================
@@ -1263,6 +1606,46 @@ export const DENTAL_MANUAL_FORMULARY: ManualMedicineReference[] = [
     defaultRoute: 'Oral',
     isPediatric: true,
     rxStatus: 'Rx',
+    safetyNote: 'Pediatric suspension — verify age & weight-based dosing manually. Never apply adult dose.',
+  },
+  {
+    name: 'Calpol 120 mg/5 ml Oral Suspension',
+    brandName: 'Calpol 120',
+    genericName: 'Paracetamol 120 mg per 5 ml',
+    activeIngredients: ['paracetamol'],
+    category: 'Paediatric – Analgesic',
+    defaultStrength: '120 mg/5 ml',
+    dosageForm: 'Oral Suspension',
+    defaultRoute: 'Oral',
+    isPediatric: true,
+    rxStatus: 'OTC',
+    safetyNote: 'Pediatric suspension — verify age & weight-based dosing manually.',
+  },
+  {
+    name: 'Moxikind-CV Kid 228.5 mg/5 ml Oral Suspension',
+    brandName: 'Moxikind-CV Kid',
+    genericName: 'Amoxicillin 200 mg + Clavulanic Acid 28.5 mg per 5 ml',
+    activeIngredients: ['amoxicillin', 'clavulanic acid'],
+    category: 'Paediatric – Antibiotic',
+    defaultStrength: '228.5 mg/5 ml',
+    dosageForm: 'Oral Suspension',
+    defaultRoute: 'Oral',
+    isPediatric: true,
+    rxStatus: 'Rx',
+    safetyNote: 'Pediatric suspension — verify age & weight-based dosing manually.',
+  },
+  {
+    name: 'Clavam Bid 228.5 mg/5 ml Dry Syrup',
+    brandName: 'Clavam Bid',
+    genericName: 'Amoxicillin 200 mg + Clavulanic Acid 28.5 mg per 5 ml',
+    activeIngredients: ['amoxicillin', 'clavulanic acid'],
+    category: 'Paediatric – Antibiotic',
+    defaultStrength: '228.5 mg/5 ml',
+    dosageForm: 'Syrup',
+    defaultRoute: 'Oral',
+    isPediatric: true,
+    rxStatus: 'Rx',
+    safetyNote: 'Pediatric dry syrup — verify age & weight-based dosing manually.',
   },
 ];
 
@@ -1278,7 +1661,7 @@ const ACTIVE_INGREDIENT_PATTERNS: Array<{ key: string; pattern: RegExp }> = [
   { key: 'ornidazole', pattern: /\b(ornidazole|ornof|\bo2\b)/i },
   { key: 'ofloxacin', pattern: /\b(ofloxacin|ornof|\bo2\b)/i },
   { key: 'clindamycin', pattern: /\b(clindamycin|dalacin)/i },
-  { key: 'doxycycline', pattern: /\bdoxycycline\b/i },
+  { key: 'doxycycline', pattern: /\b(doxycycline|doxy-1|doxt-sl|biodoxi)\b/i },
   { key: 'paracetamol', pattern: /\b(paracetamol|acetaminophen|dolo|calpol|combiflam|enzoflam|zerodol-p|zerodol-sp|ultracet|ibugesic\s*plus)/i },
   { key: 'ibuprofen', pattern: /\b(ibuprofen|brufen|combiflam|ibugesic)/i },
   { key: 'diclofenac', pattern: /\b(diclofenac|voveran|enzoflam)/i },
@@ -1291,11 +1674,16 @@ const ACTIVE_INGREDIENT_PATTERNS: Array<{ key: string; pattern: RegExp }> = [
   { key: 'methylprednisolone', pattern: /\b(methylprednisolone|medrol)\b/i },
   { key: 'dexamethasone', pattern: /\b(dexamethasone|dexona)\b/i },
   { key: 'pantoprazole', pattern: /\b(pantoprazole|pantop|pantocid|pan-d)/i },
-  { key: 'domperidone', pattern: /\b(domperidone|pantop\s*dsr|pan-d)\b/i },
+  { key: 'domperidone', pattern: /\b(domperidone|domstal|pantop\s*dsr|pan-d|razo-d|nexpro\s*rd)\b/i },
+  { key: 'ranitidine', pattern: /\b(ranitidine|aciloc|rantac)\b/i },
   { key: 'rabeprazole', pattern: /\b(rabeprazole|razo|rablet)/i },
   { key: 'omeprazole', pattern: /\b(omeprazole|omez)/i },
   { key: 'esomeprazole', pattern: /\b(esomeprazole|nexpro)/i },
   { key: 'chlorhexidine', pattern: /\b(chlorhexidine|hexidine|clohex|hexigel|metrogyl\s*dg)/i },
+  { key: 'iron', pattern: /\b(ferrous|iron|orofer|autrin)\b/i },
+  { key: 'calcium', pattern: /\b(calcium|shelcal|cipcal|gemcal)\b/i },
+  { key: 'folic acid', pattern: /\b(folic\s*acid|folvite|orofer\s*xt|autrin)\b/i },
+  { key: 'multivitamin', pattern: /\b(multivitamin|becosules|supradyn|zincovit)\b/i },
 ];
 
 export function extractActiveIngredients(medicineName: string): string[] {
@@ -1337,27 +1725,117 @@ export function findDuplicateActiveIngredients(
   return duplicates;
 }
 
-export function searchDentalMedicines(
-  query: string,
-  limit = 14
-): ManualMedicineReference[] {
-  const q = (query || '').trim().toLowerCase();
-  const seenNames = new Set<string>();
-  const uniqueList = DENTAL_MANUAL_FORMULARY.filter((m) => {
-    const key = m.name.toLowerCase();
-    if (seenNames.has(key)) return false;
-    seenNames.add(key);
-    return true;
-  });
+const CUSTOM_MEDICINES_STORAGE_KEY = 'dentflow.custom.medicines.v1';
 
-  if (!q) {
-    return uniqueList.slice(0, limit);
+let cachedCustomMedicines: ManualMedicineReference[] | null = null;
+interface IndexedMedicine {
+  med: ManualMedicineReference;
+  nameL: string;
+  brandL: string;
+  genericL: string;
+  catL: string;
+  ingL: string;
+  aliasesL: string[];
+  haystack: string;
+}
+let cachedSearchIndex: IndexedMedicine[] | null = null;
+
+export function loadCustomClinicMedicines(): ManualMedicineReference[] {
+  if (cachedCustomMedicines) return cachedCustomMedicines;
+  if (typeof window === 'undefined') {
+    cachedCustomMedicines = [];
+    return cachedCustomMedicines;
   }
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_MEDICINES_STORAGE_KEY);
+    if (!raw) {
+      cachedCustomMedicines = [];
+      return cachedCustomMedicines;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      cachedCustomMedicines = parsed.filter(
+        (m) => m && typeof m.name === 'string' && m.name.trim().length > 0
+      );
+      return cachedCustomMedicines;
+    }
+  } catch {
+    // Ignore malformed local storage data
+  }
+  cachedCustomMedicines = [];
+  return cachedCustomMedicines;
+}
 
-  const tokens = q.split(/\s+/).filter(Boolean);
-  const scored: Array<{ med: ManualMedicineReference; score: number }> = [];
+export function saveCustomClinicMedicine(entry: {
+  name: string;
+  genericName?: string;
+  defaultStrength?: string;
+  dosageForm?: string;
+  category?: string;
+  defaultRoute?: string;
+  isPediatric?: boolean;
+}): ManualMedicineReference[] {
+  const cleanName = entry.name.trim();
+  if (!cleanName) return loadCustomClinicMedicines();
 
-  for (const med of uniqueList) {
+  const existing = loadCustomClinicMedicines().filter(
+    (m) => m.name.toLowerCase() !== cleanName.toLowerCase()
+  );
+  const newItem: ManualMedicineReference = {
+    name: cleanName,
+    genericName: (entry.genericName || cleanName).trim(),
+    activeIngredients: extractActiveIngredients(entry.genericName || cleanName),
+    category: (entry.category || 'Clinic Custom').trim(),
+    defaultStrength: (entry.defaultStrength || '').trim(),
+    dosageForm: (entry.dosageForm || 'Tablet').trim(),
+    defaultRoute: (entry.defaultRoute || 'Oral').trim(),
+    isPediatric: Boolean(entry.isPediatric),
+    rxStatus: 'Rx',
+    isCustom: true,
+  };
+  const next = [newItem, ...existing];
+  cachedCustomMedicines = next;
+  cachedSearchIndex = null;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(CUSTOM_MEDICINES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function removeCustomClinicMedicine(name: string): ManualMedicineReference[] {
+  const key = (name || '').trim().toLowerCase();
+  const next = loadCustomClinicMedicines().filter((m) => m.name.toLowerCase() !== key);
+  cachedCustomMedicines = next;
+  cachedSearchIndex = null;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(CUSTOM_MEDICINES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return next;
+}
+
+export function getAllCatalogueMedicines(): ManualMedicineReference[] {
+  const seenNames = new Set<string>();
+  const merged: ManualMedicineReference[] = [];
+  for (const med of [...loadCustomClinicMedicines(), ...DENTAL_MANUAL_FORMULARY]) {
+    const key = med.name.toLowerCase();
+    if (seenNames.has(key)) continue;
+    seenNames.add(key);
+    merged.push(med);
+  }
+  return merged;
+}
+
+function getSearchIndex(): IndexedMedicine[] {
+  if (cachedSearchIndex) return cachedSearchIndex;
+  cachedSearchIndex = getAllCatalogueMedicines().map((med) => {
     const nameL = med.name.toLowerCase();
     const brandL = (med.brandName || '').toLowerCase();
     const genericL = med.genericName.toLowerCase();
@@ -1367,23 +1845,380 @@ export function searchDentalMedicines(
     const aliasesL = (med.brandAliases || []).map((b) => b.toLowerCase());
     const ingL = med.activeIngredients.join(' ');
     const haystack = [nameL, brandL, genericL, ingL, catL, formL, strengthL, ...aliasesL].join(' ');
+    return { med, nameL, brandL, genericL, catL, ingL, aliasesL, haystack };
+  });
+  return cachedSearchIndex;
+}
 
-    if (!tokens.every((t) => haystack.includes(t))) continue;
+export function findMedicineReferenceByName(name: string): ManualMedicineReference | undefined {
+  const key = (name || '').trim().toLowerCase();
+  if (!key) return undefined;
+  return getAllCatalogueMedicines().find((m) => m.name.toLowerCase() === key);
+}
+
+/**
+ * Returns true ONLY for suitable adult single-unit tablet/capsule/DT entries
+ * where pre-filling editable quantity "1" (1 tablet/capsule per dose, NOT mg) is safe.
+ * Never returns true for pediatric, liquid/syrup/suspension, topical, injection,
+ * corticosteroid, controlled opioid, or high-risk analgesic entries.
+ */
+export function canDefaultAdultUnitDose(med: ManualMedicineReference): boolean {
+  if (med.defaultDoseEligible === false) return false;
+  if (med.isPediatric) return false;
+  if (med.rxStatus === 'Controlled') return false;
+  if (med.category === 'Corticosteroids') return false;
+  const formL = (med.dosageForm || '').toLowerCase();
+  const isSolidUnit =
+    formL === 'tablet' ||
+    formL === 'capsule' ||
+    formL === 'dt' ||
+    formL === 'dispersible tablet';
+  if (!isSolidUnit) return false;
+  if (/ketorol|tramadol|ultracet|prednisolone|dexamethasone|methylprednisolone/i.test(med.name)) {
+    return false;
+  }
+  return true;
+}
+
+export type MedicalFrequencyCode = 'OD' | 'BD' | 'TDS' | 'QDS' | 'SOS' | 'HS' | 'Mane' | 'Nocte';
+
+export interface MedicineFrequencyDefaultRule {
+  /** Human-readable clinical group label for tests & tooltips */
+  id: string;
+  frequency: MedicalFrequencyCode;
+  reason: string;
+  /** Matches against canonical genericName / name / activeIngredients / strength */
+  match: (med: ManualMedicineReference) => boolean;
+}
+
+const isOralSolidAdult = (med: ManualMedicineReference): boolean => {
+  if (med.isPediatric) return false;
+  const formL = (med.dosageForm || '').toLowerCase();
+  return (
+    formL === 'tablet' ||
+    formL === 'capsule' ||
+    formL === 'dt' ||
+    formL === 'dispersible tablet'
+  );
+};
+
+/**
+ * Structured medicine-specific frequency-default mapping.
+ * - Based on actual generic ingredient, strength, formulation, and clinical context.
+ * - NEVER assigns a blanket default to an entire category.
+ * - Corticosteroids, pediatric formulations, topicals, mouthwashes, and injections return undefined.
+ */
+export const MEDICINE_FREQUENCY_DEFAULT_RULES: MedicineFrequencyDefaultRule[] = [
+  // 1. As-needed (SOS) adult analgesics — includes Ketorol DT & Ultracet/Tramadol combos
+  {
+    id: 'ketorolac-prn',
+    frequency: 'SOS',
+    reason: 'Short-term as-needed analgesic (max 5 days; verify GI/renal risk)',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      (m.activeIngredients.includes('ketorolac') || /\bketorol/i.test(m.name)),
+  },
+  {
+    id: 'tramadol-prn',
+    frequency: 'SOS',
+    reason: 'As-needed controlled analgesic (review indication & max dose manually)',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      (m.activeIngredients.includes('tramadol') || /\bultracet\b/i.test(m.name)),
+  },
+  {
+    id: 'mild-adult-prn-analgesic',
+    frequency: 'SOS',
+    reason: 'Commonly prescribed as needed for adult dental pain/fever',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      m.category.toLowerCase().includes('analgesic') &&
+      /(paracetamol|ibuprofen|dolo|calpol|crocin|brufen|combiflam|ibugesic\s*plus\s*tablet)/i.test(m.name) &&
+      !/(zerodol|enzoflam|aceclofenac|diclofenac|voveran)/i.test(m.name),
+  },
+
+  // 2. Scheduled anti-inflammatory adult analgesics (NOT SOS)
+  {
+    id: 'scheduled-nsaid-bd',
+    frequency: 'BD',
+    reason: 'Scheduled adult anti-inflammatory regimen (edit to SOS if clinically preferred)',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      /(aceclofenac|zerodol-p|zerodol-sp|enzoflam|diclofenac\s+potassium|voveran)/i.test(m.name),
+  },
+
+  // 3. Scheduled adult antibiotics — specific per active ingredient & formulation
+  {
+    id: 'amox-clav-bd',
+    frequency: 'BD',
+    reason: 'Standard adult Amoxicillin + Clavulanic Acid schedule',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      m.activeIngredients.includes('amoxicillin') &&
+      m.activeIngredients.includes('clavulanic acid'),
+  },
+  {
+    id: 'amoxicillin-tds',
+    frequency: 'TDS',
+    reason: 'Standard adult plain Amoxicillin schedule',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      m.activeIngredients.includes('amoxicillin') &&
+      !m.activeIngredients.includes('clavulanic acid'),
+  },
+  {
+    id: 'azithromycin-od',
+    frequency: 'OD',
+    reason: 'Once-daily adult Azithromycin schedule',
+    match: (m) => isOralSolidAdult(m) && m.activeIngredients.includes('azithromycin'),
+  },
+  {
+    id: 'cephalosporin-bd',
+    frequency: 'BD',
+    reason: 'Standard adult Cefixime/Cefuroxime/Cefpodoxime schedule',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      (m.activeIngredients.includes('cefixime') ||
+        m.activeIngredients.includes('cefuroxime') ||
+        m.activeIngredients.includes('cefpodoxime')),
+  },
+  {
+    id: 'metronidazole-tds',
+    frequency: 'TDS',
+    reason: 'Standard adult Metronidazole anaerobic schedule',
+    match: (m) => isOralSolidAdult(m) && m.activeIngredients.includes('metronidazole'),
+  },
+  {
+    id: 'ornidazole-combo-bd',
+    frequency: 'BD',
+    reason: 'Standard adult Ornidazole / Ofloxacin+Ornidazole schedule',
+    match: (m) => isOralSolidAdult(m) && m.activeIngredients.includes('ornidazole'),
+  },
+  {
+    id: 'clindamycin-tds',
+    frequency: 'TDS',
+    reason: 'Standard adult Clindamycin schedule',
+    match: (m) => isOralSolidAdult(m) && m.activeIngredients.includes('clindamycin'),
+  },
+  {
+    id: 'doxycycline-od',
+    frequency: 'OD',
+    reason: 'Standard adult Doxycycline 100 mg maintenance schedule',
+    match: (m) => isOralSolidAdult(m) && m.activeIngredients.includes('doxycycline'),
+  },
+
+  // 4. Gastric protection — medicine-specific (distinct H2 blocker vs PPI)
+  {
+    id: 'ppi-od',
+    frequency: 'OD',
+    reason: 'Once-daily proton pump inhibitor (typically before breakfast)',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      (m.activeIngredients.includes('pantoprazole') ||
+        m.activeIngredients.includes('omeprazole') ||
+        m.activeIngredients.includes('rabeprazole') ||
+        m.activeIngredients.includes('esomeprazole')),
+  },
+  {
+    id: 'ranitidine-300-hs',
+    frequency: 'HS',
+    reason: 'H2 blocker 300 mg bedtime schedule (not interchangeable with PPIs)',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      m.activeIngredients.includes('ranitidine') &&
+      /300/.test(`${m.name} ${m.defaultStrength}`),
+  },
+  {
+    id: 'ranitidine-150-bd',
+    frequency: 'BD',
+    reason: 'H2 blocker 150 mg twice-daily schedule (not interchangeable with PPIs)',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      m.activeIngredients.includes('ranitidine') &&
+      !/300/.test(`${m.name} ${m.defaultStrength}`),
+  },
+
+  // 5. Supplements (multivitamins, iron, calcium, folic acid)
+  {
+    id: 'supplements-od',
+    frequency: 'OD',
+    reason: 'Standard once-daily adult supplement schedule',
+    match: (m) =>
+      isOralSolidAdult(m) &&
+      (m.activeIngredients.includes('multivitamin') ||
+        m.activeIngredients.includes('iron') ||
+        m.activeIngredients.includes('calcium') ||
+        m.activeIngredients.includes('folic acid') ||
+        /multivitamin|becosules|supradyn|zincovit|shelcal|cipcal|gemcal|orofer|autrin/i.test(m.name)),
+  },
+];
+
+/**
+ * Returns the suggested frequency default for a specific medicine entry, if clinically configured.
+ * Explicitly returns undefined for Corticosteroids, pediatric items, liquids, topicals, and injections.
+ */
+export function getMedicineFrequencyDefault(
+  med: ManualMedicineReference
+): { frequency: MedicalFrequencyCode; isSuggested: true; reason: string; ruleId: string } | undefined {
+  if (med.isPediatric) return undefined;
+  if (med.category === 'Corticosteroids') return undefined;
+  if (/prednisolone|dexamethasone|methylprednisolone|wysolone|medrol|dexona/i.test(med.name)) {
+    return undefined;
+  }
+  for (const rule of MEDICINE_FREQUENCY_DEFAULT_RULES) {
+    if (rule.match(med)) {
+      return {
+        frequency: rule.frequency,
+        isSuggested: true,
+        reason: rule.reason,
+        ruleId: rule.id,
+      };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Checks whether Apply All for a given prescription field is clinically appropriate
+ * for a target medicine row (never forces unsuitable defaults onto pediatric, steroid,
+ * controlled, liquid, topical, or injection entries).
+ */
+export function isFieldApplicableToMedicine(
+  med: ManualMedicineReference | undefined,
+  field: 'dosage' | 'frequency' | 'instructions' | 'duration',
+  sourceValue: string,
+  rowName?: string
+): { applicable: boolean; reason?: string } {
+  const effectiveName = (med?.name || rowName || '').trim();
+  const routeL = (med?.defaultRoute || '').toLowerCase();
+  const formL = (med?.dosageForm || '').toLowerCase();
+  const isPediatric =
+    Boolean(med?.isPediatric) ||
+    /\b(dds|kid|paed|pediatric|paediatric|dry syrup|oral suspension|pediatric drops)\b/i.test(effectiveName);
+  const isSteroid =
+    med?.category === 'Corticosteroids' ||
+    /(prednisolone|dexamethasone|methylprednisolone|wysolone|medrol|dexona)/i.test(effectiveName);
+  const isControlled =
+    med?.rxStatus === 'Controlled' ||
+    /(tramadol|ultracet)/i.test(effectiveName);
+  const isKetorol = /ketorol/i.test(effectiveName);
+  const isNonOral =
+    /topical|rinse|gargle|mouthwash|injection|iv|im|dental/i.test(routeL) ||
+    /gel|ointment|mouthwash|injection|paste|cream/i.test(formL) ||
+    /\b(gel|ointment|mouthwash|rinse|gargle|inj\.?|injection|cream|paste)\b/i.test(effectiveName);
+  const isLiquid =
+    /syrup|suspension|drops|liquid|solution|elixir/i.test(formL) ||
+    /\b(syrup|syp\.?|suspension|drops|elixir)\b/i.test(effectiveName);
+  const isSolidUnitSource = /^(?:1|2|½|1½|¼|1\.5|0\.5)$/.test(sourceValue.trim());
+
+  if (field === 'dosage') {
+    if (isPediatric) return { applicable: false, reason: 'pediatric formulation' };
+    if (isSteroid) return { applicable: false, reason: 'corticosteroid' };
+    if (isControlled) return { applicable: false, reason: 'controlled medicine' };
+    if (isKetorol) return { applicable: false, reason: 'individualized dosing' };
+    if (isSolidUnitSource && (isLiquid || isNonOral)) {
+      return { applicable: false, reason: 'non-tablet formulation' };
+    }
+    return { applicable: true };
+  }
+
+  if (field === 'frequency') {
+    if (isPediatric) return { applicable: false, reason: 'pediatric formulation' };
+    if (isSteroid) return { applicable: false, reason: 'corticosteroid' };
+    return { applicable: true };
+  }
+
+  if (field === 'instructions') {
+    const isFoodOnly = /^(before food|after food|with food|empty stomach)$/i.test(sourceValue.trim());
+    if (isFoodOnly && isNonOral) {
+      return { applicable: false, reason: 'non-oral formulation' };
+    }
+    return { applicable: true };
+  }
+
+  if (field === 'duration') {
+    if (isSteroid) return { applicable: false, reason: 'corticosteroid' };
+    if (isControlled) return { applicable: false, reason: 'controlled medicine' };
+    const dayMatch = sourceValue.trim().match(/^(\d+)\s*day/i);
+    if (dayMatch && Number(dayMatch[1]) > 5 && isKetorol) {
+      return { applicable: false, reason: 'ketorolac max 5 days' };
+    }
+    return { applicable: true };
+  }
+
+  return { applicable: true };
+}
+
+/**
+ * Safe assistant-level defaults applied ONLY on clinician selection when a field is blank
+ * (or frequency has not been manually customized).
+ * Clinician can always edit or clear. Never auto-fills adult doses for pediatric/liquid/steroid/opioid/ketorolac items.
+ */
+export function getSmartMedicineDefaults(med: ManualMedicineReference): {
+  dosage?: string;
+  frequency?: MedicalFrequencyCode;
+  frequencyReason?: string;
+  frequencySuggested?: boolean;
+  doseHint?: string;
+} {
+  const result: {
+    dosage?: string;
+    frequency?: MedicalFrequencyCode;
+    frequencyReason?: string;
+    frequencySuggested?: boolean;
+    doseHint?: string;
+  } = {};
+
+  if (canDefaultAdultUnitDose(med)) {
+    const unitLabel = med.dosageForm.toLowerCase().includes('capsule') ? 'capsule' : 'tablet';
+    result.dosage = '1';
+    result.doseHint = `1 ${unitLabel} per dose (not mg)`;
+  }
+
+  const freqDefault = getMedicineFrequencyDefault(med);
+  if (freqDefault) {
+    result.frequency = freqDefault.frequency;
+    result.frequencyReason = freqDefault.reason;
+    result.frequencySuggested = true;
+  }
+
+  return result;
+}
+
+export function searchDentalMedicines(
+  query: string,
+  limit = 16
+): ManualMedicineReference[] {
+  const index = getSearchIndex();
+  const q = (query || '').trim().toLowerCase();
+
+  if (!q) {
+    return index.slice(0, limit).map((i) => i.med);
+  }
+
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const scored: Array<{ med: ManualMedicineReference; score: number }> = [];
+
+  for (const item of index) {
+    if (!tokens.every((t) => item.haystack.includes(t))) continue;
 
     let score = 0;
-    if (brandL && brandL.startsWith(q)) score += 120;
-    else if (brandL && brandL.includes(q)) score += 75;
-    if (nameL.startsWith(q)) score += 100;
-    else if (nameL.includes(q)) score += 60;
-    if (genericL.startsWith(q)) score += 85;
-    else if (genericL.includes(q)) score += 50;
-    if (ingL.includes(q)) score += 35;
-    if (aliasesL.some((b) => b.startsWith(q))) score += 70;
-    else if (aliasesL.some((b) => b.includes(q))) score += 45;
-    if (catL.includes(q)) score += 15;
-    if (med.isPediatric && /(syrup|susp|kid|paed|ped|child|drop)/.test(q)) score += 40;
+    if (item.brandL && item.brandL.startsWith(q)) score += 130;
+    else if (item.brandL && item.brandL.includes(q)) score += 80;
+    if (item.nameL.startsWith(q)) score += 105;
+    else if (item.nameL.includes(q)) score += 62;
+    if (item.genericL.startsWith(q)) score += 88;
+    else if (item.genericL.includes(q)) score += 52;
+    if (item.ingL.includes(q)) score += 35;
+    if (item.aliasesL.some((b) => b.startsWith(q))) score += 72;
+    else if (item.aliasesL.some((b) => b.includes(q))) score += 45;
+    if (item.catL.includes(q)) score += 18;
+    if (item.med.isCustom) score += 20;
+    if (item.med.isPediatric && /(syrup|susp|kid|paed|ped|child|drop|dds|ds\b)/.test(q)) {
+      score += 45;
+    }
 
-    scored.push({ med, score });
+    scored.push({ med: item.med, score });
   }
 
   return scored
@@ -1538,6 +2373,62 @@ export function runLocalMedicationSafetyChecks(params: {
     });
   }
 
+  // Pediatric medicine formulation notice — never apply adult dose
+  const pediatricMeds = allActiveMedNames.filter((name) => {
+    const ref = findMedicineReferenceByName(name);
+    return Boolean(ref?.isPediatric) || /\b(dds|kid|paed|pediatric|paediatric|dry syrup|oral suspension|pediatric drops)\b/i.test(name);
+  });
+  if (pediatricMeds.length > 0) {
+    warnings.push({
+      severity: 'warning',
+      title: 'Pediatric Formulation Selected — Verify Weight-Based Dose',
+      detail: `${pediatricMeds.join(', ')}: verify child age, weight (mg/kg), and strength concentration manually before prescribing. Do not apply adult tablet doses.`,
+    });
+  }
+
+  // Aciloc / Ranitidine (H2 blocker) non-interchangeability & availability note
+  if (/(aciloc|ranitidine|rantac)/i.test(medJoined)) {
+    warnings.push({
+      severity: 'info',
+      title: 'Ranitidine (H2 Blocker) — Not Interchangeable With PPIs',
+      detail:
+        'Aciloc/Ranitidine is an H2-receptor antagonist, NOT a proton pump inhibitor (e.g., Pantoprazole/Omeprazole). Confirm current regulatory/market availability and clinical suitability before prescribing.',
+    });
+  }
+
+  // Ketorolac short-term max duration warning
+  if (/(ketorolac|ketorol)/i.test(medJoined)) {
+    warnings.push({
+      severity: 'warning',
+      title: 'Ketorolac — Short-Term Use Only (Max 5 Days)',
+      detail:
+        'Ketorolac carries heightened GI ulceration, bleeding, and renal risk. Limit combined use to ≤5 days and verify renal/ulcer/anticoagulant history manually.',
+    });
+  }
+
+  // Doxycycline age < 8 critical contraindication
+  if (/(doxycycline|\bdoxy\b|doxt|biodoxi)/i.test(medJoined) && !Number.isNaN(parsedAge) && parsedAge > 0 && parsedAge < 8) {
+    warnings.push({
+      severity: 'critical',
+      title: 'Doxycycline Contraindicated Under Age 8',
+      detail:
+        'Doxycycline can cause permanent tooth discoloration and enamel hypoplasia in children under 8 years. Choose a suitable alternative unless compelling clinical indication exists.',
+    });
+  }
+
+  // Doxycycline + Iron / Calcium chelation interaction
+  if (
+    /(doxycycline|\bdoxy\b|doxt|biodoxi)/i.test(medJoined) &&
+    /(iron|ferrous|orofer|autrin|calcium|shelcal|cipcal|gemcal)/i.test(medJoined)
+  ) {
+    warnings.push({
+      severity: 'warning',
+      title: 'Doxycycline + Iron / Calcium Separation Required',
+      detail:
+        'Iron and calcium supplements reduce Doxycycline absorption via chelation. Separate administration by at least 2 hours.',
+    });
+  }
+
   if (
     /(penicillin|amoxicillin|augmentin|ampicillin|beta[- ]?lactam)/i.test(lowerHistory) &&
     /(amoxicillin|amoxycillin|ampicillin|penicillin|augmentin|clavulan|moxikind|clavam|novamox|\bmox\b)/i.test(medJoined)
@@ -1602,3 +2493,61 @@ export function isDuplicateMedicineName(
     return normExisting === normCandidate;
   });
 }
+
+const MEDICINE_USAGE_STORAGE_KEY = 'dentflow.medicine.usage.v1';
+
+interface MedicineUsageEntry {
+  name: string;
+  count: number;
+  lastUsedAt: number;
+}
+
+function readMedicineUsageMap(): Record<string, MedicineUsageEntry> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(MEDICINE_USAGE_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, MedicineUsageEntry>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function recordMedicineUsage(name: string): void {
+  const clean = (name || '').trim();
+  if (!clean || typeof window === 'undefined') return;
+  try {
+    const map = readMedicineUsageMap();
+    const key = clean.toLowerCase();
+    const prev = map[key];
+    map[key] = {
+      name: clean,
+      count: (prev?.count || 0) + 1,
+      lastUsedAt: Date.now(),
+    };
+    window.localStorage.setItem(MEDICINE_USAGE_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getRecentMedicines(limit = 5): ManualMedicineReference[] {
+  const map = readMedicineUsageMap();
+  return Object.values(map)
+    .sort((a, b) => b.lastUsedAt - a.lastUsedAt)
+    .map((entry) => findMedicineReferenceByName(entry.name))
+    .filter((m): m is ManualMedicineReference => Boolean(m))
+    .slice(0, limit);
+}
+
+export function getFrequentMedicines(limit = 5): ManualMedicineReference[] {
+  const map = readMedicineUsageMap();
+  return Object.values(map)
+    .filter((entry) => entry.count >= 2)
+    .sort((a, b) => b.count - a.count || b.lastUsedAt - a.lastUsedAt)
+    .map((entry) => findMedicineReferenceByName(entry.name))
+    .filter((m): m is ManualMedicineReference => Boolean(m))
+    .slice(0, limit);
+}
+

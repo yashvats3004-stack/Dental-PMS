@@ -11,6 +11,7 @@ import {
 export type { PhoneParseResult, SpeechCorrectionResult, SpeechFieldContext, SpeechSuggestion };
 export type VoiceLanguage = 'en-IN' | 'hi-IN';
 export type VoiceInputMode = 'text' | 'age' | 'phone' | 'number';
+export type VoiceStatus = 'stopped' | 'requesting' | 'listening' | 'processing';
 export type VoicePermissionState = 'prompt' | 'granted' | 'denied' | 'unknown';
 export type BrowserKind =
   | 'chrome-android'
@@ -21,6 +22,26 @@ export type BrowserKind =
   | 'other';
 
 const VOICE_LANG_STORAGE_KEY = 'dentflow.voice.lang.v1';
+const MAX_CONSECUTIVE_RESTART_FAILURES = 5;
+const RESTART_BACKOFF_MS = 180;
+
+/**
+ * Pure helper controlling whether Web Speech API should auto-restart when it ends unexpectedly.
+ * NEVER restarts after a manual Stop or fatal permission/hardware/network error.
+ */
+export function shouldAutoRestartRecognition(params: {
+  shouldStayActive: boolean;
+  manuallyStopped: boolean;
+  consecutiveFailures: number;
+  maxFailures?: number;
+  fatalError?: boolean;
+}): boolean {
+  if (!params.shouldStayActive) return false;
+  if (params.manuallyStopped) return false;
+  if (params.fatalError) return false;
+  const max = params.maxFailures ?? MAX_CONSECUTIVE_RESTART_FAILURES;
+  return params.consecutiveFailures < max;
+}
 
 // Minimal TypeScript definitions for the browser Web Speech API
 interface SpeechRecognitionAlternativeLike {
@@ -52,6 +73,7 @@ interface SpeechRecognitionInstanceLike extends EventTarget {
   continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
+  processLocally?: boolean;
   start: () => void;
   stop: () => void;
   abort: () => void;
@@ -452,6 +474,11 @@ export function applyVoiceText(
     return { nextValue: formatted, nextCursor: null, correction };
   }
 
+  // Spoken self-correction across segments (e.g. "47 nahi, 46") replaces the corrected value cleanly
+  if (correction.replacesPreviousText) {
+    return { nextValue: formatted, nextCursor: formatted.length, correction };
+  }
+
   // Phone mode preserves leading zeros, repeated digits, and existing digits without adding/dropping
   if (correction.fieldContext === 'phone') {
     const existingTrimmed = safeValue.trim();
@@ -527,6 +554,8 @@ export interface UseVoiceRecognitionResult {
   isPermissionBlocked: boolean;
   isPermissionPreviouslyBlocked: boolean;
   isListening: boolean;
+  isProcessing: boolean;
+  voiceStatus: VoiceStatus;
   interimText: string;
   error: string | null;
   language: VoiceLanguage;
@@ -557,6 +586,7 @@ export function useVoiceRecognition({
   const [isPermissionBlocked, setIsPermissionBlocked] = useState(false);
   const [isPermissionPreviouslyBlocked, setIsPermissionPreviouslyBlocked] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [language, setLanguage] = useVoiceLanguage();
@@ -565,10 +595,29 @@ export function useVoiceRecognition({
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const requestTokenRef = useRef(0);
   const lastFinalIndexRef = useRef(-1);
+  const shouldStayActiveRef = useRef(false);
+  const manualStopRef = useRef(false);
+  const fatalErrorRef = useRef(false);
+  const restartTimerRef = useRef<number | null>(null);
+  const processingTimerRef = useRef<number | null>(null);
+  const consecutiveRestartFailuresRef = useRef(0);
+  const lastStartAtRef = useRef(0);
+
   const modeRef = useRef<VoiceInputMode>(mode);
   modeRef.current = mode;
   const onFinalResultRef = useRef(onFinalResult);
   onFinalResultRef.current = onFinalResult;
+
+  const clearTimers = useCallback(() => {
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    if (processingTimerRef.current !== null) {
+      window.clearTimeout(processingTimerRef.current);
+      processingTimerRef.current = null;
+    }
+  }, []);
 
   const releaseOwnedStream = useCallback(() => {
     if (mediaStreamRef.current) {
@@ -578,8 +627,13 @@ export function useVoiceRecognition({
   }, []);
 
   const stopListening = useCallback(() => {
-    // Invalidate any pending getUserMedia request so it won't start listening after user stopped
+    // Explicit manual stop — NEVER auto-restart after this call
+    manualStopRef.current = true;
+    shouldStayActiveRef.current = false;
+    fatalErrorRef.current = false;
+    consecutiveRestartFailuresRef.current = 0;
     requestTokenRef.current += 1;
+    clearTimers();
     releaseOwnedStream();
 
     const rec = recognitionRef.current;
@@ -601,9 +655,10 @@ export function useVoiceRecognition({
     }
     setIsRequestingPermission(false);
     setIsListening(false);
+    setIsProcessing(false);
     setInterimText('');
     clearActiveSession(ownerIdRef.current);
-  }, [releaseOwnedStream]);
+  }, [clearTimers, releaseOwnedStream]);
 
   // Passively observe microphone permission changes (never prompts or accesses the microphone)
   useEffect(() => {
@@ -622,10 +677,13 @@ export function useVoiceRecognition({
     };
   }, []);
 
-  // Ensure microphone stops and stream is released cleanly on unmount / navigation / modal close
+  // Ensure microphone stops and stream/timers release cleanly on unmount / navigation / modal close
   useEffect(() => {
     return () => {
+      manualStopRef.current = true;
+      shouldStayActiveRef.current = false;
       requestTokenRef.current += 1;
+      clearTimers();
       releaseOwnedStream();
       const rec = recognitionRef.current;
       recognitionRef.current = null;
@@ -642,42 +700,77 @@ export function useVoiceRecognition({
       }
       clearActiveSession(ownerIdRef.current);
     };
-  }, [releaseOwnedStream]);
+  }, [clearTimers, releaseOwnedStream]);
 
   const beginSpeechRecognition = useCallback(
-    (token: number) => {
+    (token: number, isRestart = false) => {
       const Ctor = getSpeechRecognitionConstructor();
       if (!Ctor) {
+        shouldStayActiveRef.current = false;
         setIsRequestingPermission(false);
         setIsPermissionBlocked(false);
+        setIsProcessing(false);
         setError(UNSUPPORTED_VOICE_MESSAGE);
         clearActiveSession(ownerIdRef.current);
         return;
       }
 
-      if (requestTokenRef.current !== token) {
+      if (requestTokenRef.current !== token || manualStopRef.current) {
         return;
+      }
+
+      // Prevent duplicate active recognition instances
+      if (recognitionRef.current) {
+        const prev = recognitionRef.current;
+        recognitionRef.current = null;
+        prev.onresult = null;
+        prev.onerror = null;
+        prev.onend = null;
+        prev.onstart = null;
+        try {
+          prev.abort();
+        } catch {
+          // Ignore cleanup errors on superseded instance
+        }
       }
 
       try {
         const recognition = new Ctor();
         recognition.lang = getGlobalVoiceLanguage();
-        recognition.continuous = false; // Auto-stop cleanly after speech ends
+        // Keep microphone continuously open across short and long pauses until manual Stop
+        recognition.continuous = true;
         recognition.interimResults = true;
         recognition.maxAlternatives = 3;
+
+        // Feature-check optional on-device recognition (graceful fallback if browser lacks support)
+        try {
+          if ('processLocally' in recognition) {
+            recognition.processLocally = true;
+          }
+        } catch {
+          // Ignore unsupported/read-only property; fall back to standard Web Speech API
+        }
+
         lastFinalIndexRef.current = -1;
+        lastStartAtRef.current = Date.now();
 
         recognition.onstart = () => {
-          if (requestTokenRef.current !== token) return;
+          if (requestTokenRef.current !== token || manualStopRef.current) return;
           setIsRequestingPermission(false);
           setIsPermissionBlocked(false);
           setIsPermissionPreviouslyBlocked(false);
+          setIsProcessing(false);
           setIsListening(true);
-          setError(null);
+          if (!isRestart) {
+            setError(null);
+          }
         };
 
         recognition.onresult = (event) => {
-          if (requestTokenRef.current !== token) return;
+          if (requestTokenRef.current !== token || manualStopRef.current) return;
+          // Healthy active stream received speech — reset failure guard counter
+          consecutiveRestartFailuresRef.current = 0;
+
           let finalChunk = '';
           let interimChunk = '';
           for (let i = event.resultIndex; i < event.results.length; i += 1) {
@@ -686,7 +779,7 @@ export function useVoiceRecognition({
             let text = result?.[0]?.transcript || '';
             if (!text) continue;
             if (result.isFinal) {
-              // Guard against mobile browsers re-emitting the same final segment index
+              // Guard against mobile/restarted browsers re-emitting the same final segment index
               if (i <= lastFinalIndexRef.current) continue;
               lastFinalIndexRef.current = i;
 
@@ -716,78 +809,181 @@ export function useVoiceRecognition({
 
           if (interimChunk.trim()) {
             setInterimText(interimChunk.trim());
+            setIsProcessing(false);
           } else {
             setInterimText('');
           }
 
           if (finalChunk.trim()) {
             setInterimText('');
+            setIsProcessing(true);
+            if (processingTimerRef.current !== null) {
+              window.clearTimeout(processingTimerRef.current);
+            }
             onFinalResultRef.current(finalChunk.trim());
+            processingTimerRef.current = window.setTimeout(() => {
+              processingTimerRef.current = null;
+              if (requestTokenRef.current === token && shouldStayActiveRef.current) {
+                setIsProcessing(false);
+              }
+            }, 350);
           }
         };
 
         recognition.onerror = (event) => {
-          if (requestTokenRef.current !== token) return;
+          if (requestTokenRef.current !== token || manualStopRef.current) return;
+
+          // Silence/pause or transient abort while continuous listening is active: DO NOT stop!
+          if (
+            (event.error === 'no-speech' || event.error === 'aborted') &&
+            shouldStayActiveRef.current &&
+            !manualStopRef.current
+          ) {
+            return;
+          }
+
           const isDenied =
             event.error === 'not-allowed' || event.error === 'service-not-allowed';
+          const isFatal =
+            isDenied || event.error === 'audio-capture' || event.error === 'network';
+
           if (isDenied) {
             const wasDenied = cachedPermissionState === 'denied';
             notifyPermissionSubscribers('denied');
             setIsPermissionBlocked(true);
             setIsPermissionPreviouslyBlocked(wasDenied);
           }
-          const msg = mapSpeechErrorToMessage(event.error);
-          if (msg) {
-            setError(msg);
+
+          if (isFatal) {
+            fatalErrorRef.current = true;
+            shouldStayActiveRef.current = false;
+            const msg = mapSpeechErrorToMessage(event.error);
+            if (msg) {
+              setError(msg);
+            }
+            clearTimers();
+            releaseOwnedStream();
+            setIsRequestingPermission(false);
+            setIsListening(false);
+            setIsProcessing(false);
+            setInterimText('');
+            recognitionRef.current = null;
+            clearActiveSession(ownerIdRef.current);
           }
-          releaseOwnedStream();
-          setIsRequestingPermission(false);
-          setIsListening(false);
-          setInterimText('');
-          recognitionRef.current = null;
-          clearActiveSession(ownerIdRef.current);
         };
 
         recognition.onend = () => {
           if (requestTokenRef.current !== token) return;
+          recognitionRef.current = null;
+
+          // Auto-restart seamlessly if browser ended the session while user hasn't clicked Stop
+          const elapsedMs = Date.now() - lastStartAtRef.current;
+          if (elapsedMs < 600) {
+            consecutiveRestartFailuresRef.current += 1;
+          } else {
+            consecutiveRestartFailuresRef.current = 0;
+          }
+
+          if (
+            shouldAutoRestartRecognition({
+              shouldStayActive: shouldStayActiveRef.current,
+              manuallyStopped: manualStopRef.current,
+              consecutiveFailures: consecutiveRestartFailuresRef.current,
+              fatalError: fatalErrorRef.current,
+            })
+          ) {
+            setIsProcessing(true);
+            setInterimText('');
+            const delay =
+              RESTART_BACKOFF_MS + Math.min(consecutiveRestartFailuresRef.current, 4) * 120;
+            restartTimerRef.current = window.setTimeout(() => {
+              restartTimerRef.current = null;
+              if (
+                requestTokenRef.current === token &&
+                shouldStayActiveRef.current &&
+                !manualStopRef.current &&
+                !fatalErrorRef.current
+              ) {
+                beginSpeechRecognition(token, true);
+              }
+            }, delay);
+            return;
+          }
+
+          // Reached stop condition (manual stop, fatal error, or too many instant restarts)
+          shouldStayActiveRef.current = false;
+          clearTimers();
           releaseOwnedStream();
           setIsRequestingPermission(false);
           setIsListening(false);
+          setIsProcessing(false);
           setInterimText('');
-          recognitionRef.current = null;
           clearActiveSession(ownerIdRef.current);
         };
 
         recognitionRef.current = recognition;
         recognition.start();
       } catch (err: any) {
-        releaseOwnedStream();
-        recognitionRef.current = null;
-        clearActiveSession(ownerIdRef.current);
-        setIsRequestingPermission(false);
-        setIsListening(false);
         const denied = err?.name === 'NotAllowedError' || err?.name === 'SecurityError';
         if (denied) {
+          fatalErrorRef.current = true;
+          shouldStayActiveRef.current = false;
+          clearTimers();
+          releaseOwnedStream();
+          recognitionRef.current = null;
+          clearActiveSession(ownerIdRef.current);
+          setIsRequestingPermission(false);
+          setIsListening(false);
+          setIsProcessing(false);
           const wasDenied = cachedPermissionState === 'denied';
           notifyPermissionSubscribers('denied');
           setIsPermissionBlocked(true);
           setIsPermissionPreviouslyBlocked(wasDenied);
           setError(PERMISSION_BLOCKED_MESSAGE);
+        } else if (
+          shouldAutoRestartRecognition({
+            shouldStayActive: shouldStayActiveRef.current,
+            manuallyStopped: manualStopRef.current,
+            consecutiveFailures: consecutiveRestartFailuresRef.current + 1,
+            fatalError: false,
+          })
+        ) {
+          consecutiveRestartFailuresRef.current += 1;
+          restartTimerRef.current = window.setTimeout(() => {
+            restartTimerRef.current = null;
+            if (
+              requestTokenRef.current === token &&
+              shouldStayActiveRef.current &&
+              !manualStopRef.current
+            ) {
+              beginSpeechRecognition(token, true);
+            }
+          }, RESTART_BACKOFF_MS * 2);
         } else {
+          shouldStayActiveRef.current = false;
+          clearTimers();
+          releaseOwnedStream();
+          recognitionRef.current = null;
+          clearActiveSession(ownerIdRef.current);
+          setIsRequestingPermission(false);
+          setIsListening(false);
+          setIsProcessing(false);
           setError('Unable to start voice typing. Please check microphone permissions or retry.');
         }
       }
     },
-    [releaseOwnedStream]
+    [clearTimers, releaseOwnedStream]
   );
 
   const startListening = useCallback(
     (options?: StartListeningOptions) => {
       const forcePrompt = Boolean(options?.forcePrompt);
+      clearTimers();
       setError(null);
       setIsPermissionBlocked(false);
       setIsPermissionPreviouslyBlocked(false);
       setInterimText('');
+      setIsProcessing(false);
 
       if (!isSecureVoiceContext()) {
         setError(INSECURE_CONTEXT_MESSAGE);
@@ -814,6 +1010,11 @@ export function useVoiceRecognition({
       requestTokenRef.current += 1;
       const myToken = requestTokenRef.current;
 
+      manualStopRef.current = false;
+      fatalErrorRef.current = false;
+      shouldStayActiveRef.current = true;
+      consecutiveRestartFailuresRef.current = 0;
+
       // If permission is already granted (or browser lacks getUserMedia),
       // start Web Speech API directly without re-prompting.
       if (
@@ -839,6 +1040,7 @@ export function useVoiceRecognition({
       try {
         permissionPromise = navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (err: any) {
+        shouldStayActiveRef.current = false;
         setIsRequestingPermission(false);
         clearActiveSession(ownerIdRef.current);
         const mapped = mapMediaErrorToState(err?.name);
@@ -858,7 +1060,7 @@ export function useVoiceRecognition({
           mediaStreamRef.current = stream;
           releaseOwnedStream();
 
-          if (requestTokenRef.current !== myToken) {
+          if (requestTokenRef.current !== myToken || manualStopRef.current) {
             return;
           }
 
@@ -874,8 +1076,10 @@ export function useVoiceRecognition({
             return;
           }
 
+          shouldStayActiveRef.current = false;
           setIsRequestingPermission(false);
           setIsListening(false);
+          setIsProcessing(false);
           clearActiveSession(ownerIdRef.current);
 
           const mapped = mapMediaErrorToState(err?.name);
@@ -890,22 +1094,30 @@ export function useVoiceRecognition({
           setError(mapped.message);
         });
     },
-    [stopListening, beginSpeechRecognition, releaseOwnedStream]
+    [clearTimers, stopListening, beginSpeechRecognition, releaseOwnedStream]
   );
 
   const toggleListening = useCallback(() => {
-    if (isListening || isRequestingPermission) {
+    if (isListening || isProcessing || isRequestingPermission || shouldStayActiveRef.current) {
       stopListening();
     } else {
       startListening();
     }
-  }, [isListening, isRequestingPermission, startListening, stopListening]);
+  }, [isListening, isProcessing, isRequestingPermission, startListening, stopListening]);
 
   const clearError = useCallback(() => {
     setError(null);
     setIsPermissionBlocked(false);
     setIsPermissionPreviouslyBlocked(false);
   }, []);
+
+  const voiceStatus: VoiceStatus = isRequestingPermission
+    ? 'requesting'
+    : isProcessing
+    ? 'processing'
+    : isListening
+    ? 'listening'
+    : 'stopped';
 
   return {
     isSupported,
@@ -914,6 +1126,8 @@ export function useVoiceRecognition({
     isPermissionBlocked,
     isPermissionPreviouslyBlocked,
     isListening,
+    isProcessing,
+    voiceStatus,
     interimText,
     error,
     language,

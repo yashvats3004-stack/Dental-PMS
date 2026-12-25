@@ -14,12 +14,15 @@ import {
   Plus,
   Search,
   Smile,
+  Stethoscope,
   Table2,
   TrendingUp,
+  User,
   UserX,
   Users,
   Wallet,
 } from 'lucide-react';
+import { buildPaymentsDashboard } from '../lib/treatmentLedger';
 import { ClinicLogo } from './ClinicLogo';
 import { PatientCommGroup, WhatsAppAction } from './WhatsAppAction';
 import { buildAppointmentSmsMessage, buildFollowUpSmsMessage } from '../lib/communication';
@@ -32,19 +35,25 @@ import {
   formatCurrency,
   formatDisplayDate,
   formatDisplayTime,
+  getAppointmentDisplayStatusLabel,
   getGoogleDriveFolderUrl,
   getGoogleSheetUrl,
   getGreeting,
   getTodayISO,
   inferLocaleFromCurrency,
+  normalizeAppointmentType,
 } from '../lib/utils';
-import type { ClinicDataset, NavSection } from '../types/pms';
+import type { AppointmentRecord, ClinicDataset, NavSection } from '../types/pms';
 
 interface DashboardViewProps {
   dataset: ClinicDataset;
   onNavigate: (section: NavSection) => void;
   onQuickBook: () => void;
   onOpenPatientChart: (patientId: string) => void;
+  onOpenPatientProfile?: (patientId: string) => void;
+  onOpenVisitWorkspace?: (apt: AppointmentRecord) => void;
+  onCheckInAppointment?: (apt: AppointmentRecord) => void;
+  onScheduleNextVisit?: (patientId: string) => void;
   onGeneratePrescription: (patientId: string, appointmentId?: string) => void;
   onGenerateInvoice: (patientId: string, appointmentId?: string, treatmentId?: string) => void;
 }
@@ -116,6 +125,10 @@ export function DashboardView({
   onNavigate,
   onQuickBook,
   onOpenPatientChart,
+  onOpenPatientProfile,
+  onOpenVisitWorkspace,
+  onCheckInAppointment,
+  onScheduleNextVisit,
   onGeneratePrescription,
   onGenerateInvoice,
 }: DashboardViewProps) {
@@ -148,22 +161,19 @@ export function DashboardView({
     const totalPatients = dataset.patients.length;
     const newPatients = dataset.patients.filter((p) => p.patientType === 'New').length;
 
-    const todaysRevenue =
-      Math.round(
-        dataset.payments
-          .filter((p) => (p.paymentDate || '').slice(0, 10) === todayISO)
-          .reduce((sum, p) => sum + (Number(p.amount) || 0), 0) * 100
-      ) / 100;
+    const ledger = buildPaymentsDashboard(dataset, todayISO);
+    const todaysRevenue = ledger.receivedToday;
 
     const monthlyRevenue =
       Math.round(
-        dataset.payments
+        ledger.uniquePayments
           .filter((p) => (p.paymentDate || '').startsWith(currentMonthPrefix))
           .reduce((sum, p) => sum + (Number(p.amount) || 0), 0) * 100
       ) / 100;
 
     const paidByInvoice = new Map<string, number>();
-    for (const pay of dataset.payments) {
+    for (const pay of ledger.uniquePayments) {
+      if (!pay.invoiceId) continue;
       paidByInvoice.set(
         pay.invoiceId,
         Math.round(((paidByInvoice.get(pay.invoiceId) || 0) + (Number(pay.amount) || 0)) * 100) / 100
@@ -173,16 +183,19 @@ export function DashboardView({
     let pendingInvoicesCount = 0;
     let partialInvoicesCount = 0;
     let paidInvoicesCount = 0;
-    let outstandingBalance = 0;
 
     for (const inv of dataset.billing) {
       const paid = paidByInvoice.get(inv.id) || 0;
       const balance = Math.round(Math.max(0, (Number(inv.totalAmount) || 0) - paid) * 100) / 100;
-      outstandingBalance = Math.round((outstandingBalance + balance) * 100) / 100;
       if (balance <= 0) paidInvoicesCount += 1;
       else if (paid > 0) partialInvoicesCount += 1;
       else pendingInvoicesCount += 1;
     }
+
+    const outstandingBalance = ledger.totalOutstanding;
+    const activeTreatmentsCount = dataset.treatments.filter(
+      (t) => t.status === 'Started' || t.status === 'In Progress'
+    ).length;
 
     const invoicesWithPendingBalance = pendingInvoicesCount + partialInvoicesCount;
 
@@ -284,6 +297,7 @@ export function DashboardView({
       monthlyRevenue,
       invoicesWithPendingBalance,
       outstandingBalance,
+      activeTreatmentsCount,
       pendingInvoicesCount,
       partialInvoicesCount,
       paidInvoicesCount,
@@ -309,6 +323,11 @@ export function DashboardView({
   );
   const fmtDate = (iso: string) => formatDisplayDate(iso, { locale, timeZone });
 
+  const waitingPatientsCount = metrics.todaysAppointments.filter(
+    (a) =>
+      normalizeAppointmentType(a.appointmentType) !== 'Tele Consultation' &&
+      (a.status === 'Checked In' || a.status === 'Waiting')
+  ).length;
   const activeChairsideCount = metrics.todaysAppointments.filter(
     (a) => a.status === 'Checked In' || a.status === 'Waiting' || a.status === 'In Progress'
   ).length;
@@ -469,7 +488,7 @@ export function DashboardView({
             {metrics.todaysAppointments.length}
           </p>
           <p className="mt-0.5 text-[11px] text-[#68747C] truncate">
-            {activeChairsideCount} active chairside
+            {waitingPatientsCount} waiting · {activeChairsideCount} active
           </p>
         </button>
 
@@ -601,7 +620,7 @@ export function DashboardView({
               {formatCurrency(metrics.outstandingBalance, currency, locale)}
             </p>
             <p className="mt-0.5 text-[11px] text-[#68747C] truncate">
-              Total receivable across all patients
+              {metrics.activeTreatmentsCount} active treatment(s) · receivable total
             </p>
           </div>
           <ArrowRight className="h-4 w-4 text-[#9B7B42] shrink-0" />
@@ -900,8 +919,13 @@ export function DashboardView({
                       <span className="font-semibold text-[#142B3C] truncate">
                         {apt.patientName}
                       </span>
-                      <span className="text-[11px] text-[#68747C]">· {apt.status}</span>
+                      <span className="text-[11px] text-[#68747C]">
+                        · {getAppointmentDisplayStatusLabel(apt)}
+                      </span>
                     </div>
+                    <p className="mt-0.5 text-[11px] font-medium text-[#142B3C]">
+                      Type: {normalizeAppointmentType(apt.appointmentType)}
+                    </p>
                     <p className="mt-0.5 text-xs text-[#68747C]">
                       {apt.chiefComplaint}
                       {apt.purpose ? ` · ${apt.purpose}` : ''}
@@ -952,6 +976,49 @@ export function DashboardView({
                         appointmentId: apt.id,
                       })}
                     />
+                    {onOpenVisitWorkspace && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenVisitWorkspace(apt)}
+                        className="df-btn-primary min-h-[40px] sm:min-h-[34px] px-3 py-1 text-xs"
+                      >
+                        <Stethoscope className="h-3.5 w-3.5 text-[#E8D6B3]" />
+                        Visit / Pay
+                      </button>
+                    )}
+                    {onCheckInAppointment &&
+                      (apt.status === 'Scheduled' || apt.status === 'Confirmed') && (
+                        <button
+                          type="button"
+                          onClick={() => onCheckInAppointment(apt)}
+                          className="df-btn-secondary min-h-[40px] sm:min-h-[34px] px-3 sm:px-2.5 py-1 text-xs"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#247A63]" />
+                          {normalizeAppointmentType(apt.appointmentType) === 'Tele Consultation'
+                            ? 'Mark Ready'
+                            : 'Check In'}
+                        </button>
+                      )}
+                    {onOpenPatientProfile && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPatientProfile(apt.patientId)}
+                        className="df-btn-secondary min-h-[40px] sm:min-h-[34px] px-3 sm:px-2.5 py-1 text-xs"
+                      >
+                        <User className="h-3.5 w-3.5 text-[#142B3C]" />
+                        Patient
+                      </button>
+                    )}
+                    {onScheduleNextVisit && (
+                      <button
+                        type="button"
+                        onClick={() => onScheduleNextVisit(apt.patientId)}
+                        className="df-btn-secondary min-h-[40px] sm:min-h-[34px] px-3 sm:px-2.5 py-1 text-xs"
+                      >
+                        <CalendarClock className="h-3.5 w-3.5 text-[#9B7B42]" />
+                        Next Visit
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onGeneratePrescription(apt.patientId, apt.id)}
@@ -1011,6 +1078,10 @@ export function DashboardView({
                     <div className="min-w-0">
                       <p className="font-semibold text-[#142B3C] truncate">{apt.patientName}</p>
                       <p className="text-[#68747C] truncate">{apt.purpose || apt.chiefComplaint}</p>
+                      <p className="text-[10px] font-medium text-[#142B3C] mt-0.5">
+                        Type: {normalizeAppointmentType(apt.appointmentType)} ·{' '}
+                        {getAppointmentDisplayStatusLabel(apt)}
+                      </p>
                     </div>
                     <div className="text-right font-mono shrink-0 tabular-nums">
                       <p className="font-semibold text-[#9B7B42]">{fmtDate(apt.date)}</p>

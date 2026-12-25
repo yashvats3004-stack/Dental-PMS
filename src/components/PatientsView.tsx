@@ -60,6 +60,7 @@ import {
   formatCurrency,
   formatDisplayDate,
   generateId,
+  generateNextPatientId,
   generateRequestId,
   getTodayISO,
 } from '../lib/utils';
@@ -439,14 +440,10 @@ export function PatientsView({
       return;
     }
 
-    const numericAge = Number(age);
-    if (!age.trim() || !Number.isFinite(numericAge) || numericAge <= 0 || numericAge > 120) {
-      setFormError('Please enter a valid numeric Age between 1 and 120 (or pick Date of Birth).');
-      return;
-    }
-
-    if (!gender) {
-      setFormError('Please select a Gender (Male, Female, or Other).');
+    const trimmedAge = age.trim();
+    const numericAge = trimmedAge ? Number(trimmedAge) : NaN;
+    if (trimmedAge && (!Number.isFinite(numericAge) || numericAge <= 0 || numericAge > 120)) {
+      setFormError('If provided, Age must be a number between 1 and 120.');
       return;
     }
 
@@ -460,10 +457,10 @@ export function PatientsView({
 
     const now = new Date().toISOString();
     const record: PatientRecord = {
-      id: generateId('PAT'),
+      id: generateNextPatientId(dataset.patients),
       name: name.trim(),
-      age: String(Math.round(numericAge)),
-      gender,
+      age: trimmedAge ? String(Math.round(numericAge)) : '',
+      gender: gender || '',
       phone: phone.trim(),
       chiefComplaint: chiefComplaint.trim(),
       medicalHistory: medicalHistory.trim(),
@@ -510,18 +507,10 @@ export function PatientsView({
       setEditError('Patient Name is required.');
       return;
     }
-    const numericAge = Number(editingPatient.age);
-    if (
-      !editingPatient.age.trim() ||
-      !Number.isFinite(numericAge) ||
-      numericAge <= 0 ||
-      numericAge > 120
-    ) {
-      setEditError('Please enter a valid numeric Age between 1 and 120.');
-      return;
-    }
-    if (!editingPatient.gender) {
-      setEditError('Gender is required.');
+    const editAgeTrimmed = (editingPatient.age || '').trim();
+    const numericAge = editAgeTrimmed ? Number(editAgeTrimmed) : NaN;
+    if (editAgeTrimmed && (!Number.isFinite(numericAge) || numericAge <= 0 || numericAge > 120)) {
+      setEditError('If provided, Age must be a number between 1 and 120.');
       return;
     }
     setConfirmEditOpen(true);
@@ -531,11 +520,12 @@ export function PatientsView({
     if (!editingPatient || !selectedPatient) return;
     setSaving(true);
     try {
+      const editAgeTrimmed = (editingPatient.age || '').trim();
       await onUpdatePatient(
         {
           ...editingPatient,
           name: editingPatient.name.trim(),
-          age: String(Math.round(Number(editingPatient.age))),
+          age: editAgeTrimmed ? String(Math.round(Number(editAgeTrimmed))) : '',
         },
         selectedPatient,
         `Updated patient profile for ${editingPatient.name || editingPatient.id}`
@@ -673,8 +663,7 @@ export function PatientsView({
             <div>
               <h2 className="text-base font-bold text-[#172B3A]">Register New Patient</h2>
               <p className="text-xs text-[#68747C]">
-                Patient Name, Age, and Gender are required. Phone Number, Medical History, Address,
-                Email, and Additional Notes are optional.
+                Only Patient Name is required. All other fields are optional and can be added later.
               </p>
             </div>
             <button
@@ -741,7 +730,7 @@ export function PatientsView({
                 htmlFor="add-patient-age"
                 className="block text-xs font-semibold text-[#3C4D58] mb-1"
               >
-                Age (Years) <span className="text-[#B94D4D]">*</span>
+                Age (Optional)
               </label>
               <VoiceInputField value={age} onChangeValue={setAge} mode="age" label="Patient age">
                 {(ref) => (
@@ -749,7 +738,6 @@ export function PatientsView({
                     ref={ref}
                     id="add-patient-age"
                     type="number"
-                    required
                     min={1}
                     max={120}
                     value={age}
@@ -800,15 +788,15 @@ export function PatientsView({
                 htmlFor="add-patient-gender"
                 className="block text-xs font-semibold text-[#3C4D58] mb-1"
               >
-                Gender <span className="text-[#B94D4D]">*</span>
+                Gender (Optional)
               </label>
               <select
                 id="add-patient-gender"
-                required
                 value={gender}
                 onChange={(e) => setGender(e.target.value as Gender)}
                 className="w-full min-h-[42px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-2 text-sm text-[#172B3A]"
               >
+                <option value="">Not specified</option>
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
                 <option value="Other">Other</option>
@@ -1754,23 +1742,40 @@ export function PatientsView({
                           )}
                         </div>
                       ))}
-                      {patientHistory.appointments.map((a) => (
-                        <div
-                          key={a.id}
-                          className="rounded-lg border border-[#EFECE4] px-3 py-2 text-xs"
-                        >
-                          <div className="flex justify-between gap-2">
-                            <span className="font-medium text-[#253A4A]">{a.chiefComplaint}</span>
-                            <span className="text-[#68747C]">{a.status}</span>
+                      {patientHistory.appointments.map((a) => {
+                        const aptType =
+                          (a.appointmentType || '').trim().toLowerCase() === 'tele consultation'
+                            ? 'Tele Consultation'
+                            : 'In Clinic';
+                        const statusLabel =
+                          a.status === 'Checked In' || a.status === 'Waiting'
+                            ? aptType === 'Tele Consultation'
+                              ? 'Ready for Tele Consultation'
+                              : 'Waiting in Clinic'
+                            : a.status;
+                        return (
+                          <div
+                            key={a.id}
+                            className="rounded-lg border border-[#EFECE4] px-3 py-2 text-xs"
+                          >
+                            <div className="flex justify-between gap-2">
+                              <span className="font-medium text-[#253A4A]">
+                                {a.chiefComplaint || 'Dental Visit'}
+                              </span>
+                              <span className="text-[#68747C] shrink-0">{statusLabel}</span>
+                            </div>
+                            <p className="text-[#68747C] mt-0.5 font-mono">
+                              {formatDisplayDate(a.date)} · {a.id}
+                              {a.totalCharges > 0
+                                ? ` · ${formatCurrency(a.totalCharges, currency)}`
+                                : ''}
+                            </p>
+                            <p className="text-[11px] font-medium text-[#142B3C] mt-0.5">
+                              Type: {aptType}
+                            </p>
                           </div>
-                          <p className="text-[#68747C] mt-0.5 font-mono">
-                            {formatDisplayDate(a.date)} · {a.id}
-                            {a.totalCharges > 0
-                              ? ` · ${formatCurrency(a.totalCharges, currency)}`
-                              : ''}
-                          </p>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

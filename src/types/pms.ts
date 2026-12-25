@@ -9,6 +9,7 @@ export type AppointmentStatus =
   | 'Completed'
   | 'Cancelled'
   | 'No Show';
+export type AppointmentType = 'In Clinic' | 'Tele Consultation';
 export type FollowUpStatus = 'Pending' | 'Reminded' | 'Completed' | 'Cancelled';
 export type PaymentMode = 'Cash' | 'UPI' | 'Card' | 'Not Specified' | 'Bank Transfer' | 'Other';
 export type TreatmentStatus = 'Advised' | 'Started' | 'In Progress' | 'Done';
@@ -124,6 +125,8 @@ export interface AppointmentRecord {
   treatments: AppointmentTreatmentItem[];
   totalCharges: number;
   status: AppointmentStatus;
+  appointmentType?: AppointmentType;
+  checkedInAt?: string;
   patientType: PatientType;
   notes: string;
   createdAt: string;

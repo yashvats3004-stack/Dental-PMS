@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ClinicLogo } from './ClinicLogo';
 import { ConfirmDialog } from './ConfirmDialog';
+import { FullHelpGuidePanel } from './HelpAndOnboarding';
 import { PWAInstallButton } from './PWAInstallButton';
 import { pmsApi } from '../lib/apiClient';
 import { openGoogleSpreadsheetPicker, type PickedSpreadsheet } from '../lib/googlePicker';
@@ -35,6 +36,8 @@ import type {
   PaymentMode,
 } from '../types/pms';
 
+export type SettingsTab = 'clinic' | 'doctor' | 'billing' | 'appointments' | 'backups' | 'help';
+
 interface SettingsViewProps {
   dataset: ClinicDataset;
   getAccessToken: () => string | null;
@@ -42,9 +45,10 @@ interface SettingsViewProps {
   onUpdateSettings: (nextSettings: ClinicSettings, previousSummary: string) => Promise<void>;
   onRestoreCompleted: () => Promise<void>;
   onNotify: (kind: 'success' | 'error', text: string) => void;
+  onRestartTour?: () => void;
+  initialTab?: SettingsTab;
+  onClearInitialTab?: () => void;
 }
-
-type SettingsTab = 'clinic' | 'doctor' | 'billing' | 'appointments' | 'backups';
 
 export function SettingsView({
   dataset,
@@ -53,8 +57,17 @@ export function SettingsView({
   onUpdateSettings,
   onRestoreCompleted,
   onNotify,
+  onRestartTour,
+  initialTab,
+  onClearInitialTab,
 }: SettingsViewProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('clinic');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab || 'clinic');
+
+  useEffect(() => {
+    if (!initialTab) return;
+    setActiveTab(initialTab);
+    onClearInitialTab?.();
+  }, [initialTab, onClearInitialTab]);
   const [form, setForm] = useState<ClinicSettings>(dataset.settings);
   const [timeSlotsText, setTimeSlotsText] = useState(
     (dataset.settings.timeSlots || DEFAULT_TIME_SLOTS).join(', ')
@@ -355,6 +368,7 @@ export function SettingsView({
             ['billing', 'Billing & Tax (GST)'],
             ['appointments', 'Appointment Slots'],
             ['backups', 'Backup, Restore & Audit'],
+            ['help', 'Help & Guide'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -1050,6 +1064,11 @@ export function SettingsView({
             </div>
           </section>
         </div>
+      )}
+
+      {/* Help & Guide Tab */}
+      {activeTab === 'help' && (
+        <FullHelpGuidePanel onRestartTour={onRestartTour} />
       )}
 
       <ConfirmDialog

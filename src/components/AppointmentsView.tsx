@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, CheckCircle2, FileText, Pencil, Pill, Plus, Search, Smile, User, X } from 'lucide-react';
+import { Calendar, CheckCircle2, FileText, Pencil, Pill, Plus, Search, Smile, Stethoscope, User, X } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { LoadMoreBar } from './LoadMoreBar';
 import { PatientCommGroup } from './WhatsAppAction';
@@ -10,8 +10,10 @@ import {
   formatCurrency,
   formatDisplayDate,
   formatDisplayTime,
+  getAppointmentDisplayStatusLabel,
   getAppointmentPriorityGroup,
   getTodayISO,
+  normalizeAppointmentType,
   sortAppointmentsByPriority,
   type AppointmentPriorityGroup,
 } from '../lib/utils';
@@ -87,6 +89,7 @@ interface AppointmentsViewProps {
     summary: string
   ) => Promise<void>;
   onOpenPatientProfile?: (patientId: string) => void;
+  onOpenVisitWorkspace?: (appointment: AppointmentRecord) => void;
   onOpenDentalChart: (patientId: string) => void;
   onGeneratePrescription: (patientId: string, appointmentId: string) => void;
   onGenerateInvoice: (patientId: string, appointmentId: string) => void;
@@ -100,6 +103,7 @@ export function AppointmentsView({
   onEditAppointment,
   onUpdateAppointment,
   onOpenPatientProfile,
+  onOpenVisitWorkspace,
   onOpenDentalChart,
   onGeneratePrescription,
   onGenerateInvoice,
@@ -167,7 +171,14 @@ export function AppointmentsView({
     try {
       const { appointment, nextStatus } = pendingStatusChange;
       await onUpdateAppointment(
-        { ...appointment, status: nextStatus },
+        {
+          ...appointment,
+          status: nextStatus,
+          checkedInAt:
+            nextStatus === 'Checked In'
+              ? appointment.checkedInAt || new Date().toISOString()
+              : appointment.checkedInAt || '',
+        },
         appointment,
         `Changed appointment ${appointment.id} status from ${appointment.status} to ${nextStatus}`
       );
@@ -211,10 +222,15 @@ export function AppointmentsView({
                 {recentlyBooked.patientName || 'Patient'} ·{' '}
                 {formatDisplayDate(recentlyBooked.date)} at {formatDisplayTime(recentlyBooked.time)}
                 {recentlyBooked.chiefComplaint ? ` · ${recentlyBooked.chiefComplaint}` : ''}
-                {recentlyBooked.status ? ` · ${recentlyBooked.status}` : ''}
+                {recentlyBooked.status
+                  ? ` · ${getAppointmentDisplayStatusLabel(recentlyBooked)}`
+                  : ''}
                 {recentlyBooked.totalCharges > 0
                   ? ` · Est. ${formatCurrency(recentlyBooked.totalCharges, currency)}`
                   : ''}
+              </p>
+              <p className="text-[11px] font-semibold text-[#1D6350]/90 mt-0.5">
+                Type: {normalizeAppointmentType(recentlyBooked.appointmentType)}
               </p>
             </div>
           </div>
@@ -373,6 +389,9 @@ export function AppointmentsView({
                       <p className="text-xs font-mono text-[#68747C]">
                         {formatDisplayDate(apt.date)} · {formatDisplayTime(apt.time)} · {apt.id}
                       </p>
+                      <p className="text-[11px] font-medium text-[#142B3C] mt-0.5">
+                        Type: {normalizeAppointmentType(apt.appointmentType)}
+                      </p>
                     </div>
                     <select
                       value={apt.status}
@@ -389,7 +408,11 @@ export function AppointmentsView({
                     >
                       {getRowStatusOptions(apt.status).map((s) => (
                         <option key={s} value={s}>
-                          {s}
+                          {s === 'Checked In'
+                            ? normalizeAppointmentType(apt.appointmentType) === 'Tele Consultation'
+                              ? 'Ready for Tele Consultation'
+                              : 'Waiting in Clinic'
+                            : s}
                         </option>
                       ))}
                     </select>
@@ -416,6 +439,16 @@ export function AppointmentsView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {onOpenVisitWorkspace && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenVisitWorkspace(apt)}
+                        className="min-h-[38px] inline-flex items-center gap-1 rounded-lg bg-[#142B3C] px-2.5 py-1.5 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
+                      >
+                        <Stethoscope className="h-3.5 w-3.5 text-[#E8D6B3]" />
+                        Visit / Pay
+                      </button>
+                    )}
                     {onOpenPatientProfile && (
                       <button
                         type="button"
@@ -516,6 +549,9 @@ export function AppointmentsView({
                         <p className="font-mono text-xs text-[#9B7B42] tabular-nums">
                           {formatDisplayTime(apt.time)}
                         </p>
+                        <p className="text-[11px] font-medium text-[#142B3C] mt-0.5">
+                          Type: {normalizeAppointmentType(apt.appointmentType)}
+                        </p>
                       </td>
                       <td className="px-4 py-3">
                         {onOpenPatientProfile ? (
@@ -575,13 +611,28 @@ export function AppointmentsView({
                         >
                           {getRowStatusOptions(apt.status).map((s) => (
                             <option key={s} value={s}>
-                              {s}
+                              {s === 'Checked In'
+                                ? normalizeAppointmentType(apt.appointmentType) === 'Tele Consultation'
+                                  ? 'Ready for Tele Consultation'
+                                  : 'Waiting in Clinic'
+                                : s}
                             </option>
                           ))}
                         </select>
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
+                          {onOpenVisitWorkspace && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenVisitWorkspace(apt)}
+                              title="Open One-Visit Workspace"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#142B3C] px-2.5 py-1.5 text-xs font-semibold text-[#FFFEFB] hover:bg-[#203D50]"
+                            >
+                              <Stethoscope className="h-3.5 w-3.5 text-[#E8D6B3]" />
+                              Visit / Pay
+                            </button>
+                          )}
                           {onOpenPatientProfile && (
                             <button
                               type="button"

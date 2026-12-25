@@ -1,10 +1,34 @@
-import type { AppointmentRecord, ClinicSettings } from '../types/pms';
+import type {
+  AppointmentRecord,
+  AppointmentStatus,
+  AppointmentType,
+  ClinicSettings,
+} from '../types/pms';
 
 export function generateId(prefix: string): string {
   const now = new Date();
   const datePart = `${now.getFullYear().toString().slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
   const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
   return `${prefix}-${datePart}-${rand}`;
+}
+
+/**
+ * Generates simple sequential clinic Patient IDs: "PT 1001", "PT 1002", "PT 1003"...
+ * Starts at PT 1001 independently for each clinic account.
+ * Never reuses or modifies existing IDs (including legacy PAT-... IDs).
+ */
+export function generateNextPatientId(existingPatients: Array<{ id: string }>): string {
+  let maxNum = 1000;
+  for (const p of existingPatients) {
+    const m = (p?.id || '').trim().match(/^PT\s*(\d+)$/i);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n) && n > maxNum) {
+        maxNum = n;
+      }
+    }
+  }
+  return `PT ${maxNum + 1}`;
 }
 
 export function generateSequentialInvoiceNumber(
@@ -478,3 +502,129 @@ export function sortAppointmentsByPriority(
     return (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '');
   });
 }
+
+export const CLINIC_DEFAULT_TIMEZONE = 'Asia/Kolkata';
+
+export function normalizeAppointmentType(raw?: string): AppointmentType {
+  return (raw || '').trim().toLowerCase() === 'tele consultation'
+    ? 'Tele Consultation'
+    : 'In Clinic';
+}
+
+function parseHHMMToMinutes(timeHHMM: string): number | null {
+  const m = (timeHHMM || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+    return null;
+  }
+  return hh * 60 + mm;
+}
+
+function dateISOToDayNumber(dateISO: string): number | null {
+  const m = (dateISO || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d)) return null;
+  return Math.floor(Date.UTC(y, mo - 1, d) / 86_400_000);
+}
+
+/**
+ * Returns actual wall-clock date/time in the given IANA timezone (default: Asia/Kolkata),
+ * independent of browser/server local timezone.
+ */
+export function getCurrentDateTimeInTimeZone(
+  now: Date = new Date(),
+  timeZone: string = CLINIC_DEFAULT_TIMEZONE
+): { dateISO: string; timeHHMM: string; dayNumber: number; minuteOfDay: number } {
+  const safeTz = timeZone || CLINIC_DEFAULT_TIMEZONE;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: safeTz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+
+  const lookup = (type: string): string => parts.find((p) => p.type === type)?.value || '00';
+  const year = lookup('year');
+  const month = lookup('month');
+  const day = lookup('day');
+  const hour = lookup('hour') === '24' ? '00' : lookup('hour');
+  const minute = lookup('minute');
+  const dateISO = `${year}-${month}-${day}`;
+  const timeHHMM = `${hour}:${minute}`;
+  const dayNumber = dateISOToDayNumber(dateISO) ?? 0;
+  const minuteOfDay = parseHHMMToMinutes(timeHHMM) ?? 0;
+  return { dateISO, timeHHMM, dayNumber, minuteOfDay };
+}
+
+/**
+ * Smart automatic initial appointment status using actual current date/time in Asia/Kolkata:
+ * - Current time (within 5 min past grace for same-minute booking) through +30 minutes => 'Confirmed'
+ * - More than 30 minutes in the future, tomorrow, or any future date => 'Scheduled'
+ * - Never assumes patient has arrived ('Checked In').
+ */
+export function determineSmartAppointmentStatus(
+  dateISO: string,
+  timeHHMM: string,
+  now: Date = new Date(),
+  timeZone: string = CLINIC_DEFAULT_TIMEZONE
+): { status: AppointmentStatus; diffMinutes: number | null; reason: string } {
+  const aptDay = dateISOToDayNumber(dateISO);
+  const aptMinutes = parseHHMMToMinutes(timeHHMM);
+  if (aptDay === null || aptMinutes === null) {
+    return { status: 'Scheduled', diffMinutes: null, reason: 'Default scheduled status' };
+  }
+
+  const current = getCurrentDateTimeInTimeZone(now, timeZone);
+  const diffMinutes = (aptDay - current.dayNumber) * 1440 + (aptMinutes - current.minuteOfDay);
+
+  if (diffMinutes >= -5 && diffMinutes <= 30) {
+    return {
+      status: 'Confirmed',
+      diffMinutes,
+      reason: diffMinutes <= 0 ? 'Current time (IST)' : `Within ${diffMinutes} min (IST)`,
+    };
+  }
+
+  if (diffMinutes > 30) {
+    const label =
+      aptDay > current.dayNumber
+        ? aptDay - current.dayNumber === 1
+          ? 'Tomorrow (IST)'
+          : 'Future date (IST)'
+        : `${diffMinutes} min ahead (IST)`;
+    return {
+      status: 'Scheduled',
+      diffMinutes,
+      reason: label,
+    };
+  }
+
+  return {
+    status: 'Scheduled',
+    diffMinutes,
+    reason: 'Past time selected (IST)',
+  };
+}
+
+/**
+ * User-facing status label that never falsely displays "Waiting in Clinic"
+ * for newly booked Confirmed appointments or Tele Consultations.
+ */
+export function getAppointmentDisplayStatusLabel(
+  apt: Pick<AppointmentRecord, 'status' | 'appointmentType'>
+): string {
+  const type = normalizeAppointmentType(apt.appointmentType);
+  if (apt.status === 'Checked In' || apt.status === 'Waiting') {
+    return type === 'Tele Consultation' ? 'Ready for Tele Consultation' : 'Waiting in Clinic';
+  }
+  return apt.status;
+}
+

@@ -6,6 +6,7 @@ import {
   CreditCard,
   ExternalLink,
   FolderOpen,
+  HelpCircle,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -36,6 +37,7 @@ interface AppShellProps {
   onRefresh: () => void;
   isRefreshing: boolean;
   onLogout: () => void;
+  onOpenHelp?: () => void;
   children: React.ReactNode;
 }
 
@@ -58,8 +60,8 @@ const NAV_ITEMS: Array<{
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
 ];
 
-const MOBILE_TABS: NavSection[] = ['dashboard', 'appointments', 'patients', 'prescriptions'];
-const TABLET_EXTRA_TAB: NavSection = 'billing';
+const MOBILE_TABS: NavSection[] = ['dashboard', 'appointments', 'patients', 'billing'];
+const TABLET_EXTRA_TAB: NavSection = 'prescriptions';
 
 export function AppShell({
   settings,
@@ -69,6 +71,7 @@ export function AppShell({
   onRefresh,
   isRefreshing,
   onLogout,
+  onOpenHelp,
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -368,6 +371,18 @@ export function AppShell({
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <PWAInstallButton variant="compact" />
+
+            {onOpenHelp && (
+              <button
+                type="button"
+                onClick={onOpenHelp}
+                title={`Help for ${currentNav.label}`}
+                aria-label={`Open help for ${currentNav.label}`}
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] rounded-[14px] border border-[#DFD7C8] bg-[#FFFEFB] px-2 text-xs font-semibold text-[#68747C] shadow-[0_2px_6px_rgba(20,43,60,0.04)] hover:border-[#C6A46A] hover:text-[#142B3C] transition-colors cursor-pointer"
+              >
+                <HelpCircle className="h-4 w-4" />
+              </button>
+            )}
 
             <button
               type="button"

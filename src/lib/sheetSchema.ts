@@ -128,6 +128,8 @@ export const SHEET_HEADERS: Record<SheetTabName, string[]> = {
     'totalCharges',
     'patientAge',
     'patientGender',
+    'appointmentType',
+    'checkedInAt',
   ],
   FollowUps: [
     'id',
@@ -543,6 +545,11 @@ export function parseDatasetFromValueRanges(
         totalCharges,
         patientAge: str(r[15]) || linkedPatient?.age || '',
         patientGender: (str(r[16]) as PatientRecord['gender']) || linkedPatient?.gender || '',
+        appointmentType:
+          str(r[17]).trim().toLowerCase() === 'tele consultation'
+            ? 'Tele Consultation'
+            : 'In Clinic',
+        checkedInAt: str(r[18]),
       };
     });
 

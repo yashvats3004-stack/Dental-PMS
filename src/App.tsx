@@ -4,9 +4,16 @@ import { AppAccessChoiceModal } from './components/AppAccessChoiceModal';
 import { AppShell } from './components/AppShell';
 import { ClinicLogo } from './components/ClinicLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ContextualHelpDrawer, OnboardingTourModal } from './components/HelpAndOnboarding';
 import { LandingPage } from './components/LandingPage';
 import { LoginScreen } from './components/LoginScreen';
+import { OneVisitWorkspaceModal } from './components/OneVisitWorkspaceModal';
 import { ApiError, pmsApi, type ClinicSetupInput } from './lib/apiClient';
+import {
+  hasCompletedTour,
+  markTourCompleted,
+  resetTourCompletion,
+} from './lib/featureRegistry';
 import {
   clearAccessToken,
   formatFirebaseAuthError,
@@ -63,6 +70,7 @@ const ReportsView = lazy(() =>
 const SettingsView = lazy(() =>
   import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
 );
+import type { SettingsTab } from './components/SettingsView';
 const TreatmentsView = lazy(() =>
   import('./components/TreatmentsView').then((m) => ({ default: m.TreatmentsView }))
 );
@@ -187,6 +195,32 @@ export default function App() {
     prescriptionId?: string;
     treatmentItems?: PrescriptionTreatmentItem[];
   } | null>(null);
+  const [visitWorkspaceApt, setVisitWorkspaceApt] = useState<AppointmentRecord | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab | undefined>(undefined);
+  const tourCheckedForEmailRef = useRef<string | null>(null);
+
+  // Auto-open welcome tour once on first login for each distinct authenticated Gmail account
+  useEffect(() => {
+    if (stage !== 'ready' || !dataset || !user?.email) return;
+    const key = user.email.trim().toLowerCase();
+    if (tourCheckedForEmailRef.current === key) return;
+    tourCheckedForEmailRef.current = key;
+    if (!hasCompletedTour(user.email)) {
+      setTourOpen(true);
+    }
+  }, [stage, dataset, user?.email]);
+
+  const handleFinishTour = useCallback(() => {
+    if (user?.email) markTourCompleted(user.email);
+    setTourOpen(false);
+  }, [user?.email]);
+
+  const handleRestartTour = useCallback(() => {
+    if (user?.email) resetTourCompletion(user.email);
+    setTourOpen(true);
+  }, [user?.email]);
 
   // Toast feedback (shown ONLY after confirmed Google Sheets responses)
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
@@ -1379,6 +1413,7 @@ export default function App() {
         onRefresh={refreshDataset}
         isRefreshing={isRefreshing}
         onLogout={handleLogout}
+        onOpenHelp={() => setHelpOpen(true)}
       >
         <Suspense
           fallback={
@@ -1408,6 +1443,23 @@ export default function App() {
               setChartPatientId(pid);
               setActiveSection('dental-chart');
             }}
+            onOpenPatientProfile={(pid) => {
+              setProfilePatientId(pid);
+              setActiveSection('patients');
+            }}
+            onOpenVisitWorkspace={(apt) => setVisitWorkspaceApt(apt)}
+            onCheckInAppointment={(apt) => {
+              handleUpdateAppointment(
+                {
+                  ...apt,
+                  status: 'Checked In',
+                  checkedInAt: apt.checkedInAt || new Date().toISOString(),
+                },
+                apt,
+                `Checked in appointment ${apt.id} from Dashboard`
+              );
+            }}
+            onScheduleNextVisit={(pid) => openBookingModal(pid)}
             onGeneratePrescription={(pid, aid) => openPrescriptionFor(pid, aid)}
             onGenerateInvoice={(pid, aid, tid) => openInvoiceFor(pid, aid, tid)}
           />
@@ -1425,6 +1477,7 @@ export default function App() {
               setProfilePatientId(pid);
               setActiveSection('patients');
             }}
+            onOpenVisitWorkspace={(apt) => setVisitWorkspaceApt(apt)}
             onOpenDentalChart={(pid) => {
               setChartPatientId(pid);
               setActiveSection('dental-chart');
@@ -1537,6 +1590,9 @@ export default function App() {
             onUpdateSettings={handleUpdateSettings}
             onRestoreCompleted={refreshDataset}
             onNotify={notify}
+            onRestartTour={handleRestartTour}
+            initialTab={settingsInitialTab}
+            onClearInitialTab={() => setSettingsInitialTab(undefined)}
           />
         )}
         </Suspense>
@@ -1570,6 +1626,47 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      {/* One-Visit Workspace Modal */}
+      {visitWorkspaceApt && (
+        <OneVisitWorkspaceModal
+          open={Boolean(visitWorkspaceApt)}
+          appointment={
+            dataset.appointments.find((a) => a.id === visitWorkspaceApt.id) || visitWorkspaceApt
+          }
+          dataset={dataset}
+          onClose={() => setVisitWorkspaceApt(null)}
+          onUpdateTreatment={handleUpdateTreatment}
+          onRecordTreatmentPayment={handleRecordTreatmentPayment}
+          onUpdateAppointment={handleUpdateAppointment}
+          onOpenPrescription={(pid, aid) => openPrescriptionFor(pid, aid)}
+          onOpenPatient={(pid) => {
+            setProfilePatientId(pid);
+            setActiveSection('patients');
+          }}
+          onScheduleNextVisit={(pid) => openBookingModal(pid)}
+          onNotify={notify}
+        />
+      )}
+
+      {/* Contextual Screen Help Drawer */}
+      <ContextualHelpDrawer
+        open={helpOpen}
+        activeSection={activeSection}
+        onClose={() => setHelpOpen(false)}
+        onOpenFullGuide={() => {
+          setSettingsInitialTab('help');
+          setActiveSection('settings');
+        }}
+        onRestartTour={handleRestartTour}
+      />
+
+      {/* First-Time Interactive Onboarding Tour */}
+      <OnboardingTourModal
+        open={tourOpen}
+        onFinish={handleFinishTour}
+        onNavigate={setActiveSection}
+      />
 
       {/* Confirmed Save / Error Toast */}
       {toast && (
