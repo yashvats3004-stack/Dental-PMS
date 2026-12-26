@@ -1,4 +1,9 @@
 import React, { useMemo, useState } from 'react';
+import {
+  dedupePaymentsById,
+  getPaymentsForInvoice,
+  roundMoney,
+} from '../lib/treatmentLedger';
 import { addDaysISO, formatCurrency, getTodayISO } from '../lib/utils';
 import type { ClinicDataset } from '../types/pms';
 
@@ -52,48 +57,43 @@ export function ReportsView({ dataset }: ReportsViewProps) {
 
   const report = useMemo(() => {
     const monthPrefix = todayISO.slice(0, 7);
+    const uniquePayments = dedupePaymentsById(dataset.payments);
 
-    const dailyCollection =
-      Math.round(
-        dataset.payments
-          .filter((p) => (p.paymentDate || '').slice(0, 10) === todayISO)
-          .reduce((s, p) => s + (Number(p.amount) || 0), 0) * 100
-      ) / 100;
+    const dailyCollection = roundMoney(
+      uniquePayments
+        .filter((p) => (p.paymentDate || '').slice(0, 10) === todayISO)
+        .reduce((s, p) => s + (Number(p.amount) || 0), 0)
+    );
 
-    const monthlyCollection =
-      Math.round(
-        dataset.payments
-          .filter((p) => (p.paymentDate || '').startsWith(monthPrefix))
-          .reduce((s, p) => s + (Number(p.amount) || 0), 0) * 100
-      ) / 100;
+    const monthlyCollection = roundMoney(
+      uniquePayments
+        .filter((p) => (p.paymentDate || '').startsWith(monthPrefix))
+        .reduce((s, p) => s + (Number(p.amount) || 0), 0)
+    );
 
-    const rangePayments = dataset.payments.filter((p) => inRange(p.paymentDate));
-    const rangeCollection =
-      Math.round(rangePayments.reduce((s, p) => s + (Number(p.amount) || 0), 0) * 100) / 100;
+    const rangePayments = uniquePayments.filter((p) => inRange(p.paymentDate));
+    const rangeCollection = roundMoney(
+      rangePayments.reduce((s, p) => s + (Number(p.amount) || 0), 0)
+    );
 
     const rangeInvoices = dataset.billing.filter((b) => inRange(b.billingDate));
-    const totalBilled =
-      Math.round(rangeInvoices.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0) * 100) / 100;
+    const totalBilled = roundMoney(
+      rangeInvoices.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0)
+    );
 
-    const paidByInvoice = new Map<string, number>();
-    for (const p of dataset.payments) {
-      paidByInvoice.set(
-        p.invoiceId,
-        Math.round(((paidByInvoice.get(p.invoiceId) || 0) + (Number(p.amount) || 0)) * 100) / 100
-      );
-    }
-    const pendingPayments =
-      Math.round(
-        rangeInvoices.reduce((s, inv) => {
-          const paid = paidByInvoice.get(inv.id) || 0;
-          return s + Math.max(0, (Number(inv.totalAmount) || 0) - paid);
-        }, 0) * 100
-      ) / 100;
+    const pendingPayments = roundMoney(
+      rangeInvoices.reduce((s, inv) => {
+        const linkedTxns = getPaymentsForInvoice(inv, uniquePayments);
+        const paid = linkedTxns.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        return s + Math.max(0, (Number(inv.totalAmount) || 0) - paid);
+      }, 0)
+    );
 
     const rangeExpenses = dataset.expenses.filter((e) => inRange(e.expenseDate));
-    const totalExpenses =
-      Math.round(rangeExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0) * 100) / 100;
-    const netCollection = Math.round((rangeCollection - totalExpenses) * 100) / 100;
+    const totalExpenses = roundMoney(
+      rangeExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0)
+    );
+    const netCollection = roundMoney(rangeCollection - totalExpenses);
 
     const rangePatients = dataset.patients.filter((p) => inRange(p.createdAt));
     const newPatients = rangePatients.filter((p) => p.patientType === 'New').length;

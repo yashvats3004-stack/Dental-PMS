@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { PatientCommGroup } from './WhatsAppAction';
+import { VoiceInputField } from './VoiceInputButton';
 import { buildAppointmentSmsMessage, validatePatientPhone } from '../lib/communication';
 import {
   SIMPLE_PAYMENT_MODES,
@@ -607,13 +608,23 @@ export function OneVisitWorkspaceModal({
               <label className="block text-xs font-semibold text-[#3C4D58] mb-1">
                 Clinical Note <span className="font-normal text-[#68747C]">(optional)</span>
               </label>
-              <textarea
-                rows={2}
+              <VoiceInputField
                 value={visitNote}
-                onChange={(e) => setVisitNote(e.target.value)}
-                placeholder="e.g., Access opening done, BMP complete, temporary dressing placed..."
-                className="w-full rounded-xl border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-2 text-sm text-[#172B3A]"
-              />
+                onChangeValue={setVisitNote}
+                multiline
+                label="Clinical notes"
+              >
+                {(ref) => (
+                  <textarea
+                    ref={ref}
+                    rows={2}
+                    value={visitNote}
+                    onChange={(e) => setVisitNote(e.target.value)}
+                    placeholder="e.g., Access opening done, BMP complete, temporary dressing placed..."
+                    className="w-full rounded-xl border border-[#DDD5C7] bg-[#FFFEFB] pl-3 pr-10 py-2 text-sm text-[#172B3A]"
+                  />
+                )}
+              </VoiceInputField>
             </div>
 
             {/* Balance Summary Grid */}

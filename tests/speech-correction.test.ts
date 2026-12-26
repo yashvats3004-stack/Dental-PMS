@@ -11,6 +11,8 @@ import {
 } from '../src/lib/speechCorrection';
 import {
   applyVoiceText,
+  hasContinuousSilenceQuirk,
+  isDuplicateFinalSegment,
   shouldAutoRestartRecognition,
 } from '../src/hooks/useVoiceRecognition';
 
@@ -303,6 +305,59 @@ test('shouldAutoRestartRecognition restarts only when active, not manually stopp
     shouldAutoRestartRecognition({ shouldStayActive: true, manuallyStopped: false, consecutiveFailures: 5, maxFailures: 5 }),
     false
   );
+});
+
+test('isDuplicateFinalSegment suppresses restarted duplicate emissions without blocking new speech', () => {
+  assert.equal(isDuplicateFinalSegment('Root canal treatment', 'root canal treatment', 400), true);
+  assert.equal(isDuplicateFinalSegment('Root canal treatment', 'Root canal treatment', 3500), false);
+  assert.equal(isDuplicateFinalSegment('Second phrase', 'Root canal treatment', 400), false);
+  assert.equal(isDuplicateFinalSegment('', 'Root canal treatment', 400), false);
+});
+
+test('hasContinuousSilenceQuirk detects mobile Safari and Android Chrome accurately', () => {
+  assert.equal(hasContinuousSilenceQuirk('safari-ios'), true);
+  assert.equal(hasContinuousSilenceQuirk('chrome-android'), true);
+  assert.equal(hasContinuousSilenceQuirk('chrome-desktop'), false);
+});
+
+test('Expanded dental terminology corrects cleanly and produces single Irreversible Pulpitis correction', () => {
+  assert.equal(
+    processSpeechTranscript('tenderness to percussion on 46', { fieldContext: 'diagnosis' }).correctedText,
+    'Tenderness to Percussion on 46'
+  );
+  const irrev = processSpeechTranscript('irreversible pulp it is', { fieldContext: 'diagnosis' });
+  assert.equal(irrev.correctedText, 'Irreversible Pulpitis');
+  assert.equal(irrev.appliedCorrections.filter((c) => c.level === 1).length, 1);
+
+  assert.equal(
+    processSpeechTranscript('oclusion checked and probing death 4mm', { fieldContext: 'clinicalNotes' }).correctedText,
+    'Occlusion checked and Probing Depth 4mm'
+  );
+  assert.equal(
+    processSpeechTranscript('grade 1 mobiliti noted', { fieldContext: 'clinicalNotes' }).correctedText,
+    'Grade 1 Mobility noted'
+  );
+  assert.equal(
+    processSpeechTranscript('endo dontics consultation for ex traction', { fieldContext: 'treatment' }).correctedText,
+    'Endodontics consultation for Extraction'
+  );
+  assert.equal(
+    processSpeechTranscript('tooth 36 pop positive', { fieldContext: 'general' }).correctedText,
+    'Tooth 36 TOP positive'
+  );
+  assert.equal(
+    processSpeechTranscript('chief complain and medical his tree', { fieldContext: 'clinicalNotes' }).correctedText,
+    'Chief Complaint and Medical History'
+  );
+});
+
+test('Clinical negations are strictly preserved (No pain, No tenderness, No mobility)', () => {
+  const res = processSpeechTranscript('umm, no pain, no tenderness, no mobility observed', {
+    fieldContext: 'clinicalNotes',
+  });
+  assert.ok(/no pain/i.test(res.correctedText), `Lost "no pain": ${res.correctedText}`);
+  assert.ok(/no tenderness/i.test(res.correctedText), `Lost "no tenderness": ${res.correctedText}`);
+  assert.ok(/no mobility/i.test(res.correctedText), `Lost "no mobility": ${res.correctedText}`);
 });
 
 console.log(`\nSUMMARY: ${passed} passed, ${failed} failed (total ${passed + failed})`);

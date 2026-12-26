@@ -22,8 +22,9 @@ export type BrowserKind =
   | 'other';
 
 const VOICE_LANG_STORAGE_KEY = 'dentflow.voice.lang.v1';
-const MAX_CONSECUTIVE_RESTART_FAILURES = 5;
-const RESTART_BACKOFF_MS = 180;
+const MAX_CONSECUTIVE_RESTART_FAILURES = 8;
+const RESTART_BACKOFF_MS = 160;
+const DUPLICATE_FINAL_WINDOW_MS = 2400;
 
 /**
  * Pure helper controlling whether Web Speech API should auto-restart when it ends unexpectedly.
@@ -41,6 +42,22 @@ export function shouldAutoRestartRecognition(params: {
   if (params.fatalError) return false;
   const max = params.maxFailures ?? MAX_CONSECUTIVE_RESTART_FAILURES;
   return params.consecutiveFailures < max;
+}
+
+/**
+ * Guards against Android Chrome / restarted Web Speech sessions re-emitting the same final phrase.
+ * Only suppresses identical normalized transcripts emitted within a short duplicate window.
+ */
+export function isDuplicateFinalSegment(
+  candidate: string,
+  lastText: string,
+  elapsedMs: number,
+  windowMs: number = DUPLICATE_FINAL_WINDOW_MS
+): boolean {
+  const normA = (candidate || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const normB = (lastText || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!normA || !normB) return false;
+  return normA === normB && elapsedMs >= 0 && elapsedMs < windowMs;
 }
 
 // Minimal TypeScript definitions for the browser Web Speech API
@@ -83,7 +100,9 @@ interface SpeechRecognitionInstanceLike extends EventTarget {
   onend: ((this: SpeechRecognitionInstanceLike, ev: Event) => void) | null;
 }
 
-type SpeechRecognitionConstructor = new () => SpeechRecognitionInstanceLike;
+type SpeechRecognitionConstructor = (new () => SpeechRecognitionInstanceLike) & {
+  available?: (options: { langs: string[]; processLocally?: boolean }) => Promise<string>;
+};
 
 function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null {
   if (typeof window === 'undefined') return null;
@@ -94,8 +113,42 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null 
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
+// Tracks on-device speech pack availability passively so we NEVER force processLocally=true
+// on browsers without the language pack installed (which silently fails with language-not-supported).
+const localPackStatusByLang = new Map<string, 'available' | 'unavailable'>();
+const localPackProbeInFlight = new Set<string>();
+
+function probeLocalSpeechPack(Ctor: SpeechRecognitionConstructor, lang: string): void {
+  if (localPackStatusByLang.has(lang) || localPackProbeInFlight.has(lang)) return;
+  if (typeof Ctor.available !== 'function') {
+    localPackStatusByLang.set(lang, 'unavailable');
+    return;
+  }
+  localPackProbeInFlight.add(lang);
+  try {
+    Ctor.available({ langs: [lang], processLocally: true })
+      .then((status) => {
+        localPackStatusByLang.set(lang, status === 'available' ? 'available' : 'unavailable');
+      })
+      .catch(() => {
+        localPackStatusByLang.set(lang, 'unavailable');
+      })
+      .finally(() => {
+        localPackProbeInFlight.delete(lang);
+      });
+  } catch {
+    localPackStatusByLang.set(lang, 'unavailable');
+    localPackProbeInFlight.delete(lang);
+  }
+}
+
 export function isSpeechRecognitionSupported(): boolean {
   return getSpeechRecognitionConstructor() !== null;
+}
+
+export function hasContinuousSilenceQuirk(browser?: BrowserKind): boolean {
+  const b = browser ?? detectBrowserKind();
+  return b === 'safari-ios' || b === 'safari-mac' || b === 'chrome-android';
 }
 
 export function isGetUserMediaSupported(): boolean {
@@ -528,6 +581,8 @@ export function mapSpeechErrorToMessage(errorCode: string): string {
       return 'No microphone was detected. Please connect or enable a microphone and try again.';
     case 'no-speech':
       return 'No speech was detected. Please tap the mic and speak clearly.';
+    case 'language-not-supported':
+      return 'This browser does not support the selected speech language pack.';
     case 'network':
       return 'Speech recognition needs an active internet connection in this browser.';
     case 'aborted':
@@ -595,9 +650,12 @@ export function useVoiceRecognition({
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const requestTokenRef = useRef(0);
   const lastFinalIndexRef = useRef(-1);
+  const lastFinalTextRef = useRef('');
+  const lastFinalAtRef = useRef(0);
   const shouldStayActiveRef = useRef(false);
   const manualStopRef = useRef(false);
   const fatalErrorRef = useRef(false);
+  const usingLocalProcessRef = useRef(false);
   const restartTimerRef = useRef<number | null>(null);
   const processingTimerRef = useRef<number | null>(null);
   const consecutiveRestartFailuresRef = useRef(0);
@@ -736,19 +794,28 @@ export function useVoiceRecognition({
 
       try {
         const recognition = new Ctor();
-        recognition.lang = getGlobalVoiceLanguage();
+        const activeLang = getGlobalVoiceLanguage();
+        recognition.lang = activeLang;
         // Keep microphone continuously open across short and long pauses until manual Stop
         recognition.continuous = true;
         recognition.interimResults = true;
         recognition.maxAlternatives = 3;
 
-        // Feature-check optional on-device recognition (graceful fallback if browser lacks support)
-        try {
-          if ('processLocally' in recognition) {
-            recognition.processLocally = true;
+        // Only enable on-device recognition when the browser explicitly confirmed the language pack
+        // is already available; otherwise use standard Web Speech API so dictation never fails silently.
+        const shouldUseLocal = localPackStatusByLang.get(activeLang) === 'available';
+        usingLocalProcessRef.current = false;
+        if (shouldUseLocal) {
+          try {
+            if ('processLocally' in recognition) {
+              recognition.processLocally = true;
+              usingLocalProcessRef.current = true;
+            }
+          } catch {
+            usingLocalProcessRef.current = false;
           }
-        } catch {
-          // Ignore unsupported/read-only property; fall back to standard Web Speech API
+        } else {
+          probeLocalSpeechPack(Ctor, activeLang);
         }
 
         lastFinalIndexRef.current = -1;
@@ -756,6 +823,7 @@ export function useVoiceRecognition({
 
         recognition.onstart = () => {
           if (requestTokenRef.current !== token || manualStopRef.current) return;
+          notifyPermissionSubscribers('granted');
           setIsRequestingPermission(false);
           setIsPermissionBlocked(false);
           setIsPermissionPreviouslyBlocked(false);
@@ -801,6 +869,21 @@ export function useVoiceRecognition({
                   }
                 }
               }
+
+              // Guard against Android Chrome / restarted sessions emitting the same final text twice
+              const now = Date.now();
+              if (
+                isDuplicateFinalSegment(
+                  text,
+                  lastFinalTextRef.current,
+                  now - lastFinalAtRef.current
+                )
+              ) {
+                continue;
+              }
+              lastFinalTextRef.current = text;
+              lastFinalAtRef.current = now;
+
               finalChunk += `${text} `;
             } else {
               interimChunk += `${text} `;
@@ -826,7 +909,7 @@ export function useVoiceRecognition({
               if (requestTokenRef.current === token && shouldStayActiveRef.current) {
                 setIsProcessing(false);
               }
-            }, 350);
+            }, 300);
           }
         };
 
@@ -842,10 +925,25 @@ export function useVoiceRecognition({
             return;
           }
 
+          // If on-device processLocally failed, gracefully fall back to standard Web Speech API automatically
+          if (
+            usingLocalProcessRef.current &&
+            (event.error === 'language-not-supported' ||
+              event.error === 'service-not-allowed' ||
+              event.error === 'network')
+          ) {
+            localPackStatusByLang.set(activeLang, 'unavailable');
+            usingLocalProcessRef.current = false;
+            return; // onend will immediately restart with processLocally disabled
+          }
+
           const isDenied =
             event.error === 'not-allowed' || event.error === 'service-not-allowed';
           const isFatal =
-            isDenied || event.error === 'audio-capture' || event.error === 'network';
+            isDenied ||
+            event.error === 'audio-capture' ||
+            event.error === 'network' ||
+            event.error === 'language-not-supported';
 
           if (isDenied) {
             const wasDenied = cachedPermissionState === 'denied';
@@ -878,7 +976,7 @@ export function useVoiceRecognition({
 
           // Auto-restart seamlessly if browser ended the session while user hasn't clicked Stop
           const elapsedMs = Date.now() - lastStartAtRef.current;
-          if (elapsedMs < 600) {
+          if (elapsedMs < 450 && !usingLocalProcessRef.current) {
             consecutiveRestartFailuresRef.current += 1;
           } else {
             consecutiveRestartFailuresRef.current = 0;
@@ -892,10 +990,12 @@ export function useVoiceRecognition({
               fatalError: fatalErrorRef.current,
             })
           ) {
-            setIsProcessing(true);
+            // Keep Listening UI active across silent restarts — never flash back to inactive/spinner!
+            setIsListening(true);
+            setIsProcessing(false);
             setInterimText('');
             const delay =
-              RESTART_BACKOFF_MS + Math.min(consecutiveRestartFailuresRef.current, 4) * 120;
+              RESTART_BACKOFF_MS + Math.min(consecutiveRestartFailuresRef.current, 4) * 140;
             restartTimerRef.current = window.setTimeout(() => {
               restartTimerRef.current = null;
               if (
@@ -1014,87 +1114,21 @@ export function useVoiceRecognition({
       fatalErrorRef.current = false;
       shouldStayActiveRef.current = true;
       consecutiveRestartFailuresRef.current = 0;
+      lastFinalTextRef.current = '';
+      lastFinalAtRef.current = 0;
 
-      // If permission is already granted (or browser lacks getUserMedia),
-      // start Web Speech API directly without re-prompting.
-      if (
-        !forcePrompt &&
-        (cachedPermissionState === 'granted' ||
-          micPermissionGrantedInSession ||
-          !isGetUserMediaSupported())
-      ) {
-        beginSpeechRecognition(myToken);
-        return;
+      if (forcePrompt) {
+        notifyPermissionSubscribers('prompt');
       }
 
-      if (!isGetUserMediaSupported()) {
-        beginSpeechRecognition(myToken);
-        return;
-      }
-
-      // Trigger the browser's native microphone permission popup synchronously inside the click gesture
-      const startedAt = Date.now();
-      const priorState = cachedPermissionState;
-      setIsRequestingPermission(true);
-      let permissionPromise: Promise<MediaStream>;
-      try {
-        permissionPromise = navigator.mediaDevices.getUserMedia({ audio: true });
-      } catch (err: any) {
-        shouldStayActiveRef.current = false;
-        setIsRequestingPermission(false);
-        clearActiveSession(ownerIdRef.current);
-        const mapped = mapMediaErrorToState(err?.name);
-        if (mapped.isPermissionBlocked) {
-          notifyPermissionSubscribers('denied');
-          setIsPermissionPreviouslyBlocked(priorState === 'denied' || forcePrompt);
-        }
-        setIsPermissionBlocked(mapped.isPermissionBlocked);
-        setError(mapped.message);
-        return;
-      }
-
-      permissionPromise
-        .then((stream) => {
-          // Hold briefly in ref and immediately release tracks before handing off to SpeechRecognition
-          // so Android Chrome does not block speech capture and zero audio is ever kept/recorded.
-          mediaStreamRef.current = stream;
-          releaseOwnedStream();
-
-          if (requestTokenRef.current !== myToken || manualStopRef.current) {
-            return;
-          }
-
-          notifyPermissionSubscribers('granted');
-          setIsRequestingPermission(false);
-          setIsPermissionBlocked(false);
-          setIsPermissionPreviouslyBlocked(false);
-          beginSpeechRecognition(myToken);
-        })
-        .catch((err: any) => {
-          releaseOwnedStream();
-          if (requestTokenRef.current !== myToken) {
-            return;
-          }
-
-          shouldStayActiveRef.current = false;
-          setIsRequestingPermission(false);
-          setIsListening(false);
-          setIsProcessing(false);
-          clearActiveSession(ownerIdRef.current);
-
-          const mapped = mapMediaErrorToState(err?.name);
-          if (mapped.isPermissionBlocked) {
-            const elapsedMs = Date.now() - startedAt;
-            notifyPermissionSubscribers('denied');
-            setIsPermissionPreviouslyBlocked(
-              priorState === 'denied' || (forcePrompt && elapsedMs < 350)
-            );
-          }
-          setIsPermissionBlocked(mapped.isPermissionBlocked);
-          setError(mapped.message);
-        });
+      // Start Web Speech API SYNCHRONOUSLY inside the user's click/tap gesture!
+      // Calling getUserMedia().then(() => recognition.start()) breaks transient user activation
+      // on iOS/iPadOS Safari and some Android Chrome PWA builds, causing silent start failures.
+      // Web Speech API triggers its own native browser microphone permission prompt cleanly.
+      setIsRequestingPermission(cachedPermissionState !== 'granted' && !micPermissionGrantedInSession);
+      beginSpeechRecognition(myToken);
     },
-    [clearTimers, stopListening, beginSpeechRecognition, releaseOwnedStream]
+    [clearTimers, stopListening, beginSpeechRecognition]
   );
 
   const toggleListening = useCallback(() => {

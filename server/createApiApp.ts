@@ -215,7 +215,7 @@ function requireWorkspaceScopes(req: AuthedRequest, res: Response, next: NextFun
   if (!user || !user.hasDriveAccess) {
     res.status(403).json({
       error:
-        'Google Drive file permission (drive.file) is required to access your clinic spreadsheet and folders. Please re-authorize and allow file access.',
+        'Google Drive file access permission is required to open your clinic spreadsheet and folders. Please sign in again and allow file access.',
       code: 'MISSING_SCOPES',
     });
     return;
@@ -1381,8 +1381,8 @@ export function createApiRouter(): express.Router {
       const { spreadsheetId, backupsFolderId } = req.body || {};
       await verifySpreadsheetOwnership(user, spreadsheetId);
 
-      if (!backupsFolderId) {
-        res.status(400).json({ error: 'Clinic Backups folder ID is missing.' });
+      if (!backupsFolderId || !/^[a-zA-Z0-9_-]{10,}$/.test(String(backupsFolderId))) {
+        res.status(400).json({ error: 'Clinic Backups folder ID is missing or invalid.' });
         return;
       }
 
@@ -1437,8 +1437,13 @@ export function createApiRouter(): express.Router {
       const { spreadsheetId, backupsFolderId, backupFileId } = req.body || {};
       await verifySpreadsheetOwnership(user, spreadsheetId);
 
-      if (!backupsFolderId || !backupFileId) {
-        res.status(400).json({ error: 'Missing backup file or folder identifier.' });
+      if (
+        !backupsFolderId ||
+        !backupFileId ||
+        !/^[a-zA-Z0-9_-]{10,}$/.test(String(backupsFolderId)) ||
+        !/^[a-zA-Z0-9_-]{10,}$/.test(String(backupFileId))
+      ) {
+        res.status(400).json({ error: 'Missing or invalid backup file or folder identifier.' });
         return;
       }
 

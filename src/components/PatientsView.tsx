@@ -123,7 +123,7 @@ export function PatientsView({
     onClearInitialPatientId?.();
   }, [initialSelectedPatientId, onClearInitialPatientId]);
 
-  // Add patient state (Patient Name, Age, Gender required; DOB, Phone, Chief Complaint, Medical History, Address, Email, Notes optional)
+  // Add patient state (only Patient Name is required; all other fields are optional)
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [age, setAge] = useState('');
@@ -322,13 +322,19 @@ export function PatientsView({
 
   const duplicateCandidate = useMemo(() => {
     const cleanName = name.trim().toLowerCase();
-    const cleanPhone = phone.replace(/[^\d]/g, '');
-    if (!cleanName && !cleanPhone) return null;
+    const cleanDigits = phone.replace(/[^\d]/g, '');
+    const cleanTail = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
+    if (!cleanName && !cleanTail) return null;
     return (
       dataset.patients.find((p) => {
-        const pPhone = p.phone.replace(/[^\d]/g, '');
-        if (cleanPhone && pPhone && cleanPhone === pPhone) return true;
-        if (cleanName && p.name.trim().toLowerCase() === cleanName && cleanPhone === pPhone) {
+        const pDigits = (p.phone || '').replace(/[^\d]/g, '');
+        const pTail = pDigits.length >= 10 ? pDigits.slice(-10) : pDigits;
+        if (cleanTail && pTail && cleanTail === pTail) return true;
+        if (
+          cleanName &&
+          (p.name || '').trim().toLowerCase() === cleanName &&
+          cleanTail === pTail
+        ) {
           return true;
         }
         return false;
@@ -1229,7 +1235,7 @@ export function PatientsView({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-[#68747C] mb-1">
-                      Age <span className="text-[#B94D4D]">*</span>
+                      Age (Optional)
                     </label>
                     <VoiceInputField
                       value={editingPatient.age}
@@ -1254,7 +1260,7 @@ export function PatientsView({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-[#68747C] mb-1">
-                      Gender <span className="text-[#B94D4D]">*</span>
+                      Gender (Optional)
                     </label>
                     <select
                       value={editingPatient.gender}
@@ -1263,6 +1269,7 @@ export function PatientsView({
                       }
                       className="w-full rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-1.5 text-sm"
                     >
+                      <option value="">Not specified</option>
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
                       <option value="Other">Other</option>

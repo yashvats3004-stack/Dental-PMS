@@ -138,7 +138,7 @@ export function AppointmentBookingModal({
       setSelectedExistingId(editingAppointment.patientId);
       setPatientName(linked?.name || editingAppointment.patientName || '');
       setAge(linked?.age || editingAppointment.patientAge || '');
-      setGender(linked?.gender || editingAppointment.patientGender || 'Male');
+      setGender(linked?.gender ?? editingAppointment.patientGender ?? '');
       setPhone(linked?.phone || editingAppointment.patientPhone || '');
       setMedicalHistory(linked?.medicalHistory || '');
       setDate(editingAppointment.date || getTodayISO());
@@ -219,7 +219,7 @@ export function AppointmentBookingModal({
     if (found) {
       setPatientName(found.name || '');
       setAge(found.age || '');
-      setGender(found.gender || 'Male');
+      setGender(found.gender || '');
       setPhone(found.phone || '');
       setMedicalHistory(found.medicalHistory || '');
     }
@@ -653,6 +653,7 @@ export function AppointmentBookingModal({
                     onChange={(e) => setGender(e.target.value as Gender)}
                     className="w-full min-h-[42px] rounded-lg border border-[#DDD5C7] bg-[#FFFEFB] px-3 py-2 text-sm"
                   >
+                    <option value="">Not specified</option>
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>

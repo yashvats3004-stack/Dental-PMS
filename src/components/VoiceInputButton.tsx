@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Check, Edit3, Loader2, Mic, MicOff, RotateCcw, Sparkles, Square, X } from 'lucide-react';
+import { AlertTriangle, Check, Edit3, Loader2, Mic, RotateCcw, Sparkles, Square, X } from 'lucide-react';
 import {
   UNSUPPORTED_VOICE_MESSAGE,
   applyVoiceText,
+  hasContinuousSilenceQuirk,
   useVoiceLanguage,
   useVoiceRecognition,
   type SpeechCorrectionResult,
@@ -126,11 +127,23 @@ export function VoiceInputButton({
       savedSelectionRef.current = { start: null, end: null };
       return;
     }
+    const isFocused = typeof document !== 'undefined' && document.activeElement === el;
+    if (!isFocused) {
+      // Append cleanly at the end when the input isn't actively focused (avoids stale cursor overwrites)
+      savedSelectionRef.current = { start: null, end: null };
+      return;
+    }
     try {
-      savedSelectionRef.current = {
-        start: typeof el.selectionStart === 'number' ? el.selectionStart : null,
-        end: typeof el.selectionEnd === 'number' ? el.selectionEnd : null,
-      };
+      const maxLen = valueRef.current.length;
+      const start =
+        typeof el.selectionStart === 'number'
+          ? Math.max(0, Math.min(el.selectionStart, maxLen))
+          : null;
+      const end =
+        typeof el.selectionEnd === 'number'
+          ? Math.max(start ?? 0, Math.min(el.selectionEnd, maxLen))
+          : null;
+      savedSelectionRef.current = { start, end };
     } catch {
       savedSelectionRef.current = { start: null, end: null };
     }
@@ -290,10 +303,11 @@ export function VoiceInputButton({
     e.preventDefault();
     e.stopPropagation();
     captureCursor();
-    if (isSessionActive) {
+    if (isSessionActive || isRequestingPermission) {
       handleManualStop();
     } else {
       setRecentlyStopped(false);
+      setFeedback(null);
       toggleListening();
     }
   };
@@ -343,21 +357,17 @@ export function VoiceInputButton({
             : `Speak to type (${language === 'hi-IN' ? 'Hindi · hi-IN' : 'English · en-IN'})`
         }
         className={`inline-flex ${btnSize} items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-[#C6A46A] ${
-          isProcessing
-            ? 'border-[#C6A46A] bg-[#E8D6B3]/50 text-[#8F6F36]'
-            : isListening
-            ? 'border-[#B94D4D] bg-[#B94D4D]/12 text-[#B94D4D] animate-pulse'
+          isSessionActive
+            ? 'border-[#B94D4D] bg-[#B94D4D]/14 text-[#B94D4D] ring-2 ring-[#B94D4D]/25'
             : isRequestingPermission
-            ? 'border-[#C6A46A]/30 bg-[#E8D6B3]/40 text-[#9B7B42]'
+            ? 'border-[#C6A46A]/45 bg-[#E8D6B3]/40 text-[#9B7B42]'
             : !isSupported
             ? 'border-[#E5DFD3] bg-[#EFECE4] text-[#68747C] hover:bg-[#F4F0E7]'
             : 'border-transparent bg-transparent text-[#9B7B42] hover:border-[#C6A46A]/45 hover:bg-[#E8D6B3]/65'
         }`}
       >
-        {isProcessing ? (
-          <Loader2 className={`${iconSize} animate-spin`} />
-        ) : isListening ? (
-          <MicOff className={iconSize} />
+        {isSessionActive ? (
+          <Square className={`${iconSize} fill-current`} />
         ) : isRequestingPermission ? (
           <Loader2 className={`${iconSize} animate-spin`} />
         ) : (
@@ -440,6 +450,8 @@ export function VoiceInputButton({
                     ? 'Applying clinical terminology cleanup…'
                     : resolvedContext === 'phone'
                     ? 'Dictate digits, e.g. “nine eight double five…”'
+                    : hasContinuousSilenceQuirk()
+                    ? 'Auto-resuming across pauses. Tap Stop when finished.'
                     : 'Stays active across pauses. Press Stop when finished.')}
               </p>
               <div className="flex items-center justify-between gap-2 text-[10px]">

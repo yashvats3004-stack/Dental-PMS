@@ -383,7 +383,7 @@ const CLINICAL_CONTEXT_FIELDS = new Set<SpeechFieldContext>([
 ]);
 
 const DENTAL_CONTEXT_KEYWORDS =
-  /\b(tooth|teeth|molar|premolar|incisor|canine|gum|gums|gingiva|pulp|necrosis|root|canal|crown|bridge|implant|denture|cavity|caries|percussion|palpation|pain|ache|swelling|abscess|lesion|bleeding|mobility|filling|restoration|scaling|polishing|extraction|rct|opg|iopa|rvg|cbct|positive|negative|tender|sensitive|sensitivity|apical|periapical|mesial|distal|occlusal|buccal|lingual|palatal|fdi|daant|masooda|dard|sujan)\b/i;
+  /\b(tooth|teeth|molar|premolar|incisor|canine|gum|gums|gingiva|gingivitis|pulp|pulpitis|necrosis|root|canal|crown|bridge|implant|denture|cavity|caries|percussion|palpation|abscess|lesion|mobility|restoration|scaling|polishing|extraction|rct|opg|iopa|rvg|cbct|apical|periapical|mesial|distal|occlusal|occlusion|malocclusion|buccal|lingual|palatal|fdi|endodontic|endodontics|periodontal|periodontitis|probing|daant|masooda|dard|sujan)\b/i;
 
 const DENTAL_PHRASE_RULES: PhraseRule[] = [
   // Core requested examples & frequent Indian-English speech errors
@@ -391,6 +391,11 @@ const DENTAL_PHRASE_RULES: PhraseRule[] = [
     pattern: /\broot\s+canal\s+(?:treat\s+mint|treat\s+meant|treat\s+ment|treatment|treatmint)\b/gi,
     replacement: 'Root Canal Treatment',
     label: 'Dental procedure',
+  },
+  {
+    pattern: /\b(?:tenderness\s+(?:to|in|of|on)\s+(?:percussion|precursion|parkinson|per\s+cushion|percution))\b/gi,
+    replacement: 'Tenderness to Percussion',
+    label: 'Clinical sign',
   },
   {
     pattern: /\b(?:tender\s+(?:in|of|at|on)\s+(?:percussion|precursion|parkinson|per\s+cushion|percution))\b/gi,
@@ -414,18 +419,18 @@ const DENTAL_PHRASE_RULES: PhraseRule[] = [
     label: 'Dental material',
   },
   {
-    pattern: /\b(?:pulp\s+it\s+is|pulpy\s+this|pull\s+pitis|palpitis|pulpitus|pulpitis)\b/gi,
-    replacement: 'Pulpitis',
+    pattern: /\b(?:irreversible)\s+(?:pulp\s+it\s+is|pulpy\s+this|pull\s+pitis|palpitis|pulpitus|pulpitis)\b/gi,
+    replacement: 'Irreversible Pulpitis',
     label: 'Dental diagnosis',
   },
   {
-    pattern: /\b(?:reversible)\s+(?:pulp\s+it\s+is|pulpy\s+this|pulpitus|pulpitis)\b/gi,
+    pattern: /\b(?:reversible)\s+(?:pulp\s+it\s+is|pulpy\s+this|pull\s+pitis|palpitis|pulpitus|pulpitis)\b/gi,
     replacement: 'Reversible Pulpitis',
     label: 'Dental diagnosis',
   },
   {
-    pattern: /\b(?:irreversible)\s+(?:pulp\s+it\s+is|pulpy\s+this|pulpitus|pulpitis)\b/gi,
-    replacement: 'Irreversible Pulpitis',
+    pattern: /\b(?:pulp\s+it\s+is|pulpy\s+this|pull\s+pitis|palpitis|pulpitus|pulpitis)\b/gi,
+    replacement: 'Pulpitis',
     label: 'Dental diagnosis',
   },
   {
@@ -828,6 +833,43 @@ const DENTAL_PHRASE_RULES: PhraseRule[] = [
     replacement: 'with respect to',
     label: 'Clinical phrasing',
     requiresClinicalContext: true,
+  },
+  {
+    pattern: /\b(?:oclusion|occlution|acclusion|occlusion)\b/gi,
+    replacement: 'Occlusion',
+    label: 'Dental term',
+    requiresClinicalContext: true,
+  },
+  {
+    pattern: /\b(?:mobiliti|mobilty|mobillity)\b/gi,
+    replacement: 'Mobility',
+    label: 'Dental finding',
+    requiresClinicalContext: true,
+  },
+  {
+    pattern: /\b(?:probing\s+(?:death|dept|depth))\b/gi,
+    replacement: 'Probing Depth',
+    label: 'Periodontal measurement',
+  },
+  {
+    pattern: /\b(?:chief\s+(?:complain|compliant|complaint))\b/gi,
+    replacement: 'Chief Complaint',
+    label: 'Clinical term',
+  },
+  {
+    pattern: /\b(?:medical\s+(?:his\s+tree|histry|history))\b/gi,
+    replacement: 'Medical History',
+    label: 'Clinical term',
+  },
+  {
+    pattern: /\b(?:endo\s*dontics)\b/gi,
+    replacement: 'Endodontics',
+    label: 'Dental specialty',
+  },
+  {
+    pattern: /\b(?:ex\s+traction|extract\s+ion)\b/gi,
+    replacement: 'Extraction',
+    label: 'Oral surgery',
   },
 ];
 
@@ -1434,7 +1476,7 @@ export function processSpeechTranscript(
 
   if (fieldContext === 'medicalHistory') {
     working = applyPhraseRules(working, MEDICAL_HISTORY_RULES, 1, true, appliedCorrections);
-  } else if (CLINICAL_CONTEXT_FIELDS.has(fieldContext)) {
+  } else if (CLINICAL_CONTEXT_FIELDS.has(fieldContext) || hasClinicalContext) {
     working = applyPhraseRules(
       working,
       DENTAL_PHRASE_RULES,
